@@ -1,6 +1,7 @@
 module Test.Model.ProcessStatusSpec where
 
-import Domain.ProcessStatus (ProcessStatus(..), isFinished)
+import Data.Maybe (Maybe(..))
+import Domain.ProcessStatus (ProcessStatus(..), isFinished, statusFromResponse)
 import Prelude
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -16,6 +17,19 @@ spec = do
 
     it "returns true for Failed" do
       isFinished (Failed "") `shouldEqual` true
+
+    it "returns true for Cancelled" do
+      isFinished Cancelled `shouldEqual` true
+
+  describe "statusFromResponse" do
+    it "decodes a Cancelled status" do
+      statusFromResponse { status: "Cancelled", description: "" } `shouldEqual` Just Cancelled
+
+    it "decodes statuses with their descriptions" do
+      statusFromResponse { status: "Pending", description: "MP3 extraction" } `shouldEqual` Just (Pending "MP3 extraction")
+
+    it "returns Nothing for an unknown status" do
+      statusFromResponse { status: "Unknown", description: "" } `shouldEqual` Nothing
 
   describe "show" do
     it "hides LocalFileUploaded payload in status string" do

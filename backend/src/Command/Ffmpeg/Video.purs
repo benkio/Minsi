@@ -2,7 +2,7 @@ module Command.Ffmpeg.Video where
 
 import Prelude
 
-import Command.Command (runCommand)
+import Command.Command (runTrackedCommand)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4)
 import Conversion.Time (millisecondsToSecondsString)
@@ -13,6 +13,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, apathize)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.FS.Aff (rm)
 import Node.FS.Sync as FSSync
@@ -33,10 +34,10 @@ ffmpegVideoTimeout = Nothing
 
 -- Uploaded/Local ---------------------------------------------------------------
 
-cutVideo :: FfmpegInput -> Aff ExecaResult
-cutVideo ffmpegInput = do
+cutVideo :: Store -> FfmpegInput -> Aff ExecaResult
+cutVideo store ffmpegInput = do
   _ <- liftEffect $ validateAndResolveLocalFile ffmpegInput
-  cutAndConvertUploadedVideo ffmpegInput
+  cutAndConvertUploadedVideo store ffmpegInput
 
 validateAndResolveLocalFile :: FfmpegInput -> Effect FilePath
 validateAndResolveLocalFile (FfmpegInput { input, filename }) = do
@@ -47,13 +48,13 @@ validateAndResolveLocalFile (FfmpegInput { input, filename }) = do
   log ("[Ytdlp] Cut " <> show input <> " To " <> show fp)
   pure fp
 
-cutAndConvertUploadedVideo :: FfmpegInput -> Aff ExecaResult
-cutAndConvertUploadedVideo ffmpegInput@(FfmpegInput { input, filename }) = do
+cutAndConvertUploadedVideo :: Store -> FfmpegInput -> Aff ExecaResult
+cutAndConvertUploadedVideo store ffmpegInput@(FfmpegInput { input, filename }) = do
   filepathMp4 <- liftEffect $ mp4 filename
   apathize $ rm filepathMp4
   liftEffect $ log $ "[Command/Video] Execute Command, Cut & Convert:" <> show input <> " into " <> filepathMp4
   let args = cutAndConvertUpladedVideoArgs filepathMp4 ffmpegInput
-  process <- runCommand ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
+  process <- runTrackedCommand store filename ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
   process.getResult
 
 cutAndConvertUpladedVideoArgs :: FilePath -> FfmpegInput -> Array String

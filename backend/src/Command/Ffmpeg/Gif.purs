@@ -2,7 +2,7 @@ module Command.Ffmpeg.Gif where
 
 import Prelude
 
-import Command.Command (runCommand)
+import Command.Command (runTrackedCommand)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, gif, srt)
 import Conversion.Time (millisecondsToSecondsString)
@@ -14,6 +14,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, apathize, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..))
 import Model.State.State (Color(..), DurationRange(..), Subtitle(..), Position(..), State(..))
 import Node.Encoding (Encoding(..))
@@ -24,17 +25,17 @@ import Node.Path (FilePath)
 makeGifTimeout :: Maybe Milliseconds
 makeGifTimeout = Just (Milliseconds 60000.0)
 
-makeGif :: State -> Aff (Array ExecaResult)
-makeGif (State { filename, subtitles })
-  | (not <<< null) subtitles = finally (subtitleGifCleanup filename) (singleton <$> makeSubtitleGif filename subtitles)
-  | otherwise = singleton <$> makePlainGif filename
+makeGif :: Store -> State -> Aff (Array ExecaResult)
+makeGif store (State { filename, subtitles })
+  | (not <<< null) subtitles = finally (subtitleGifCleanup filename) (singleton <$> makeSubtitleGif store filename subtitles)
+  | otherwise = singleton <$> makePlainGif store filename
 
-makePlainGif :: FilePath -> Aff ExecaResult
-makePlainGif filename = do
+makePlainGif :: Store -> FilePath -> Aff ExecaResult
+makePlainGif store filename = do
   { filepathMp4, filepathGif } <- liftEffect $ resolvePlainGifPaths filename
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   let args = addFfmpegPlainGifArgs filepathMp4 filepathGif
-  process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
+  process <- runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
   process.getResult
   where
   resolvePlainGifPaths fn = do
@@ -46,13 +47,13 @@ addFfmpegPlainGifArgs :: FilePath -> FilePath -> Array String
 addFfmpegPlainGifArgs mp4 gif =
   baseFlagsInput <> [ "-i", mp4, "-an" ] <> baseFlagsOutput <> [ gif ]
 
-makeSubtitleGif :: FilePath -> Array Subtitle -> Aff ExecaResult
-makeSubtitleGif filename subtitles = do
+makeSubtitleGif :: Store -> FilePath -> Array Subtitle -> Aff ExecaResult
+makeSubtitleGif store filename subtitles = do
   { filepathMp4, filepathGif, filepathSrt } <- liftEffect $ resolveSubtitleGifPaths filename
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   liftEffect $ writeSrtFile filename (makeSrtsString subtitles)
   let args = addFfmpegSubtitleGifArgs filepathMp4 filepathGif filepathSrt
-  process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
+  process <- runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
   process.getResult
   where
   resolveSubtitleGifPaths fn = do

@@ -3,6 +3,7 @@ module Api.Router where
 import Prelude
 
 import Api.HttpLog (logIncomingPost)
+import Controller.CancelController (cancelController)
 import Controller.CheckDependenciesController (checkDependenciesController)
 import Controller.ComputeController (computeController)
 import Controller.ErrorHandlers (generalErrorHandler)
@@ -22,6 +23,7 @@ router :: Store -> App
 router store = do
   post "/checkDependencies" (controllerLogic "/checkDependencies" (checkDependenciesController store))
   post "/compute" (controllerLogic "/compute" (computeController store))
+  post "/cancel" (controllerLogic "/cancel" (cancelController store))
   post "/status" (controllerLogic "/status" (statusController store))
   post "/transcript" (controllerLogic "/transcript" (transcriptController store))
   get "/download/:videoId" (controllerLogic "/download" (downloadController store))

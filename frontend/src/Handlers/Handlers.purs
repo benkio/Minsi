@@ -3,6 +3,7 @@ module Handlers.Handlers where
 import Effect (Effect)
 import Handlers.AdvancedOptionsToggleHandler (setAdvancedOptionsToggleHandler)
 import Handlers.ApplyButtonHandler (setApplyButtonHandler)
+import Handlers.CancelButtonHandler (setCancelButtonHandler)
 import Handlers.ClipboardOutputModalCopyClipboardButtonHandler (setClipboardOutputModalCopyClipboardButtonHandler)
 import Handlers.ConfirmationOnClose (setConfirmationOnClosing)
 import Handlers.CopyTranscriptButtonHandler (setCopyTranscriptButtonHandler)
@@ -38,6 +39,7 @@ setupEventHandlers = do
   setResultMediaHandlers
   setCopyResultPositionButtonHandler
   setApplyButtonHandler
+  setCancelButtonHandler
   setKeyboardHandlers
   setAddSubtitleButtonHandler
   setSubtitleRangeValidationHandler

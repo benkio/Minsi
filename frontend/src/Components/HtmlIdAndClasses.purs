@@ -96,6 +96,9 @@ loadingModalId = "loadingModal"
 loadingModalExtraConentId :: String
 loadingModalExtraConentId = "loadingModalExtraContent"
 
+loadingModalCancelButtonId :: String
+loadingModalCancelButtonId = "loadingModalCancelButton"
+
 minsiErrorModalId :: String
 minsiErrorModalId = "minsiErrorModal"
 

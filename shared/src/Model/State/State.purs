@@ -262,7 +262,21 @@ validateSubtitleValue v =
 validateFilename :: String -> Either (Array String) Unit
 validateFilename v -- TODO: should check for the prefix
   | length v > 50 = Left [ "State Validation: filename too long. > 50 chars" ]
+  | matchesPathSeparator v = Left [ "State Validation: filename must be a plain name without path separators" ]
+  | matchesDrivePrefix v = Left [ "State Validation: filename must not be an absolute path" ]
   | otherwise = Right unit
+
+matchesPathSeparator :: String -> Boolean
+matchesPathSeparator value =
+  case regex """[/\\]""" noFlags of
+    Left _ -> false
+    Right r -> test r value
+
+matchesDrivePrefix :: String -> Boolean
+matchesDrivePrefix value =
+  case regex """^[A-Za-z]:""" noFlags of
+    Left _ -> false
+    Right r -> test r value
 
 validateSource :: Source -> Either (Array String) Unit
 validateSource (LocalFile _) = Right unit

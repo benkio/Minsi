@@ -51,6 +51,7 @@ module Components.HtmlComponents.Lenses
   , _playbackPositionResultMedia
   , _loadingModal
   , _loadingModalExtraContent
+  , _loadingModalCancelButton
   , _minsiErrorModal
   , _clipboardOutputModal
   , _clipboardOutputModalContent
@@ -162,6 +163,7 @@ _HtmlOutputs
        , playbackPositionResultMedia :: HTMLParagraphElement
        , loadingModal :: HTMLDivElement
        , loadingModalExtraContent :: HTMLSpanElement
+       , loadingModalCancelButton :: HTMLButtonElement
        , minsiErrorModal :: HTMLDivElement
        , clipboardOutputModal :: ClipboardOutputModal
        , importStateModal :: ImportStateModal
@@ -325,6 +327,9 @@ _loadingModal = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "load
 
 _loadingModalExtraContent :: Lens' HtmlComponents HTMLSpanElement
 _loadingModalExtraContent = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "loadingModalExtraContent")
+
+_loadingModalCancelButton :: Lens' HtmlComponents HTMLButtonElement
+_loadingModalCancelButton = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "loadingModalCancelButton")
 
 _minsiErrorModal :: Lens' HtmlComponents HTMLDivElement
 _minsiErrorModal = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "minsiErrorModal")

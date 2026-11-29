@@ -2,7 +2,7 @@ module Command.Ffmpeg.Loop where
 
 import Prelude
 
-import Command.Command (runCommand)
+import Command.Command (runTrackedCommand)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, reversed, reversedFull, tempVideo, txt)
 import Data.Foldable (intercalate)
@@ -12,6 +12,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..))
 import Node.Buffer (fromString)
 import Node.Encoding (Encoding(..))
@@ -22,16 +23,16 @@ import Node.Path (FilePath)
 loopTimeout :: Maybe Milliseconds
 loopTimeout = Nothing
 
-applyReverseLoop :: FilePath -> Aff ExecaResult
-applyReverseLoop filename = do
+applyReverseLoop :: Store -> FilePath -> Aff ExecaResult
+applyReverseLoop store filename = do
   finally (loopCleanup filename) do
-    _ <- makeReverseVideo filename
-    makeConcatVideo filename
+    _ <- makeReverseVideo store filename
+    makeConcatVideo store filename
 
-makeReverseVideo :: FilePath -> Aff ExecaResult
-makeReverseVideo filename = do
+makeReverseVideo :: Store -> FilePath -> Aff ExecaResult
+makeReverseVideo store filename = do
   args <- liftEffect $ reverseLoopReverseArgs <$> mp4 filename <*> reversed filename
-  process <- runCommand loopTimeout args FfmpegVideoError "ffmpeg"
+  process <- runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
   process.getResult
 
 reverseLoopReverseArgs :: FilePath -> FilePath -> Array String
@@ -56,10 +57,10 @@ reverseLoopReverseArgs input output =
     , "aac"
     ]
 
-makeConcatVideo :: FilePath -> Aff ExecaResult
-makeConcatVideo filename = do
+makeConcatVideo :: Store -> FilePath -> Aff ExecaResult
+makeConcatVideo store filename = do
   args <- liftEffect $ prepareConcatArgs filename
-  process <- runCommand loopTimeout args FfmpegVideoError "ffmpeg"
+  process <- runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
   process.getResult
 
 prepareConcatArgs :: FilePath -> Effect (Array String)

@@ -11,6 +11,7 @@ import Data.String (joinWith, split)
 import Data.String.Common (trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
+import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
@@ -21,13 +22,17 @@ import Node.Encoding (Encoding(..))
 import Node.FS.Sync (writeTextFile)
 import Node.Library.Execa (ExecaResult)
 
-makeTranscription :: State -> Aff (Array ExecaResult)
-makeTranscription (State { filename, subtitles }) =
+makeTranscription :: (Effect Boolean) -> State -> Aff (Array ExecaResult)
+makeTranscription isCancelled (State { filename, subtitles }) =
   catchError
     ( do
         filepath <- liftEffect $ md filename
         let transcriptionRaw = subtitlesToString subtitles (Just subtitlesToMarkdown)
         transcriptionRestored <- restoreTranscriptGroupedByLine transcriptionRaw
+        -- Restoration can take long enough for cleanup to delete the output
+        -- files; do not recreate them for a cancelled run.
+        cancelled <- liftEffect isCancelled
+        when cancelled $ liftEffect $ throwMinsiError (TranscriptionError "Computation cancelled")
         liftEffect $ log $ "[Transcription] Execute Command: write file " <> show filepath
         liftEffect $ writeTextFile UTF8 filepath transcriptionRestored
         pure []

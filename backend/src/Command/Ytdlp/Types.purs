@@ -9,6 +9,7 @@ import Data.URL (URL)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Exception (Error)
+import InMemoryDB (KillableProcess)
 import Node.Stream (Readable)
 
 newtype YtdlpInput = YtdlpInput
@@ -48,6 +49,7 @@ newtype YtdlpProcess = YtdlpProcess
   , waitSpawned :: Aff (Either Error Int)
   , kill :: Aff Boolean
   , killForced :: Milliseconds -> Aff Boolean
+  , handle :: KillableProcess
   }
 
 type ProgressHandler = YtdlpProgress -> Effect Unit
@@ -60,3 +62,8 @@ processGetResult (YtdlpProcess process) = process.getResult
 
 processKillForced :: Milliseconds -> YtdlpProcess -> Aff Boolean
 processKillForced timeout (YtdlpProcess process) = process.killForced timeout
+
+-- | Return the handle created with the process so identity-based
+-- | unregistration matches the registration exactly.
+processKillable :: YtdlpProcess -> KillableProcess
+processKillable (YtdlpProcess process) = process.handle

@@ -2,7 +2,7 @@ module Command.Ffmpeg.AudioNormalization where
 
 import Prelude
 
-import Command.Command (runCommand)
+import Command.Command (runTrackedCommand)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, tempVideo)
 import Conversion.Time (millisecondsToSecondsString)
@@ -12,6 +12,7 @@ import Data.Time.Duration (Milliseconds(..))
 import Effect.Aff (Aff, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..))
 import Node.FS.Sync as FSSync
 import Node.Library.Execa (ExecaResult)
@@ -20,14 +21,14 @@ import Node.Path (FilePath)
 audioNormalizationTimeout :: Maybe Milliseconds
 audioNormalizationTimeout = Nothing
 
-normalizeAudio :: FilePath -> Milliseconds -> Aff ExecaResult
-normalizeAudio filename shiftVideoSync = do
-  finally (audioNormalizationCleanup filename) (makeNormalizeAudio filename shiftVideoSync)
+normalizeAudio :: Store -> FilePath -> Milliseconds -> Aff ExecaResult
+normalizeAudio store filename shiftVideoSync = do
+  finally (audioNormalizationCleanup filename) (makeNormalizeAudio store filename shiftVideoSync)
 
-makeNormalizeAudio :: FilePath -> Milliseconds -> Aff ExecaResult
-makeNormalizeAudio filename shiftVideoSync = do
+makeNormalizeAudio :: Store -> FilePath -> Milliseconds -> Aff ExecaResult
+makeNormalizeAudio store filename shiftVideoSync = do
   args <- liftEffect $ normalizeAudioArgs <$> mp4 filename <*> tempVideo filename <*> pure shiftVideoSync
-  process <- runCommand audioNormalizationTimeout args FfmpegVideoError "ffmpeg"
+  process <- runTrackedCommand store filename audioNormalizationTimeout args FfmpegVideoError "ffmpeg"
   process.getResult
 
 normalizeAudioArgs :: FilePath -> FilePath -> Milliseconds -> Array String

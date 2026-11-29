@@ -3,8 +3,9 @@ module Controller.DownloadController where
 import Prelude
 
 import Api.HttpLog (respondJsonPost)
-import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), YtdlpProcess, ytdlpDownload)
-import Command.Ytdlp.Types (processGetResult, processStdout)
+import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), YtdlpProcess, ytdlpDownloadTracked)
+import Command.Ytdlp.Types (processGetResult, processKillable, processStdout)
+import Control.Monad.Error.Class (catchError, throwError)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Either (Either(..))
 import Data.Nullable (toMaybe)
@@ -16,7 +17,7 @@ import Effect.Aff.Class (liftAff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Uncurried (mkEffectFn1, runEffectFn3)
-import InMemoryDB (Store)
+import InMemoryDB (Filename, Store, unregisterProcess)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.Express.Handler (Handler, HandlerM(..), runHandlerM)
 import Node.Express.Request (getRouteParam)
@@ -25,20 +26,19 @@ import Node.Express.Types (Request, Response)
 import Node.Stream as Stream
 import Unsafe.Coerce (unsafeCoerce)
 import Validations.VideoUrlValidation (videoUrlValidation)
-import Control.Monad.Error.Class (catchError)
 
 downloadController :: Store -> Handler
-downloadController _store = do
+downloadController store = do
   maybeVideoId <- getRouteParam "videoId"
   maybe
     (downloadBadRequest "Bad Request: missing route param 'videoId'")
-    handleDownload
+    (handleDownload store)
     maybeVideoId
 
-handleDownload :: String -> Handler
-handleDownload videoId =
+handleDownload :: Store -> String -> Handler
+handleDownload store videoId =
   HandlerM \req resp _ -> do
-    runResult <- liftAff $ runDownloadJob videoId
+    runResult <- liftAff $ runDownloadJob store videoId
     let
       runResponse :: Handler -> Aff Unit
       runResponse handler = runHandlerM' handler req resp
@@ -47,10 +47,10 @@ handleDownload videoId =
         liftEffect $ log $ "[Download Controller] Download failed: " <> err
         runResponse $ respondJsonPost "/download" 500 { error: "Download failed: " <> err }
       Right process ->
-        streamDownloadResult runResponse (videoId <> ".mp4") resp process
+        streamDownloadResult store videoId runResponse (videoId <> ".mp4") resp process
 
-streamDownloadResult :: (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
-streamDownloadResult runResponse outputName resp process =
+streamDownloadResult :: Store -> Filename -> (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
+streamDownloadResult store filename runResponse outputName resp process =
   maybe
     ( do
         liftEffect $ log "[Download Controller] Missing stdout stream for process."
@@ -63,7 +63,10 @@ streamDownloadResult runResponse outputName resp process =
         liftEffect $ log $ "[Download Controller] Send Stream"
         liftEffect $ Stream.pipe stream (unsafeCoerce resp)
         liftEffect $ log $ "[Download Controller] Get Result on process"
-        result <- liftAff $ processGetResult process
+        result <- liftAff $ catchError (processGetResult process) \e -> do
+          liftEffect $ unregisterProcess filename (processKillable process) store
+          throwError e
+        liftEffect $ unregisterProcess filename (processKillable process) store
         let
           finalMessage =
             if result.exitCode == 0 && not result.failed then "[Download Controller] Stream finished: " <> outputName
@@ -85,8 +88,8 @@ runHandlerM' handler req resp =
         runEffectFn3 (runHandlerM handler) req resp nextFn
         pure nonCanceler
 
-runDownloadJob :: String -> Aff (Either String YtdlpProcess)
-runDownloadJob id =
+runDownloadJob :: Store -> String -> Aff (Either String YtdlpProcess)
+runDownloadJob store id =
   catchError
     ( do
         let videoUrlString = "https://www.youtube.com/watch?v=" <> id
@@ -96,7 +99,7 @@ runDownloadJob id =
           (liftEffect $ throwMinsiError (InvalidInputError ("[Download Controller] Can't build youtube url from id: " <> id)))
           pure
           (fromString videoUrlString)
-        result <- ytdlpDownload (YtdlpInput { url, filename: id, maybeStart: Nothing, maybeEnd: Nothing, streaming: true })
+        result <- ytdlpDownloadTracked store (YtdlpInput { url, filename: id, maybeStart: Nothing, maybeEnd: Nothing, streaming: true })
         case result of
           YtdlpDownloadResult _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download, expected a yt-dlp process")
           YtdlpDownloadProcess p -> pure (Right p)

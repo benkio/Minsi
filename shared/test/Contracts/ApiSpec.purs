@@ -14,6 +14,10 @@ spec = do
       let json = writeJSON ({ status: "Succeed", description: "" } :: StatusResponse)
       json `shouldEqual` """{"status":"Succeed","description":""}"""
 
+    it "encodes StatusResponse with Cancelled status" do
+      let json = writeJSON ({ status: "Cancelled", description: "" } :: StatusResponse)
+      json `shouldEqual` """{"status":"Cancelled","description":""}"""
+
     it "encodes CheckDependenciesResponse" do
       let json = writeJSON ({ missedDependencies: [ "ffmpeg", "yt-dlp" ] } :: CheckDependenciesResponse)
       json `shouldEqual` """{"missedDependencies":["ffmpeg","yt-dlp"]}"""
@@ -81,4 +85,14 @@ spec = do
         Right { status, description } -> do
           status `shouldEqual` "Failed"
           description `shouldEqual` "some description"
+
+    it "decodes StatusResponse with Cancelled status" do
+      let
+        json = """{ "status": "Cancelled", "description": "" }"""
+        res = (readJSON json :: Either _ StatusResponse)
+      case res of
+        Left err -> fail $ "Expected StatusResponse to decode, but got error: " <> show err
+        Right { status, description } -> do
+          status `shouldEqual` "Cancelled"
+          description `shouldEqual` ""
 

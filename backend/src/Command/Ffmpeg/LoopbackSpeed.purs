@@ -2,7 +2,7 @@ module Command.Ffmpeg.LoopbackSpeed where
 
 import Prelude
 
-import Command.Command (runCommand)
+import Command.Command (runTrackedCommand)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, tempVideo)
 import Data.Maybe (Maybe(..))
@@ -10,6 +10,7 @@ import Data.Time.Duration (Milliseconds)
 import Effect.Aff (Aff, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..))
 import Node.FS.Sync as FSSync
 import Node.Library.Execa (ExecaResult)
@@ -18,14 +19,14 @@ import Node.Path (FilePath)
 loopbackSpeedTimeout :: Maybe Milliseconds
 loopbackSpeedTimeout = Nothing
 
-applyLoopbackSpeed :: FilePath -> Number -> Aff ExecaResult
-applyLoopbackSpeed filename loopbackSpeed = do
-  finally (loopbackSpeedCleanup filename) (makeLoopbackSpeed filename loopbackSpeed)
+applyLoopbackSpeed :: Store -> FilePath -> Number -> Aff ExecaResult
+applyLoopbackSpeed store filename loopbackSpeed = do
+  finally (loopbackSpeedCleanup filename) (makeLoopbackSpeed store filename loopbackSpeed)
 
-makeLoopbackSpeed :: FilePath -> Number -> Aff ExecaResult
-makeLoopbackSpeed filename loopbackSpeed = do
+makeLoopbackSpeed :: Store -> FilePath -> Number -> Aff ExecaResult
+makeLoopbackSpeed store filename loopbackSpeed = do
   args <- liftEffect $ loopbackSpeedArgs <$> mp4 filename <*> tempVideo filename <*> pure loopbackSpeed
-  process <- runCommand loopbackSpeedTimeout args FfmpegVideoError "ffmpeg"
+  process <- runTrackedCommand store filename loopbackSpeedTimeout args FfmpegVideoError "ffmpeg"
   process.getResult
 
 loopbackSpeedArgs :: FilePath -> FilePath -> Number -> Array String

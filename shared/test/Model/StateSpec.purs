@@ -37,6 +37,13 @@ spec = do
   describe "validateFilename" do
     it "returns Left if the filename is longer then 50 chars" $ liftEffect $
       quickCheck \(LongerThanNCharacters { value }) -> isLeft (validateFilename value)
+    it "accepts a plain basename" $
+      isRight (validateFilename "rphjb_Hello") `shouldEqual` true
+    it "rejects absolute paths and path separators" $ do
+      isLeft (validateFilename "/tmp/keep") `shouldEqual` true
+      isLeft (validateFilename "../keep") `shouldEqual` true
+      isLeft (validateFilename "C:\\tmp\\keep") `shouldEqual` true
+      isLeft (validateFilename "C:keep") `shouldEqual` true
   describe "validateState" do
     it "accepts a youtube.com live URL source from imported JSON" $ liftEffect $ do
       let

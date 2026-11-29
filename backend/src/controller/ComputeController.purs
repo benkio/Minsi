@@ -12,9 +12,10 @@ import Command.Ffmpeg.Mp3 (extractMp3)
 import Command.Ffmpeg.Transcription (makeTranscription)
 import Command.Ffmpeg.Video (FfmpegInput(..), cutVideo)
 import Command.Id3v2 (addId3Tags)
-import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownload)
+import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownloadTracked)
 import Constants (uploaded)
-import Control.Monad.Except (runExceptT)
+import Control.Monad.Error.Class (throwError)
+import Control.Monad.Except (ExceptT, runExceptT)
 import Data.Array (fromFoldable)
 import Data.Bifunctor (lmap)
 import Data.Either (Either, either)
@@ -24,7 +25,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus)
+import InMemoryDB (Filename, Store, clearProcesses, insert, insertProcessStatus, isCancelled, lookupProcessStatus)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
@@ -65,6 +66,7 @@ computeResponse store =
 
 compute :: Maybe State -> State -> Store -> Effect Unit
 compute mayOldState state@(State { filename }) store = do
+  clearProcesses filename store
   insert filename (Just state) (Pending "Starting Computing") store
   log "Starting video download in background..."
   launchAff_ $ do
@@ -73,67 +75,88 @@ compute mayOldState state@(State { filename }) store = do
   log "Video download launched, returning HTTP response"
   where
   saveComputeResult result = do
-    processResult <- either
-      (\e -> log ("error during compute: " <> e) *> pure (Failed e))
-      (\_ -> pure Succeed)
-      result
-    insert filename (Just state) processResult store
+    currentStatus <- lookupProcessStatus filename store
+    case currentStatus of
+      Just { processStatus: Cancelled } ->
+        log "[Compute] Computation was cancelled; keeping Cancelled status"
+      _ -> do
+        processResult <- either
+          (\e -> log ("error during compute: " <> e) *> pure (Failed e))
+          (\_ -> pure Succeed)
+          result
+        insert filename (Just state) processResult store
+
+-- | Stop the pipeline as soon as a cancellation is observed between steps.
+ensureNotCancelled :: Filename -> Store -> ExceptT String Aff Unit
+ensureNotCancelled filename store = do
+  currentStatus <- liftEffect $ lookupProcessStatus filename store
+  case currentStatus of
+    Just { processStatus: Cancelled } -> throwError "Computation cancelled"
+    _ -> pure unit
 
 runComputePipeline :: Maybe State -> State -> Store -> Aff (Either String Unit)
 runComputePipeline mayOldState state@(State { source, filename, cutVideo: range, artist, title, shiftVideoSync, loopbackSpeed }) store =
   runExceptT do
     liftEffect $ log ("[Compute] Start pipeline for filename: " <> filename)
+    ensureNotCancelled filename store
     when (cutDownloadRequired mayOldState state)
       $ void
       $ exceptTAff "Video Download / Extraction"
       $ liftEffect (insertProcessStatus filename (Pending "Video Download / Extraction") store)
-          *> videoDownloadExtraction source filename range
+          *> videoDownloadExtraction store source filename range
 
+    ensureNotCancelled filename store
     when (audioNormalizationRequired mayOldState state)
       $ void
       $ exceptTStep "Audio Normalization"
       $ liftEffect (insertProcessStatus filename (Pending "Audio Normalization") store)
-          *> normalizeAudio filename shiftVideoSync
+          *> normalizeAudio store filename shiftVideoSync
 
+    ensureNotCancelled filename store
     when (loopbackSpeedRequired mayOldState state)
       $ void
       $ exceptTStep "Loopback Speed"
       $ liftEffect (insertProcessStatus filename (Pending "Loopback Speed") store)
-          *> applyLoopbackSpeed filename loopbackSpeed
+          *> applyLoopbackSpeed store filename loopbackSpeed
 
+    ensureNotCancelled filename store
     when (loopRequired mayOldState state)
       $ void
       $ exceptTStep "Loop"
       $ liftEffect (insertProcessStatus filename (Pending "Loop") store)
-          *> applyReverseLoop filename
+          *> applyReverseLoop store filename
 
+    ensureNotCancelled filename store
     liftEffect $ log ("[Compute] Extract MP3 for filename: " <> filename)
     liftEffect $ insertProcessStatus filename (Pending "MP3 extraction") store
-    void $ exceptTStep "MP3 extraction" $ extractMp3 filename
+    void $ exceptTStep "MP3 extraction" $ extractMp3 store filename
 
+    ensureNotCancelled filename store
     liftEffect $ insertProcessStatus filename (Pending "ID3 tags") store
     exceptTAff "ID3 tags" $ addId3Tags filename artist title
 
+    ensureNotCancelled filename store
     liftEffect $ insertProcessStatus filename (Pending "Gif Creation") store
-    void $ exceptTMultiple "Gif Creation" $ makeGif state
+    void $ exceptTMultiple "Gif Creation" $ makeGif store state
 
+    ensureNotCancelled filename store
     liftEffect $ insertProcessStatus filename (Pending "Transcription Creation") store
-    void $ exceptTMultiple "Transcription Creation" $ makeTranscription state
+    void $ exceptTMultiple "Transcription Creation" $ makeTranscription (isCancelled filename store) state
 
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)
     pure unit
 
-videoDownloadExtraction :: Source -> String -> DurationRange -> Aff Unit
-videoDownloadExtraction (WebURL (WURL url)) filename (DurationRange { start, end }) = do
-  result <- ytdlpDownload (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
+videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
+videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) = do
+  result <- ytdlpDownloadTracked store (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
   case result of
     YtdlpDownloadResult r
       | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
       | otherwise -> pure unit
     YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
-videoDownloadExtraction (LocalFile _) filename (DurationRange { start, end }) = do
+videoDownloadExtraction store (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
-  void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
+  void $ cutVideo store (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
 
 cutDownloadRequired :: Maybe State -> State -> Boolean
 cutDownloadRequired mayOldState newState@(State { source: newSource, cutVideo: newCutVideo }) =
