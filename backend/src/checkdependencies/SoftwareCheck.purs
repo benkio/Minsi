@@ -31,18 +31,13 @@ softwareDependencies =
   ]
 
 checkSoftwareDependency :: String -> Effect Boolean
-checkSoftwareDependency command =
+checkSoftwareDependency command = catchException (\_ -> pure false) $
   case command of
     -- Downloads use youtube-dl-exec's resolved binary (YOUTUBE_DL_DIR in
     -- Docker, the bundled binary locally). Check that same path, not PATH,
     -- so a system yt-dlp cannot mask a missing download executable.
-    "yt-dlp" ->
-      catchException (\_ -> pure false) do
-        binaryPath <- ytdlpBinaryPath
-        if binaryPath == "" then pure false else isExecutableFile binaryPath
-    _ ->
-      catchException (\_ -> pure false) do
-        isRight <$> whichSync command defaultWhichOptions
+    "yt-dlp" -> ytdlpBinaryPath >>= isExecutableFile
+    _ -> isRight <$> whichSync command defaultWhichOptions
 
 -- | The configured binary must be a regular file that this process can
 -- execute; a non-executable file would make every download fail at launch.

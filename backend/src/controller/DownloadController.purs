@@ -3,7 +3,8 @@ module Controller.DownloadController where
 import Prelude
 
 import Api.HttpLog (respondJsonPost)
-import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownload)
+import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), YtdlpProcess, ytdlpDownload)
+import Command.Ytdlp.Types (processGetResult, processStdout)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Either (Either(..))
 import Data.Nullable (toMaybe)
@@ -16,13 +17,11 @@ import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Uncurried (mkEffectFn1, runEffectFn3)
 import InMemoryDB (Store)
-import Node.ChildProcess.Types (Exit(..))
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.Express.Handler (Handler, HandlerM(..), runHandlerM)
 import Node.Express.Request (getRouteParam)
 import Node.Express.Response (setAttachment, setStatus)
 import Node.Express.Types (Request, Response)
-import Node.Library.Execa (ExecaProcess)
 import Node.Stream as Stream
 import Unsafe.Coerce (unsafeCoerce)
 import Validations.VideoUrlValidation (videoUrlValidation)
@@ -50,7 +49,7 @@ handleDownload videoId =
       Right process ->
         streamDownloadResult runResponse (videoId <> ".mp4") resp process
 
-streamDownloadResult :: (Handler -> Aff Unit) -> String -> Response -> ExecaProcess -> Aff Unit
+streamDownloadResult :: (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
 streamDownloadResult runResponse outputName resp process =
   maybe
     ( do
@@ -64,14 +63,14 @@ streamDownloadResult runResponse outputName resp process =
         liftEffect $ log $ "[Download Controller] Send Stream"
         liftEffect $ Stream.pipe stream (unsafeCoerce resp)
         liftEffect $ log $ "[Download Controller] Get Result on process"
-        result <- liftAff process.getResult
+        result <- liftAff $ processGetResult process
         let
-          finalMessage = case result.exit of
-            Normally 0 -> "[Download Controller] Stream finished: " <> outputName
-            _ -> "[Download Controller] Stream ended with error: " <> result.message
+          finalMessage =
+            if result.exitCode == 0 && not result.failed then "[Download Controller] Stream finished: " <> outputName
+            else "[Download Controller] Stream ended with error: " <> result.stderr
         liftEffect $ log finalMessage
     )
-    process.stdout
+    (processStdout process)
 
 runHandlerM' :: Handler -> Request -> Response -> Aff Unit
 runHandlerM' handler req resp =
@@ -86,7 +85,7 @@ runHandlerM' handler req resp =
         runEffectFn3 (runHandlerM handler) req resp nextFn
         pure nonCanceler
 
-runDownloadJob :: String -> Aff (Either String ExecaProcess)
+runDownloadJob :: String -> Aff (Either String YtdlpProcess)
 runDownloadJob id =
   catchError
     ( do
@@ -99,7 +98,7 @@ runDownloadJob id =
           (fromString videoUrlString)
         result <- ytdlpDownload (YtdlpInput { url, filename: id, maybeStart: Nothing, maybeEnd: Nothing, streaming: true })
         case result of
-          YtdlpDownloadResult _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download, expected ExecaProcess")
+          YtdlpDownloadResult _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download, expected a yt-dlp process")
           YtdlpDownloadProcess p -> pure (Right p)
     )
     (\err -> pure (Left $ message err))
