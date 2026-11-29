@@ -95,8 +95,8 @@ export const _spawnStreamingYtdlp = (url) => (flags) => () => {
 
 export const _onYtdlpResult = (subprocess) => (onSuccess) => () => {
   subprocess.then(
-    (result) => onSuccess(rawResult(result, false)),
-    (error) => onSuccess(rawResult(error, true))
+    (result) => onSuccess(rawResult(result, false))(),
+    (error) => onSuccess(rawResult(error, true))()
   );
 };
 

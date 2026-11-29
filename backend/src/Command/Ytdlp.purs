@@ -20,7 +20,7 @@ import Command.Ytdlp.Types
   )
 import Constants (mp4)
 import Control.Monad.Error.Class (catchError)
-import Data.Array (uncons)
+import Data.Array (catMaybes, uncons)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), maybe)
 import Data.Nullable (Nullable, toMaybe)
@@ -76,12 +76,15 @@ ytdlpBinaryPath :: Effect String
 ytdlpBinaryPath = _ytdlpConstantsPath
 
 ytdlpDownload :: YtdlpInput -> Aff YtdlpDownloadResult
-ytdlpDownload = ytdlpDownloadWithProgress (const (pure unit))
+ytdlpDownload = downloadWithProgress Nothing
 
 -- | Download via youtube-dl-exec, trying configured cookies first and then
 -- | each supported browser store before giving up.
 ytdlpDownloadWithProgress :: ProgressHandler -> YtdlpInput -> Aff YtdlpDownloadResult
-ytdlpDownloadWithProgress onProgress input@(YtdlpInput { filename, streaming }) = do
+ytdlpDownloadWithProgress onProgress = downloadWithProgress (Just onProgress)
+
+downloadWithProgress :: Maybe ProgressHandler -> YtdlpInput -> Aff YtdlpDownloadResult
+downloadWithProgress maybeOnProgress input@(YtdlpInput { filename, streaming }) = do
   filepath <- liftEffect $ mp4 filename
   liftEffect $ log ("[Ytdlp] Delete " <> show filepath)
   apathize (rm filepath)
@@ -93,19 +96,24 @@ ytdlpDownloadWithProgress onProgress input@(YtdlpInput { filename, streaming }) 
         <> maybe [] (\p -> [ CookieFile p ]) fallbackCookie
         <> [ NoCookies ]
         <> map BrowserCookies ytdlpSupportedBrowserCookies
-  runtimeCookies <- traverse (prepareCookieSource filename) cookieSources
-  tryCookies onProgress input streaming runtimeCookies
+  runtimeCookies <- catMaybes <$> traverse (prepareCookieSource filename) cookieSources
+  tryCookies maybeOnProgress input streaming runtimeCookies
 
-prepareCookieSource :: String -> YtdlpCookieSource -> Aff YtdlpCookieSource
-prepareCookieSource _ NoCookies = pure NoCookies
-prepareCookieSource _ (BrowserCookies browser) = pure (BrowserCookies browser)
-prepareCookieSource outputFilename (CookieFile path) = do
-  let runtimePath = "/tmp/minsi-cookies-" <> outputFilename <> ".txt"
-  apathize (rm runtimePath)
-  liftEffect $ _copyFile path runtimePath
-  pure (CookieFile runtimePath)
+-- | A bad configured cookie file must not prevent the remaining fallbacks.
+prepareCookieSource :: String -> YtdlpCookieSource -> Aff (Maybe YtdlpCookieSource)
+prepareCookieSource _ NoCookies = pure (Just NoCookies)
+prepareCookieSource _ (BrowserCookies browser) = pure (Just (BrowserCookies browser))
+prepareCookieSource outputFilename (CookieFile path) =
+  catchError
+    ( do
+        let runtimePath = "/tmp/minsi-cookies-" <> outputFilename <> ".txt"
+        apathize (rm runtimePath)
+        liftEffect $ _copyFile path runtimePath
+        pure (Just (CookieFile runtimePath))
+    )
+    (\_ -> pure Nothing)
 
-tryCookies :: ProgressHandler -> YtdlpInput -> Boolean -> Array YtdlpCookieSource -> Aff YtdlpDownloadResult
+tryCookies :: Maybe ProgressHandler -> YtdlpInput -> Boolean -> Array YtdlpCookieSource -> Aff YtdlpDownloadResult
 tryCookies onProgress input streaming cookies =
   maybe
     ( liftEffect $ throwMinsiError
@@ -129,14 +137,14 @@ tryCookies onProgress input streaming cookies =
     )
     (uncons cookies)
 
-syncDownload :: ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
+syncDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 syncDownload onProgress cookie input = do
   subprocess <- liftEffect $ startYtdlp onProgress cookie input
   result <- waitFor subprocess
   if result.failed || result.exitCode /= 0 then liftEffect $ throwMinsiError (YtdlpError result.stderr)
   else pure $ YtdlpDownloadResult result
 
-streamingDownload :: ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
+streamingDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 streamingDownload onProgress cookie input = do
   subprocess <- liftEffect $ startYtdlp onProgress cookie input
   spawned <- waitSpawned subprocess
@@ -158,8 +166,8 @@ streamingDownload onProgress cookie input = do
     Just _ -> liftEffect $ log "[Yt-dlp] ✅ Process has a standard ouput stream"
   pure $ YtdlpDownloadProcess (mkProcess subprocess)
 
-startYtdlp :: ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
-startYtdlp onProgress cookie input@(YtdlpInput { streaming }) = do
+startYtdlp :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
+startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
   flags <- buildFlags cookie input
   let url = inputUrlString input
   -- tinyspawn buffers stdout, so streaming uses a direct spawn that only
@@ -167,8 +175,12 @@ startYtdlp onProgress cookie input@(YtdlpInput { streaming }) = do
   subprocess <-
     if streaming then _spawnStreamingYtdlp url flags
     else _execYtdlp url flags
-  -- stderr only: streaming stdout must stay untouched until the caller pipes it.
-  maybe (pure unit) (attachProgress onProgress) (toMaybe (_subprocessStderr subprocess))
+  -- Only attach stderr listeners when a caller wants progress: the default
+  -- path must not buffer lines that nobody consumes.
+  case maybeOnProgress of
+    Nothing -> pure unit
+    Just onProgress ->
+      maybe (pure unit) (attachProgress onProgress) (toMaybe (_subprocessStderr subprocess))
   pure subprocess
 
 waitFor :: YtdlpSubprocess -> Aff YtdlpResult
