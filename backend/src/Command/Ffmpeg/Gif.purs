@@ -101,9 +101,14 @@ makeSrtString index (Subtitle { videoPosition: (DurationRange { start: start, en
   where
   startStr = millisecondsToSecondsString start Nothing
   endStr = millisecondsToSecondsString end Nothing
-  positionStr = if screenPosition == Top then "{\\an8}" else ""
   -- libass defaults to a black outline, which makes black text look much
   -- heavier than the sample meme style. Override it only for black subtitles
-  -- and leave every other fill colour exactly as it was.
+  -- and leave every other fill colour exactly as it was. FFmpeg's SRT decoder
+  -- drops override tags unless an alignment tag precedes them, so bottom
+  -- subtitles need an explicit \an2 for the override to survive.
+  positionStr =
+    if screenPosition == Top then "{\\an8}"
+    else if color == Black then "{\\an2}"
+    else ""
   blackOutlineFix = if color == Black then "{\\3c&H00FFFFFF&\\shad0}" else ""
   fontStr = "<font face=\"" <> show font <> "\" size=\"" <> show fontSize <> "px\" color=\"" <> show color <> "\">" <> blackOutlineFix <> value <> "</font>"

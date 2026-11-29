@@ -1,3 +1,4 @@
+import { readFile, writeFile } from "node:fs/promises";
 import NodeID3 from "node-id3";
 
 // PureScript models an absent cover as Nullable null; omit it so node-id3
@@ -10,16 +11,19 @@ const normalizeTags = (tags) => {
   return result;
 };
 
-// node-id3 exposes both sync and Promise-based APIs. The backend uses the
-// Promise one so failures propagate into PureScript's Aff as errors. `update`
-// keeps frames already in the MP3 (e.g. a cover) instead of dropping them.
+// node-id3 exposes both sync and Promise-based APIs. `update` keeps frames
+// already in the MP3 (e.g. a cover) instead of dropping them, but given a
+// filename it reads the file synchronously. Read asynchronously, update the
+// buffer, then write it back asynchronously so the HTTP event loop stays free.
 export const _writeId3Tags =
   (tags) =>
   (filename) =>
   (onError) =>
   (onSuccess) =>
   () => {
-    NodeID3.Promise.update(normalizeTags(tags), filename)
+    readFile(filename)
+      .then((buffer) => NodeID3.Promise.update(normalizeTags(tags), buffer))
+      .then((updated) => writeFile(filename, updated))
       .then(() => onSuccess())
       .catch((err) => onError(err instanceof Error ? err.message : String(err))());
   };
