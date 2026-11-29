@@ -14,7 +14,6 @@ data MinsiError
   | FfmpegGifError String
   | FfmpegMp3Error String
   | TranscriptionError String
-  | Id3v2Error String
   | InvalidInputError String
 
 instance Show MinsiError where
@@ -23,7 +22,6 @@ instance Show MinsiError where
   show (FfmpegMp3Error s) = "🚫 Ffmpeg mp3 error: " <> s
   show (FfmpegGifError s) = "🚫 Ffmpeg gif error: " <> s
   show (TranscriptionError s) = "🚫 Transcription error: " <> s
-  show (Id3v2Error s) = "🚫 Id3v2 error: " <> s
   show (DependencyError s) = "🚫 Error while checking dependencies: " <> s
   show (UpdateError s) = "🚫 Error while checking updates: " <> s
   show (InvalidInputError s) = "🚫 Error while checking updates: " <> s

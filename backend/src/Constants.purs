@@ -12,6 +12,10 @@ publicDir = "../public"
 outputPath :: Effect FilePath
 outputPath = resolve [] (publicDir <> "/output")
 
+-- | Runtime folder of known-artist cover images, named after the output prefix.
+coversPath :: Effect FilePath
+coversPath = resolve [] (publicDir <> "/covers")
+
 mp4 :: String -> Effect FilePath
 mp4 filename = outputPath >>= \ofp -> resolve [ ofp ] (filename <> ".mp4")
 

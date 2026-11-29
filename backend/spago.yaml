@@ -22,6 +22,7 @@ package:
     - node-path
     - node-process
     - now
+    - nullable
     - open-foreign-generic
     - ordered-collections
     - prelude
