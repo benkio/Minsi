@@ -22,7 +22,6 @@ softwareDependencies :: Array String
 softwareDependencies =
   [ "ffmpeg"
   , "yt-dlp"
-  , "id3v2"
   , "fc-list"
   ]
 

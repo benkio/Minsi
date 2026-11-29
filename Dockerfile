@@ -44,7 +44,6 @@ RUN echo "deb http://deb.debian.org/debian/ bookworm main contrib" > /etc/apt/so
     python3-venv \
     ttf-mscorefonts-installer \
     fontconfig \
-    id3v2 \
     curl \
     xz-utils \
     ca-certificates \
