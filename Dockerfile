@@ -3,10 +3,12 @@ FROM node:24-bookworm-slim AS builder
 
 WORKDIR /usr/src/minsi
 
-# Install only build deps (no ffmpeg/yt-dlp needed for build)
+# Install only build deps (no ffmpeg/yt-dlp needed for build).
+# python3 >= 3.11 is required by the youtube-dl-exec preinstall check.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
+    python3 \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
