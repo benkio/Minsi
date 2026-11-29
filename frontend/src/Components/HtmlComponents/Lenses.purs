@@ -34,6 +34,7 @@ module Components.HtmlComponents.Lenses
   , _setCutStartButton
   , _setResultCutStartButton
   , _setResultCutEndButton
+  , _copyResultPositionButton
   , _subtitleTable
   , _addSubtitleButton
   , _sortSubtitlesButton
@@ -139,6 +140,7 @@ _HtmlInputs
        , setCutStartButton :: HTMLButtonElement
        , setResultCutStartButton :: HTMLButtonElement
        , setResultCutEndButton :: HTMLButtonElement
+       , copyResultPositionButton :: HTMLButtonElement
        , subtitleTable :: HTMLTableElement
        , addSubtitleButton :: HTMLButtonElement
        , sortSubtitlesButton :: HTMLButtonElement
@@ -273,6 +275,9 @@ _setResultCutStartButton = _htmlInputs <<< unto HtmlInputs <<< prop (Proxy :: Pr
 
 _setResultCutEndButton :: Lens' HtmlComponents HTMLButtonElement
 _setResultCutEndButton = _htmlInputs <<< unto HtmlInputs <<< prop (Proxy :: Proxy "setResultCutEndButton")
+
+_copyResultPositionButton :: Lens' HtmlComponents HTMLButtonElement
+_copyResultPositionButton = _htmlInputs <<< unto HtmlInputs <<< prop (Proxy :: Proxy "copyResultPositionButton")
 
 _subtitleTable :: Lens' HtmlComponents HTMLTableElement
 _subtitleTable = _htmlInputs <<< unto HtmlInputs <<< prop (Proxy :: Proxy "subtitleTable")

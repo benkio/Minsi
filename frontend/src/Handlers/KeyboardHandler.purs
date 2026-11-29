@@ -6,11 +6,13 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_keyboardShortcutsButton, _subtitleRowTemplate, _subtitleTable)
 import Components.HtmlIdAndClasses (keyboardShortcutsModalId, titleId)
 import Components.Modal (showModal)
+import Conversion.ResultPosition (isCopyPositionShortcutKey)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), maybe, isJust)
 import Effect (Effect)
 import Handlers.ApplyButtonHandler (applyButtonEventListener)
 import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.ResultMedia.CopyPositionButtonHandler (copyResultPosition)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Handlers.Subtitles.AddSubtitleButtonHandler (addSubtitleButtonEventListener)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow)
@@ -96,6 +98,7 @@ handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
   whenNotEditable (keyValue == " ") (toggleResultMediaPlayback media)
   whenNotEditable (keyValue == "ArrowLeft") (skipResultMediaBackward media)
   whenNotEditable (keyValue == "ArrowRight") (skipResultMediaForward media)
+  whenNotEditable (isCopyPositionShortcutKey keyValue && not isCtrl && not isMeta) copyResultPosition
   whenNotEditable (keyValue == "?") (showModal keyboardShortcutsModalId (Just 10000) *> stop)
 
 toggleResultMediaPlayback :: HTMLMediaElement -> Effect Unit

@@ -20,6 +20,25 @@
         }
       }
 
+      /* Keep the result video visible while scrolling through a long subtitle list */
+      .sticky-result-video {
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+      }
+
+      .result-video {
+        height: clamp(16rem, 60vh, 42rem);
+        object-fit: contain;
+      }
+
+      @media (max-width: 991.98px) {
+        /* Leave enough room for the subtitles below the sticky video */
+        .sticky-result-video .result-video {
+          height: clamp(10rem, 30vh, 18rem);
+        }
+      }
+
       .advanced-options-toggle[aria-expanded="true"] .advanced-options-chevron {
         transform: rotate(180deg);
       }
@@ -530,12 +549,14 @@
             </div>
           </div>
 
-          <div class="card shadow-sm d-none" id="videoRowId">
+          <div
+            class="card shadow-sm sticky-result-video d-none"
+            id="videoRowId"
+          >
             <div class="card-body p-0">
               <video
                 id="resultVideo"
-                class="w-100 bg-dark"
-                style="object-fit: contain; height: clamp(16rem, 60vh, 42rem)"
+                class="w-100 bg-dark result-video"
                 controls
               ></video>
               <audio id="resultAudio" class="w-100 d-none" controls></audio>
@@ -548,12 +569,23 @@
                   Add to Start ➡️
                 </button>
 
-                <p
-                  id="playbackPositionResultMedia"
-                  class="mb-0 text-center flex-grow-1 fs-3 fw-bold"
-                >
-                  0
-                </p>
+                <div class="d-flex align-items-center gap-2">
+                  <p
+                    id="playbackPositionResultMedia"
+                    class="mb-0 text-center fs-3 fw-bold"
+                  >
+                    0
+                  </p>
+                  <button
+                    type="button"
+                    id="copyResultPositionButton"
+                    class="btn btn-sm btn-outline-secondary"
+                    title="Copy current result position in milliseconds (shortcut: C)"
+                    aria-label="Copy current result position in milliseconds"
+                  >
+                    📋 Copy Position
+                  </button>
+                </div>
 
                 <button id="setResultCutEndButton" class="btn btn-primary">
                   ⬅️ Remove from End
@@ -824,6 +856,12 @@
                   <th scope="row">\</th>
                   <td>
                     Set subtitle end time from current result media position
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">C</th>
+                  <td>
+                    Copy current result media position (ms) to the clipboard
                   </td>
                 </tr>
                 <tr>
