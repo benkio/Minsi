@@ -1,6 +1,17 @@
-const backgroundSound = new Audio("loadingSound.mp3");
+let backgroundSound;
+
+// Audio is a browser global. Creating it lazily keeps this module importable in
+// Node (e.g. during `spago test`) where `Audio` is not defined.
+function getBackgroundSound() {
+  if (backgroundSound === undefined) {
+    backgroundSound =
+      typeof Audio === "undefined" ? null : new Audio("loadingSound.mp3");
+  }
+  return backgroundSound;
+}
 
 function startAudio(audio) {
+  if (!audio) return;
   console.log("[Modal.js] Starting audio: " + audio.src);
   try {
     audio.play();
@@ -10,6 +21,7 @@ function startAudio(audio) {
 }
 
 function stopBackground(audio) {
+  if (!audio) return;
   console.log("[Modal.js] Stopping audio: " + audio.src);
   try {
     audio.pause();
@@ -25,10 +37,10 @@ export function showModal(id) {
       const el = document.getElementById(id);
       const modal = bootstrap.Modal.getOrCreateInstance(el);
       modal.show();
-      startAudio(backgroundSound);
+      startAudio(getBackgroundSound());
       el.addEventListener("hidden.bs.modal", () => {
         console.log("[Modal.js] Modal closed " + id);
-        stopBackground(backgroundSound);
+        stopBackground(getBackgroundSound());
       });
       console.log(
         `[Modal.js] Setting Timeout: ${JSON.stringify(maybeTimeout)}`,
@@ -36,7 +48,7 @@ export function showModal(id) {
       if (maybeTimeout.tag === "Just") {
         setTimeout(() => {
           console.log(`Hiding the modal ${id}`);
-          stopBackground(backgroundSound);
+          stopBackground(getBackgroundSound());
           modal.hide(id);
         }, maybeTimeout.value);
       }
@@ -46,7 +58,7 @@ export function showModal(id) {
 
 export function hideModal(id) {
   return function () {
-    stopBackground(backgroundSound);
+    stopBackground(getBackgroundSound());
     console.log("[Modal.js] Hide modal id: " + id);
     bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).hide();
   };
