@@ -44,6 +44,7 @@ data YtdlpDownloadResult
 foreign import data YtdlpSubprocess :: Type
 
 foreign import _execYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
+foreign import _spawnStreamingYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
 foreign import _onYtdlpResult :: YtdlpSubprocess -> (YtdlpResult -> Effect Unit) -> Effect Unit
 foreign import _killYtdlp :: String -> YtdlpSubprocess -> Effect Boolean
 foreign import _subprocessStdout :: YtdlpSubprocess -> Nullable (Stream.Readable ())
@@ -158,9 +159,14 @@ streamingDownload onProgress cookie input = do
   pure $ YtdlpDownloadProcess (mkProcess subprocess)
 
 startYtdlp :: ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
-startYtdlp onProgress cookie input = do
+startYtdlp onProgress cookie input@(YtdlpInput { streaming }) = do
   flags <- buildFlags cookie input
-  subprocess <- _execYtdlp (inputUrlString input) flags
+  let url = inputUrlString input
+  -- tinyspawn buffers stdout, so streaming uses a direct spawn that only
+  -- exposes the live stream and never retains video chunks in memory.
+  subprocess <-
+    if streaming then _spawnStreamingYtdlp url flags
+    else _execYtdlp url flags
   -- stderr only: streaming stdout must stay untouched until the caller pipes it.
   maybe (pure unit) (attachProgress onProgress) (toMaybe (_subprocessStderr subprocess))
   pure subprocess

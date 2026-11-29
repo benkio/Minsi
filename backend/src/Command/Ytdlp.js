@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import youtubedl from "youtube-dl-exec";
 
@@ -14,6 +15,49 @@ const rawResult = (result, failed) => ({
   command: text(result?.command)
 });
 
+// Keep diagnostics bounded for long-running downloads.
+const appendBounded = (current, chunk) => {
+  const next = current + chunk.toString();
+  return next.length > 65536 ? next.slice(-65536) : next;
+};
+
+// Streaming downloads use a direct spawn: tinyspawn buffers every stdout
+// chunk, which would retain the whole video in memory until the process ends.
+// The returned object keeps the same shape the PureScript side expects, but
+// never attaches a listener to stdout.
+const streamingResult = (subprocess, command) => {
+  let stderr = "";
+  subprocess.stderr?.on("data", chunk => {
+    stderr = appendBounded(stderr, chunk);
+  });
+
+  const done = new Promise((resolve, reject) => {
+    const rejectWith = (cause, exitCode) => {
+      const error = cause instanceof Error ? cause : new Error(text(cause?.message) || stderr);
+      Object.assign(error, { stdout: "", stderr, exitCode: exitCode || 1, command });
+      reject(error);
+    };
+    subprocess.once("error", error => rejectWith(error, 1));
+    subprocess.once("close", (exitCode, signal) => {
+      if (exitCode === 0) {
+        resolve({ stdout: "", stderr, exitCode: 0, command, signalCode: signal });
+      } else {
+        rejectWith(
+          new Error(stderr || `[yt-dlp] exited with ${signal ?? exitCode}`),
+          code(exitCode)
+        );
+      }
+    });
+  });
+  done.catch(() => {});
+  return Object.assign(done, {
+    stdout: subprocess.stdout,
+    stderr: subprocess.stderr,
+    pid: subprocess.pid,
+    kill: signal => subprocess.kill(signal)
+  });
+};
+
 // tinyspawn returns a Promise with the child process attached. Observe an
 // early rejection here; the PureScript side attaches its own wait handler.
 export const _execYtdlp = (url) => (flags) => () => {
@@ -22,6 +66,31 @@ export const _execYtdlp = (url) => (flags) => () => {
   });
   subprocess.catch(() => {});
   return subprocess;
+};
+
+export const _spawnStreamingYtdlp = (url) => (flags) => () => {
+  const binary = youtubedl.constants.YOUTUBE_DL_PATH;
+  const args = [ ...youtubedl.args(flags), "--", url ];
+  const command = [ binary, ...args ].join(" ");
+  try {
+    return streamingResult(
+      spawn(binary, args, { stdio: [ "ignore", "pipe", "pipe" ] }),
+      command
+    );
+  } catch (cause) {
+    const error = Object.assign(
+      cause instanceof Error ? cause : new Error(text(cause)),
+      { stdout: "", stderr: "", exitCode: 1, command }
+    );
+    const rejected = Promise.reject(error);
+    rejected.catch(() => {});
+    return Object.assign(rejected, {
+      stdout: null,
+      stderr: null,
+      pid: null,
+      kill: () => false
+    });
+  }
 };
 
 export const _onYtdlpResult = (subprocess) => (onSuccess) => () => {
