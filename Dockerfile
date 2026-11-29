@@ -52,14 +52,18 @@ RUN echo "deb http://deb.debian.org/debian/ bookworm main contrib" > /etc/apt/so
 
 ARG TARGETARCH
 
-# Latest shared FFmpeg release (BtbN)
+# Latest shared FFmpeg release (FFmpeg-Builds). Asset names change with every
+# autobuild, so resolve the current one from the GitHub releases API.
 RUN case "${TARGETARCH}" in \
       amd64) FFMPEG_ARCH="linux64" ;; \
       arm64) FFMPEG_ARCH="linuxarm64" ;; \
       *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
     esac \
-    && curl -fsSL \
-      "https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-${FFMPEG_ARCH}-gpl-shared.tar.xz" \
+    && FFMPEG_URL="$(curl -fsSL -H 'User-Agent: minsi-docker-build' \
+        https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest \
+        | python3 -c 'import json, re, sys; assets = json.load(sys.stdin)["assets"]; matches = [a["browser_download_url"] for a in assets if re.search(r"-" + sys.argv[1] + r"-gpl-shared\.tar\.xz$", a["name"])]; print(matches[0])' \
+        "${FFMPEG_ARCH}")" \
+    && curl -fsSL "${FFMPEG_URL}" \
       -o /tmp/ffmpeg.tar.xz \
     && mkdir -p /opt/ffmpeg \
     && tar -xJf /tmp/ffmpeg.tar.xz -C /opt/ffmpeg --strip-components=1 \
