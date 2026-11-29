@@ -6,7 +6,7 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _clipboardOutputModalCopyClipboardButton)
 import Data.Either (either)
 import Data.Lens (view)
-import Data.Maybe (maybe)
+import Data.Maybe (Maybe(..), maybe)
 import Effect (Effect)
 import Effect.Aff (Aff, attempt, runAff_)
 import Effect.Class (liftEffect)
@@ -43,11 +43,22 @@ clipboardOutputModalCopyButtonEventListener contentEl _ = genericErrorsHandler d
   maybeClip <- clipboard nav
   maybe
     (throwMinsiError (ClipboardUnavailable "The Clipboard API is not available (unsupported browser or non-secure context)."))
-    (\cb -> runAff_ genericErrorsHandlerEither (copyModalContentToClipboardAff cb body))
+    (\cb -> runAff_ genericErrorsHandlerEither (copyTextToClipboardAff cb body))
     maybeClip
 
-copyModalContentToClipboardAff :: Clipboard -> String -> Aff Unit
-copyModalContentToClipboardAff cb body = do
+getClipboardOrThrow :: Effect Clipboard
+getClipboardOrThrow = do
+  w <- window
+  nav <- navigator w
+  maybeClip <- clipboard nav
+  case maybeClip of
+    Just cb -> pure cb
+    Nothing ->
+      throwMinsiError
+        (ClipboardUnavailable "The Clipboard API is not available (unsupported browser or non-secure context).")
+
+copyTextToClipboardAff :: Clipboard -> String -> Aff Unit
+copyTextToClipboardAff cb body = do
   eResult <- attempt $ toAffE (writeText body cb)
   either
     ( \err ->
