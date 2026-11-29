@@ -26,9 +26,10 @@ WORKDIR /usr/src/minsi/frontend
 RUN spago build && \
     spago bundle -p minsi-frontend --platform browser --source-maps --minify --outfile=../public/index.js
 
-# Build backend
+# Build backend. Skip youtube-dl-exec's postinstall download (GitHub API rate
+# limits make it unreliable); the runtime image installs yt-dlp directly.
 WORKDIR /usr/src/minsi/backend
-RUN npm ci && spago build
+RUN YOUTUBE_DL_SKIP_DOWNLOAD=1 npm ci && spago build
 
 # Stage 2: minimal runtime image
 FROM node:24-bookworm-slim
@@ -37,7 +38,8 @@ WORKDIR /usr/src/minsi
 
 # Runtime system deps; use latest shared FFmpeg build.
 # Shared FFmpeg avoids DNS issues seen with fully static binaries in containers.
-# yt-dlp is provided by the youtube-dl-exec npm dependency (bundled binary).
+# yt-dlp is installed as a standalone binary below and used by the
+# youtube-dl-exec wrapper via YOUTUBE_DL_DIR.
 RUN echo "deb http://deb.debian.org/debian/ bookworm main contrib" > /etc/apt/sources.list.d/bookworm.list && \
     echo "deb http://security.debian.org/ bookworm-security main contrib" >> /etc/apt/sources.list.d/bookworm.list && \
     apt-get update && apt-get install -y --no-install-recommends \
@@ -73,10 +75,22 @@ RUN case "${TARGETARCH}" in \
     && ln -sf /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe \
     && rm -f /tmp/ffmpeg.tar.xz
 
+# Latest yt-dlp release (direct asset URL, no GitHub API rate limit)
+RUN case "${TARGETARCH}" in \
+      amd64) YTDLP_ARCH="" ;; \
+      arm64) YTDLP_ARCH="_aarch64" ;; \
+      *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
+    esac \
+    && curl -fsSL \
+      "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux${YTDLP_ARCH}" \
+      -o /usr/local/bin/yt-dlp \
+    && chmod +x /usr/local/bin/yt-dlp
+
 ENV LD_LIBRARY_PATH=/opt/ffmpeg/lib
+ENV YOUTUBE_DL_DIR=/usr/local/bin
 
 # Sanity check the installed tools in a single layer
-RUN ffmpeg -version && ffprobe -version
+RUN ffmpeg -version && ffprobe -version && yt-dlp --version
 
 # Copy built app from builder (no spago/purescript/esbuild, no frontend src)
 COPY --from=builder /usr/src/minsi/public ./public

@@ -48,6 +48,8 @@ jobs:
           path: backend/.spago
       - name: Install backend dependencies
         run: npm ci --prefix backend
+        env:
+          YOUTUBE_DL_SKIP_DOWNLOAD: "1"
       - name: Check Formatting
         working-directory: backend
         run: purs-tidy check "src/**/*.purs" && purs-tidy check "test/**/*.purs"
