@@ -22,8 +22,6 @@ hasClass className element = do
   classList <- Element.classList element
   DOMTokenList.contains classList className
 
-foreign import hasStickyResultVideoAndCopyButton :: Effect Boolean
-
 spec :: Spec Unit
 spec = do
   describe "loadComponents" do
