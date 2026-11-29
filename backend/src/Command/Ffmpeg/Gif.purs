@@ -15,7 +15,7 @@ import Effect.Aff (Aff, apathize, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import MinsiErrors (MinsiError(..))
-import Model.State.State (DurationRange(..), Subtitle(..), Position(..), State(..))
+import Model.State.State (Color(..), DurationRange(..), Subtitle(..), Position(..), State(..))
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (rm, writeTextFile)
 import Node.Library.Execa (ExecaResult)
@@ -65,10 +65,7 @@ addFfmpegSubtitleGifArgs :: FilePath -> FilePath -> FilePath -> Array String
 addFfmpegSubtitleGifArgs mp4 gif srt =
   baseFlagsInput <> [ "-i", mp4, "-an", "-vf", subtitleArg ] <> baseFlagsOutput <> [ gif ]
   where
-  -- libass defaults to a black outline, which makes dark text look much
-  -- heavier than the sample meme style. Use a white outline and no shadow;
-  -- the SRT <font> tag still controls each subtitle's fill colour.
-  subtitleArg = "subtitles=" <> srt <> ":force_style='OutlineColour=&H00FFFFFF&,Shadow=0'"
+  subtitleArg = "subtitles=" <> srt
 
 -- Can't really support multiple font dirs 🤔
 -- "subtitles="<>srt<>":fontsdir='"<>${fontDirectory}<> "'",
@@ -105,4 +102,8 @@ makeSrtString index (Subtitle { videoPosition: (DurationRange { start: start, en
   startStr = millisecondsToSecondsString start Nothing
   endStr = millisecondsToSecondsString end Nothing
   positionStr = if screenPosition == Top then "{\\an8}" else ""
-  fontStr = "<font face=\"" <> show font <> "\" size=\"" <> show fontSize <> "px\" color=\"" <> show color <> "\">" <> value <> "</font>"
+  -- libass defaults to a black outline, which makes black text look much
+  -- heavier than the sample meme style. Override it only for black subtitles
+  -- and leave every other fill colour exactly as it was.
+  blackOutlineFix = if color == Black then "{\\3c&H00FFFFFF&\\shad0}" else ""
+  fontStr = "<font face=\"" <> show font <> "\" size=\"" <> show fontSize <> "px\" color=\"" <> show color <> "\">" <> blackOutlineFix <> value <> "</font>"
