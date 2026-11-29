@@ -10,7 +10,7 @@ I don't plan to develop new features on this for now. Just fix bugs and keep it 
 ## Project structure
 
 - **[Frontend](./frontend/README.md)** — PureScript UI (Bootstrap, YouTube embed)
-- **[Backend](./backend/README.md)** — PureScript Express server (yt-dlp, ffmpeg, id3v2)
+- **[Backend](./backend/README.md)** — PureScript Express server (yt-dlp, ffmpeg, node-id3)
 - **[Shared](./shared/)** — Contains shared types and logic between Frontend and Backend
 
 ## System dependencies
@@ -21,8 +21,9 @@ Required for video/audio processing (must be on your `PATH`):
 |----------|----------------------------|
 | **ffmpeg** | Video/audio conversion     |
 | **yt-dlp** | Video download from supported hosts |
-| **id3v2**  | MP3 metadata (artist/title)|
 | **fc-list** | Font listing (subtitles)   |
+
+MP3 tags (artist/title/encoder) are written by the npm dependency `node-id3`; no separate `id3v2` binary is needed.
 
 You also need **Impact** and **Arial Black** fonts installed if you use subtitles.
 
@@ -64,7 +65,7 @@ The output filename must follow the format `prefix_Name`: 1–5 lowercase letter
 
 ## Running with Docker
 
-The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, id3v2, fonts).
+The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts).
 
 The Docker image is published on Docker Hub: [benkio/minsi](https://hub.docker.com/r/benkio/minsi).
 

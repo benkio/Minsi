@@ -28,6 +28,14 @@ exceptTStep label aff =
     (aff >>= \r -> pure $ execaResultToEither label r)
       `catchError` (\e -> pure $ Left (label <> ": " <> message e))
 
+-- | Like `exceptTStep`, for steps that signal failure by throwing in `Aff`
+-- | rather than by returning an `ExecaResult` (e.g. the node-id3 FFI).
+exceptTAff :: String -> Aff Unit -> ExceptT String Aff Unit
+exceptTAff label aff =
+  ExceptT $
+    (aff *> pure (Right unit))
+      `catchError` (\e -> pure $ Left (label <> ": " <> message e))
+
 exceptTMultiple :: String -> Aff (Array ExecaResult) -> ExceptT String Aff Unit
 exceptTMultiple label affs = do
   steps <- lift affs

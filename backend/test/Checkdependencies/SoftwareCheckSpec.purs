@@ -12,7 +12,6 @@ spec = do
   describe "checkSoftwareDependency" do
     it "should find ffmpeg in PATH" $ liftEffect $ whenM isNotCI ((checkSoftwareDependency "ffmpeg") `shouldReturn` true)
     it "should find yt-dlp in PATH" $ liftEffect $ whenM isNotCI ((checkSoftwareDependency "yt-dlp") `shouldReturn` true)
-    it "should find id3v2 in PATH" $ liftEffect $ whenM isNotCI ((checkSoftwareDependency "id3v2") `shouldReturn` true)
     it "should find fc-list in PATH" $ liftEffect $ whenM isNotCI ((checkSoftwareDependency "fc-list") `shouldReturn` true)
     it "should return false if the input is not a valid command" $ liftEffect $
       checkSoftwareDependency "not a valid command" `shouldReturn` false

@@ -1,14 +1,14 @@
 # Minsi Backend
 
-PureScript Express server for the Minsi web app. It serves the frontend (from `public/`), runs the API used by the UI, and executes video/audio/transcript pipelines (yt-dlp, ffmpeg, id3v2).
+PureScript Express server for the Minsi web app. It serves the frontend (from `public/`), runs the API used by the UI, and executes video/audio/transcript pipelines (yt-dlp, ffmpeg, node-id3).
 
 ## Dependencies
 
 - **PureScript** + **Spago** — build and package management
 - **Node.js** — runtime (Express)
-- **npm**: `express` (and any transitive deps)
+- **npm**: `express`, `node-id3` (and any transitive deps)
 
-System tools used at runtime (must be on `PATH`): **ffmpeg**, **yt-dlp**, **id3v2**, **fc-list**.
+System tools used at runtime (must be on `PATH`): **ffmpeg**, **yt-dlp**, **fc-list**. MP3 tags are written by `node-id3`, so no `id3v2` binary is required.
 
 Optional local service for punctuation/capitalization restoration (mainly for local non-Docker runs):
 - see `../punctuation-service/README.md`

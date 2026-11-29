@@ -3,7 +3,7 @@ module Controller.ComputeController where
 import Prelude
 
 import Api.HttpLog (respondEmptyPost, respondJsonPost)
-import Command.ExecaHelpers (exceptTMultiple, exceptTStep)
+import Command.ExecaHelpers (exceptTAff, exceptTMultiple, exceptTStep)
 import Command.Ffmpeg.AudioNormalization (normalizeAudio)
 import Command.Ffmpeg.Gif (makeGif)
 import Command.Ffmpeg.Loop (applyReverseLoop)
@@ -113,7 +113,7 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     void $ exceptTStep "MP3 extraction" $ extractMp3 filename
 
     liftEffect $ insertProcessStatus filename (Pending "ID3 tags") store
-    void $ exceptTStep "ID3 tags" $ addId3Tags filename artist title
+    exceptTAff "ID3 tags" $ addId3Tags filename artist title
 
     liftEffect $ insertProcessStatus filename (Pending "Gif Creation") store
     void $ exceptTMultiple "Gif Creation" $ makeGif state

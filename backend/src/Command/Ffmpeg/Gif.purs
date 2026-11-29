@@ -15,7 +15,7 @@ import Effect.Aff (Aff, apathize, finally)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import MinsiErrors (MinsiError(..))
-import Model.State.State (DurationRange(..), Subtitle(..), Position(..), State(..))
+import Model.State.State (Color(..), DurationRange(..), Subtitle(..), Position(..), State(..))
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (rm, writeTextFile)
 import Node.Library.Execa (ExecaResult)
@@ -102,4 +102,8 @@ makeSrtString index (Subtitle { videoPosition: (DurationRange { start: start, en
   startStr = millisecondsToSecondsString start Nothing
   endStr = millisecondsToSecondsString end Nothing
   positionStr = if screenPosition == Top then "{\\an8}" else ""
-  fontStr = "<font face=\"" <> show font <> "\" size=\"" <> show fontSize <> "px\" color=\"" <> show color <> "\">" <> value <> "</font>"
+  -- libass defaults to a black outline, which makes black text look much
+  -- heavier than the sample meme style. Override it only for black subtitles
+  -- and leave every other fill colour exactly as it was.
+  blackOutlineFix = if color == Black then "{\\3c&H00FFFFFF&\\shad0}" else ""
+  fontStr = "<font face=\"" <> show font <> "\" size=\"" <> show fontSize <> "px\" color=\"" <> show color <> "\">" <> blackOutlineFix <> value <> "</font>"

@@ -23,3 +23,16 @@ spec = do
             }
       makeSrtString 1 inputSubtitle `shouldEqual`
         "1\n00:00:00,000 --> 00:00:05,000\n{\\an8}<font face=\"Impact\" size=\"24px\" color=\"#ffffff\">Hello world</font>\n\n"
+    it "uses a white outline for black subtitles only" do
+      let
+        blackSubtitle =
+          Subtitle
+            { videoPosition: DurationRange { start: Milliseconds 0.0, end: Milliseconds 5000.0 }
+            , value: "Hello world"
+            , font: Impact
+            , fontSize: 24
+            , color: Black
+            , screenPosition: Bottom
+            }
+      makeSrtString 1 blackSubtitle `shouldEqual`
+        "1\n00:00:00,000 --> 00:00:05,000\n<font face=\"Impact\" size=\"24px\" color=\"#000000\">{\\3c&H00FFFFFF&\\shad0}Hello world</font>\n\n"
