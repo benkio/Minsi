@@ -8,6 +8,7 @@ import Components.HtmlIdAndClasses (addSubtitleId, advancedOptionsToggleId, adva
 import Components.Window (getDocument)
 import Control.Monad.Error.Class (catchError)
 import Data.Maybe (Maybe(..))
+import Main.MinsiErrors (MinsiError(..), throwMinsiError)
 import Data.Newtype (class Newtype)
 import Data.Tuple (Tuple(..), fst, snd)
 import Effect (Effect)
@@ -368,6 +369,21 @@ loadResultPreview doc = do
         iframe <- loadHtmlElementId resultPreviewId IF.fromElement doc
         pure (ResultPreviewIframe iframe)
     )
+
+youtubeUrlInputSourceValue :: String
+youtubeUrlInputSourceValue = "youtubeUrl"
+
+localFileInputSourceValue :: String
+localFileInputSourceValue = "localFile"
+
+-- Keep the selected source and the visible input in sync in one place.
+setInputSource :: String -> HtmlInputs -> Effect Unit
+setInputSource value inputs@(HtmlInputs { inputSource }) = do
+  case value of
+    v | v == youtubeUrlInputSourceValue -> showYoutubeUrlInput inputs
+    v | v == localFileInputSourceValue -> showLocalfileInput inputs
+    v -> throwMinsiError (InvalidInput inputSourceId v)
+  HS.setValue value inputSource
 
 showLocalfileInput :: HtmlInputs -> Effect Unit
 showLocalfileInput (HtmlInputs { youtubeUrl, localFile, downloadFullButton }) = do
