@@ -129,6 +129,9 @@ importStateModalImportButtonId = "importStateModalImportButton"
 resultVideoId :: String
 resultVideoId = "resultVideo"
 
+copyResultPositionButtonId :: String
+copyResultPositionButtonId = "copyResultPositionButton"
+
 resultAudioId :: String
 resultAudioId = "resultAudio"
 

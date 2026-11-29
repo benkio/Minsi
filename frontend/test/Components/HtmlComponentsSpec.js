@@ -18,3 +18,15 @@ export const loadIndexHtmlIntoDom = function () {
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
 };
+
+export const hasStickyResultVideoAndCopyButton = function () {
+  const doc = globalThis.document;
+  const card = doc.getElementById("videoRowId");
+  const button = doc.getElementById("copyResultPositionButton");
+  return (
+    card != null &&
+    card.classList.contains("sticky-result-video") &&
+    button != null &&
+    button.tagName === "BUTTON"
+  );
+};

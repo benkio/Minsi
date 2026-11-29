@@ -15,6 +15,7 @@ import Web.HTML.HTMLInputElement as HI
 import Web.HTML.HTMLSelectElement as HS
 
 foreign import loadIndexHtmlIntoDom :: Effect Unit
+foreign import hasStickyResultVideoAndCopyButton :: Effect Boolean
 
 hasClass :: String -> Element.Element -> Effect Boolean
 hasClass className element = do
@@ -48,3 +49,8 @@ spec = do
       urlHidden `shouldEqual` false
       downloadButtonHidden <- hasClass "d-none" (HB.toElement downloadFullButton)
       downloadButtonHidden `shouldEqual` false
+
+    it "exposes a sticky result video with a copy position button" $ liftEffect do
+      loadIndexHtmlIntoDom
+      hasSticky <- hasStickyResultVideoAndCopyButton
+      hasSticky `shouldEqual` true

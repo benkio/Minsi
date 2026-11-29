@@ -10,71 +10,7 @@
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
       rel="stylesheet"
     />
-    <style>
-      /* Sticky left column only on large screens (≥992px); single column on tablets/phones */
-      @media (min-width: 992px) {
-        .sticky-left-lg {
-          position: sticky;
-          top: 0;
-          align-self: start;
-        }
-      }
-
-      .advanced-options-toggle[aria-expanded="true"] .advanced-options-chevron {
-        transform: rotate(180deg);
-      }
-
-      .advanced-options-chevron {
-        display: inline-block;
-        transition: transform 0.2s ease;
-      }
-
-      .logo-shell {
-        position: relative;
-        overflow: visible;
-        border-radius: 0.75rem;
-        background: transparent;
-      }
-
-      .logo-shell::before {
-        content: "";
-        position: absolute;
-        inset: -28px -40px;
-        border-radius: 1.25rem;
-        pointer-events: none;
-        background: radial-gradient(
-          135% 118% at 50% 50%,
-          rgba(255, 255, 255, 0.74) 0%,
-          rgba(255, 255, 255, 0.56) 34%,
-          rgba(255, 255, 255, 0.28) 66%,
-          rgba(255, 255, 255, 0.12) 82%,
-          rgba(255, 255, 255, 0) 100%
-        );
-        filter: blur(9px);
-        z-index: 0;
-      }
-
-      .logo-shell > img {
-        position: relative;
-        z-index: 1;
-      }
-
-      @media (max-width: 991.98px) {
-        .mobile-tools-toast {
-          position: fixed;
-          top: 0.75rem;
-          right: 0.75rem;
-          z-index: 1080;
-          width: min(92vw, 320px);
-        }
-      }
-
-      @media (min-width: 992px) {
-        #headerToolsPanel.collapse:not(.show) {
-          display: flex !important;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="minsi.css" />
   </head>
 
   <body
@@ -532,12 +468,14 @@
             </div>
           </div>
 
-          <div class="card shadow-sm d-none" id="videoRowId">
+          <div
+            class="card shadow-sm sticky-result-video d-none"
+            id="videoRowId"
+          >
             <div class="card-body p-0">
               <video
                 id="resultVideo"
-                class="w-100 bg-dark"
-                style="object-fit: contain; height: clamp(16rem, 60vh, 42rem)"
+                class="w-100 bg-dark result-video"
                 controls
               ></video>
               <audio id="resultAudio" class="w-100 d-none" controls></audio>
@@ -550,12 +488,23 @@
                   Add to Start ➡️
                 </button>
 
-                <p
-                  id="playbackPositionResultMedia"
-                  class="mb-0 text-center flex-grow-1 fs-3 fw-bold"
-                >
-                  0
-                </p>
+                <div class="d-flex align-items-center gap-2">
+                  <p
+                    id="playbackPositionResultMedia"
+                    class="mb-0 text-center fs-3 fw-bold"
+                  >
+                    0
+                  </p>
+                  <button
+                    type="button"
+                    id="copyResultPositionButton"
+                    class="btn btn-sm btn-outline-secondary"
+                    title="Copy current result position in milliseconds (shortcut: C)"
+                    aria-label="Copy current result position in milliseconds"
+                  >
+                    📋 Copy Position
+                  </button>
+                </div>
 
                 <button id="setResultCutEndButton" class="btn btn-primary">
                   ⬅️ Remove from End
@@ -826,6 +775,12 @@
                   <th scope="row">\</th>
                   <td>
                     Set subtitle end time from current result media position
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">C</th>
+                  <td>
+                    Copy current result media position (ms) to the clipboard
                   </td>
                 </tr>
                 <tr>

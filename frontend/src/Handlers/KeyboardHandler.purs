@@ -8,9 +8,11 @@ import Components.HtmlIdAndClasses (keyboardShortcutsModalId, titleId)
 import Components.Modal (showModal)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), maybe, isJust)
+import Data.String (toLower)
 import Effect (Effect)
 import Handlers.ApplyButtonHandler (applyButtonEventListener)
 import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.ResultMedia.CopyPositionButtonHandler (copyResultPosition)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Handlers.Subtitles.AddSubtitleButtonHandler (addSubtitleButtonEventListener)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow)
@@ -54,6 +56,10 @@ setKeyboardShortcutsButtonHandler = do
 keyboardEventListener :: Event -> Effect Unit
 keyboardEventListener ev = genericErrorsHandler $ maybe (pure unit) handleKeyboardEvent (fromEvent ev)
 
+-- True when the key is `c`/`C`, the copy-position shortcut.
+isCopyPositionShortcutKey :: String -> Boolean
+isCopyPositionShortcutKey keyValue = toLower keyValue == "c"
+
 -- True when the keydown target is an input, textarea, or select (so we don't steal arrow/space from typing).
 isTargetEditableElement :: KeyboardEvent -> Boolean
 isTargetEditableElement ke =
@@ -96,6 +102,7 @@ handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
   whenNotEditable (keyValue == " ") (toggleResultMediaPlayback media)
   whenNotEditable (keyValue == "ArrowLeft") (skipResultMediaBackward media)
   whenNotEditable (keyValue == "ArrowRight") (skipResultMediaForward media)
+  whenNotEditable (isCopyPositionShortcutKey keyValue && not isCtrl && not isMeta) copyResultPosition
   whenNotEditable (keyValue == "?") (showModal keyboardShortcutsModalId (Just 10000) *> stop)
 
 toggleResultMediaPlayback :: HTMLMediaElement -> Effect Unit
