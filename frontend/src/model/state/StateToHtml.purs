@@ -5,7 +5,7 @@ import Prelude
 import Components.HTMLTableElement (setRows)
 import Components.HTMLTableRowElement (setTableCellValue)
 import Components.HTMLTemplateElement (getRow)
-import Components.HtmlComponents (HtmlInputs(..), loadComponents, showLocalfileInput, showYoutubeUrlInput)
+import Components.HtmlComponents (HtmlInputs(..), loadComponents, localFileInputSourceValue, setInputSource, youtubeUrlInputSourceValue)
 import Data.Int (floor)
 import Data.Maybe (maybe)
 import Data.Time.Duration (Milliseconds(..))
@@ -20,7 +20,6 @@ import Parse.Font (formatFontAndColor, formatPosition)
 import Web.DOM.Element (fromNode)
 import Web.DOM.Node (deepClone)
 import Web.HTML.HTMLInputElement as HI
-import Web.HTML.HTMLSelectElement as HS
 import Web.HTML.HTMLTableRowElement as HTR
 
 loadCurrentState :: State -> Effect Unit
@@ -53,18 +52,16 @@ applyCutVideoToHtml (DurationRange { start: startMs, end: endMs }) (HtmlInputs {
   HI.setValue (millisecondsInputString endMs) cutEnd
 
 applySourceToHtml :: Source -> HtmlInputs -> Effect Unit
-applySourceToHtml source inputs@(HtmlInputs { inputSource, youtubeUrl }) =
+applySourceToHtml source inputs@(HtmlInputs { youtubeUrl }) =
   case source of
     WebURL (WURL url) -> do
-      HS.setValue "youtubeUrl" inputSource
       HI.setValue (toString url) youtubeUrl
-      showYoutubeUrlInput inputs
+      setInputSource youtubeUrlInputSourceValue inputs
     LocalFile _ ->
       -- Cannot repopulate the file picker for security reasons; align mode with empty YouTube URL.
       do
-        HS.setValue "localFile" inputSource
         HI.setValue "" youtubeUrl
-        showLocalfileInput inputs
+        setInputSource localFileInputSourceValue inputs
 
 applyFilenameToHtml :: String -> HtmlInputs -> Effect Unit
 applyFilenameToHtml filename (HtmlInputs { filename: filenameInput }) =

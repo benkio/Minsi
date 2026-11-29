@@ -3,7 +3,7 @@ module Model.State.StateFromHtml where
 import Prelude
 
 import Components.HTMLTableElement (loadSubtitlesFromTable)
-import Components.HtmlComponents (HtmlComponents, HtmlInputs(..), loadComponents)
+import Components.HtmlComponents (HtmlComponents, HtmlInputs(..), loadComponents, localFileInputSourceValue, youtubeUrlInputSourceValue)
 import Components.HtmlIdAndClasses (youtubeUrlId, outputFilenameId, artistId, titleId, cutStartId, cutEndId, localFileId, inputSourceId, loopbackSpeedId, shiftVideoSyncId)
 import Conversion.OutputFilename (normalizeOutputFilename)
 import Conversion.String (capitalize)
@@ -108,8 +108,8 @@ sourceFromHTMLInput inputSourceSelect youtubeUrlComponent localFileComponent = d
   let
     youtubeValidation = videoUrlValidation youtubeUrlId urlString <#> \url -> WebURL (WURL url)
   case inputSource of
-    "youtubeUrl" -> pure youtubeValidation
-    "localFile" -> do
+    v | v == youtubeUrlInputSourceValue -> pure youtubeValidation
+    v | v == localFileInputSourceValue -> do
       filesMaybe <- HI.files localFileComponent
       pure $ maybe
         (invalid (fromSingleton localFileId "No file selected"))
