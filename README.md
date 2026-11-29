@@ -15,13 +15,13 @@ I don't plan to develop new features on this for now. Just fix bugs and keep it 
 
 ## System dependencies
 
-Required for video/audio processing (must be on your `PATH`):
+Required for video/audio processing. `ffmpeg` and `fc-list` must be on your `PATH`. The backend/container gets `yt-dlp` from the `youtube-dl-exec` npm dependency; the `start-minsi.sh` cookie-export helper still needs `yt-dlp` on the host `PATH`.
 
 | Tool     | Purpose                    |
 |----------|----------------------------|
-| **ffmpeg** | Video/audio conversion     |
-| **yt-dlp** | Video download from supported hosts |
-| **fc-list** | Font listing (subtitles)   |
+| **ffmpeg** | Video/audio conversion (host `PATH`) |
+| **yt-dlp** | Video download from supported hosts (bundled for backend/container; host `PATH` needed only for cookie export) |
+| **fc-list** | Font listing (subtitles, host `PATH`) |
 
 MP3 tags (artist/title/encoder) are written by the npm dependency `node-id3`; no separate `id3v2` binary is needed.
 
@@ -71,7 +71,7 @@ When generating an MP3, Minsi looks up the artist entered in the UI, resolves th
 
 ## Running with Docker
 
-The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts).
+The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts). `yt-dlp` is downloaded by `youtube-dl-exec` during `npm ci` and shipped in the backend `node_modules`; the backend resolves that binary through the wrapper.
 
 The Docker image is published on Docker Hub: [benkio/minsi](https://hub.docker.com/r/benkio/minsi).
 

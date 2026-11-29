@@ -29,7 +29,6 @@ import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
 import Node.Express.Request (getBody')
-import Node.Library.Execa (ExecaResult)
 import Yoga.JSON (read)
 
 data ComputeResponse
@@ -86,7 +85,7 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     liftEffect $ log ("[Compute] Start pipeline for filename: " <> filename)
     when (cutDownloadRequired mayOldState state)
       $ void
-      $ exceptTStep "Video Download / Extraction"
+      $ exceptTAff "Video Download / Extraction"
       $ liftEffect (insertProcessStatus filename (Pending "Video Download / Extraction") store)
           *> videoDownloadExtraction source filename range
 
@@ -124,15 +123,17 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)
     pure unit
 
-videoDownloadExtraction :: Source -> String -> DurationRange -> Aff ExecaResult
+videoDownloadExtraction :: Source -> String -> DurationRange -> Aff Unit
 videoDownloadExtraction (WebURL (WURL url)) filename (DurationRange { start, end }) = do
   result <- ytdlpDownload (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
   case result of
-    YtdlpDownloadResult execaResult -> pure execaResult
+    YtdlpDownloadResult r
+      | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
+      | otherwise -> pure unit
     YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
 videoDownloadExtraction (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
-  cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
+  void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
 
 cutDownloadRequired :: Maybe State -> State -> Boolean
 cutDownloadRequired mayOldState newState@(State { source: newSource, cutVideo: newCutVideo }) =

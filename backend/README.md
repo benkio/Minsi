@@ -8,7 +8,7 @@ PureScript Express server for the Minsi web app. It serves the frontend (from `p
 - **Node.js** — runtime (Express)
 - **npm**: `express`, `node-id3` (and any transitive deps)
 
-System tools used at runtime (must be on `PATH`): **ffmpeg**, **yt-dlp**, **fc-list**. MP3 tags are written by `node-id3`, so no `id3v2` binary is required.
+System tools used at runtime (must be on `PATH`): **ffmpeg** and **fc-list**. `yt-dlp` is downloaded by the `youtube-dl-exec` npm dependency and resolved through its bundled binary. MP3 tags are written by `node-id3`, so no `id3v2` binary is required.
 
 Optional local service for punctuation/capitalization restoration (mainly for local non-Docker runs):
 - see `../punctuation-service/README.md`

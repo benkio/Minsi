@@ -1,9 +1,14 @@
 module CheckDependencies.SoftwareCheck where
 
+import Command.Ytdlp (ytdlpBinaryPath)
 import Data.Either (isRight)
 import Data.Foldable (foldM)
+import Data.Maybe (isNothing)
 import Effect (Effect)
 import Effect.Exception (catchException)
+import Node.FS.Constants (x_OK)
+import Node.FS.Stats (isFile)
+import Node.FS.Sync as FSSync
 import Node.Library.Execa.Which (whichSync, defaultWhichOptions)
 import Prelude
 
@@ -26,5 +31,18 @@ softwareDependencies =
   ]
 
 checkSoftwareDependency :: String -> Effect Boolean
-checkSoftwareDependency command =
-  catchException (\_ -> pure false) (isRight <$> (whichSync command defaultWhichOptions))
+checkSoftwareDependency command = catchException (\_ -> pure false) $
+  case command of
+    -- Downloads use youtube-dl-exec's resolved binary (YOUTUBE_DL_DIR in
+    -- Docker, the bundled binary locally). Check that same path, not PATH,
+    -- so a system yt-dlp cannot mask a missing download executable.
+    "yt-dlp" -> ytdlpBinaryPath >>= isExecutableFile
+    _ -> isRight <$> whichSync command defaultWhichOptions
+
+-- | The configured binary must be a regular file that this process can
+-- execute; a non-executable file would make every download fail at launch.
+isExecutableFile :: String -> Effect Boolean
+isExecutableFile path = do
+  stats <- FSSync.stat path
+  accessError <- FSSync.access' path x_OK
+  pure $ isFile stats && isNothing accessError

@@ -16,6 +16,7 @@ package:
     - maybe
     - monad-loops
     - node-buffer
+    - node-event-emitter
     - node-child-process
     - node-execa
     - node-fs
@@ -23,6 +24,7 @@ package:
     - node-process
     - now
     - nullable
+    - numbers
     - open-foreign-generic
     - ordered-collections
     - prelude
