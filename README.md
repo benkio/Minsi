@@ -63,6 +63,12 @@ You also need **Impact** and **Arial Black** fonts installed if you use subtitle
 Output files are written to **`public/output/`** (e.g. `rphjb_Hello.mp4`, `rphjb_Hello.mp3`, `rphjb_HelloGif.mp4`, `rphjb_Hello.md`).
 The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers.
 
+### Known-artist MP3 covers
+
+The folder **`public/covers/`** holds the cover images for known artists. Each image is named after the artist's output prefix, without the trailing underscore: the `pino_` prefix uses `public/covers/pino.png`, `rphjb_` uses `public/covers/rphjb.png`, and so on. The folder is loaded at runtime; the artist-to-prefix map lives in [`shared/src/Model/ArtistPrefix.purs`](./shared/src/Model/ArtistPrefix.purs).
+
+When generating an MP3, Minsi looks up the artist entered in the UI, resolves the matching image and embeds it as an ID3 front-cover picture through `node-id3`'s `image`/APIC frame. If the artist is unknown, or the expected image file is missing, no cover is embedded. To add a cover: add the artist and prefix to the shared map, then place a small PNG at `public/covers/<prefix>.png`.
+
 ## Running with Docker
 
 The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts).

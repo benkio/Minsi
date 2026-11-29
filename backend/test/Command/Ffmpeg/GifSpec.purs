@@ -23,7 +23,7 @@ spec = do
             }
       makeSrtString 1 inputSubtitle `shouldEqual`
         "1\n00:00:00,000 --> 00:00:05,000\n{\\an8}<font face=\"Impact\" size=\"24px\" color=\"#ffffff\">Hello world</font>\n\n"
-    it "uses a white outline for black subtitles only" do
+    it "uses a white outline for black subtitles at either position" do
       let
         blackSubtitle =
           Subtitle
@@ -35,4 +35,4 @@ spec = do
             , screenPosition: Bottom
             }
       makeSrtString 1 blackSubtitle `shouldEqual`
-        "1\n00:00:00,000 --> 00:00:05,000\n<font face=\"Impact\" size=\"24px\" color=\"#000000\">{\\3c&H00FFFFFF&\\shad0}Hello world</font>\n\n"
+        "1\n00:00:00,000 --> 00:00:05,000\n{\\an2}<font face=\"Impact\" size=\"24px\" color=\"#000000\">{\\3c&H00FFFFFF&\\shad0}Hello world</font>\n\n"

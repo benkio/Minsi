@@ -62,6 +62,7 @@ Optional local service for punctuation/capitalization restoration (mainly for lo
 - Root (`/`) serves **`index.html`**; other assets (e.g. `index.js`, `instructions.html`) are served by path.
 - Exposes API routes used by the frontend (e.g. dependency check, compute, status).
 - Writes output files (MP4, MP3, GIF, MD transcript) under **`public/output/`**.
+- Loads known-artist MP3 cover images from **`public/covers/<prefix>.png`** (prefix without the trailing underscore, e.g. `pino.png`) and writes them as `node-id3` APIC front-cover frames; unknown artists and missing files produce no cover.
 
 ### Configuration
 

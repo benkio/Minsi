@@ -11,6 +11,7 @@ import Data.String.Pattern (Pattern(..))
 import Data.Tuple (Tuple(..))
 
 -- | Map of known artist names to the prefix enforced on the output filename.
+-- | The same prefixes name the cover images in public/covers (without the trailing underscore).
 artistPrefixMap :: Map String String
 artistPrefixMap =
   Map.fromFoldable

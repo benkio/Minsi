@@ -33,7 +33,6 @@ pkgs.mkShell {
     # Runtime media pipeline (Dockerfile runtime + SoftwareCheck)
     ffmpeg
     yt-dlp
-    id3v2
     fontconfig
     corefonts
 
@@ -71,7 +70,7 @@ pkgs.mkShell {
 
     echo "minsi nix-shell: node $(node -v), purs $(purs --version), spago $(spago --version)"
     echo "Python: $(python3 --version)"
-    echo "Runtime tools: ffmpeg, yt-dlp, id3v2, fc-list"
+    echo "Runtime tools: ffmpeg, yt-dlp, fc-list (MP3 tags: node-id3 npm package)"
     echo "Next: npm ci --prefix backend && (cd frontend && spago build) && (cd backend && spago build)"
     echo "Punctuation service python: $PUNCT_PY"
   '';
