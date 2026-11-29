@@ -3,8 +3,11 @@ module CheckDependencies.SoftwareCheck where
 import Command.Ytdlp (ytdlpBinaryPath)
 import Data.Either (isRight)
 import Data.Foldable (foldM)
+import Data.Maybe (isNothing)
 import Effect (Effect)
 import Effect.Exception (catchException)
+import Node.FS.Constants (x_OK)
+import Node.FS.Stats (isFile)
 import Node.FS.Sync as FSSync
 import Node.Library.Execa.Which (whichSync, defaultWhichOptions)
 import Prelude
@@ -36,7 +39,15 @@ checkSoftwareDependency command =
     "yt-dlp" ->
       catchException (\_ -> pure false) do
         binaryPath <- ytdlpBinaryPath
-        if binaryPath == "" then pure false else FSSync.exists binaryPath
+        if binaryPath == "" then pure false else isExecutableFile binaryPath
     _ ->
       catchException (\_ -> pure false) do
         isRight <$> whichSync command defaultWhichOptions
+
+-- | The configured binary must be a regular file that this process can
+-- execute; a non-executable file would make every download fail at launch.
+isExecutableFile :: String -> Effect Boolean
+isExecutableFile path = do
+  stats <- FSSync.stat path
+  accessError <- FSSync.access' path x_OK
+  pure $ isFile stats && isNothing accessError
