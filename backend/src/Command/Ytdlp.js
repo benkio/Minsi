@@ -96,6 +96,11 @@ export const _runYtdlp = (url) => (flags) => (onProgress) => (onError, onSuccess
 export const _execYtdlp = (url) => (flags) => (onProgress) => (onError, onSuccess) => {
   try {
     const subprocess = youtubedl.exec(url, cleanFlags(flags), { stdio: ["ignore", "pipe", "pipe"] });
+    // tinyspawn returns a Promise. Observe rejection immediately so a launch
+    // failure or early non-zero exit during the caller's startup delay cannot
+    // become an unhandled rejection under Node's default policy; _waitSubprocess
+    // attaches its own handlers later and still observes the same outcome.
+    subprocess.catch(() => {});
     // Attach progress only to stderr: stdout may be piped by callers (streaming downloads).
     attachProgress(subprocess.stderr, onProgress)();
     onSuccess(subprocess);

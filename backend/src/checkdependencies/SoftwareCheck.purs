@@ -29,11 +29,14 @@ softwareDependencies =
 
 checkSoftwareDependency :: String -> Effect Boolean
 checkSoftwareDependency command =
-  catchException (\_ -> pure false) do
-    inPath <- isRight <$> whichSync command defaultWhichOptions
-    if inPath then pure true
-    else case command of
-      "yt-dlp" -> do
-        bundled <- ytdlpBinaryPath
-        if bundled == "" then pure false else FSSync.exists bundled
-      _ -> pure false
+  case command of
+    -- Downloads use youtube-dl-exec's resolved binary (YOUTUBE_DL_DIR in
+    -- Docker, the bundled binary locally). Check that same path, not PATH,
+    -- so a system yt-dlp cannot mask a missing download executable.
+    "yt-dlp" ->
+      catchException (\_ -> pure false) do
+        binaryPath <- ytdlpBinaryPath
+        if binaryPath == "" then pure false else FSSync.exists binaryPath
+    _ ->
+      catchException (\_ -> pure false) do
+        isRight <$> whichSync command defaultWhichOptions
