@@ -65,7 +65,10 @@ addFfmpegSubtitleGifArgs :: FilePath -> FilePath -> FilePath -> Array String
 addFfmpegSubtitleGifArgs mp4 gif srt =
   baseFlagsInput <> [ "-i", mp4, "-an", "-vf", subtitleArg ] <> baseFlagsOutput <> [ gif ]
   where
-  subtitleArg = "subtitles=" <> srt
+  -- libass defaults to a black outline, which makes dark text look much
+  -- heavier than the sample meme style. Use a white outline and no shadow;
+  -- the SRT <font> tag still controls each subtitle's fill colour.
+  subtitleArg = "subtitles=" <> srt <> ":force_style='OutlineColour=&H00FFFFFF&,Shadow=0'"
 
 -- Can't really support multiple font dirs 🤔
 -- "subtitles="<>srt<>":fontsdir='"<>${fontDirectory}<> "'",

@@ -5,7 +5,8 @@ import Test.Spec.Assertions (shouldEqual)
 import Prelude
 import Data.Time.Duration (Milliseconds(..))
 import Model.State.State (Subtitle(..), DurationRange(..), Font(..), Color(..), Position(..))
-import Command.Ffmpeg.Gif (makeSrtString)
+import Command.Ffmpeg.Gif (addFfmpegSubtitleGifArgs, makeSrtString)
+import Config (currentVersion)
 
 spec :: Spec Unit
 spec = do
@@ -23,3 +24,17 @@ spec = do
             }
       makeSrtString 1 inputSubtitle `shouldEqual`
         "1\n00:00:00,000 --> 00:00:05,000\n{\\an8}<font face=\"Impact\" size=\"24px\" color=\"#ffffff\">Hello world</font>\n\n"
+    it "uses a white outline instead of libass's default black outline" do
+      addFfmpegSubtitleGifArgs "input.mp4" "output.gif" "subs.srt" `shouldEqual`
+        [ "-hide_banner"
+        , "-loglevel"
+        , "warning"
+        , "-i"
+        , "input.mp4"
+        , "-an"
+        , "-vf"
+        , "subtitles=subs.srt:force_style='OutlineColour=&H00FFFFFF&,Shadow=0'"
+        , "-metadata"
+        , "encoding_tool=Minsi-" <> currentVersion
+        , "output.gif"
+        ]
