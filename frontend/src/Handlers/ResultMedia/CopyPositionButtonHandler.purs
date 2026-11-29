@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_copyResultPositionButton)
-import Conversion.ResultPosition (resultPositionMillisText)
+import Conversion.Time (secondsToMillisText)
 import Data.Lens (view)
 import Effect (Effect)
 import Effect.Aff (runAff_)
@@ -34,7 +34,7 @@ copyResultPosition = do
   components <- loadComponents
   media <- getMediaElement components
   positionSeconds <- currentTime media
-  let positionText = resultPositionMillisText positionSeconds
+  let positionText = secondsToMillisText positionSeconds
   cb <- getClipboardOrThrow
   runAff_ genericErrorsHandlerEither (copyTextToClipboardAff cb positionText)
   log ("[ResultMedia] copied current position (" <> positionText <> " ms) to clipboard")

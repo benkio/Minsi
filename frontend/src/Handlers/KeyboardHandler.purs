@@ -6,9 +6,9 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_keyboardShortcutsButton, _subtitleRowTemplate, _subtitleTable)
 import Components.HtmlIdAndClasses (keyboardShortcutsModalId, titleId)
 import Components.Modal (showModal)
-import Conversion.ResultPosition (isCopyPositionShortcutKey)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), maybe, isJust)
+import Data.String (toLower)
 import Effect (Effect)
 import Handlers.ApplyButtonHandler (applyButtonEventListener)
 import Handlers.ErrorHandlers (genericErrorsHandler)
@@ -55,6 +55,10 @@ setKeyboardShortcutsButtonHandler = do
 
 keyboardEventListener :: Event -> Effect Unit
 keyboardEventListener ev = genericErrorsHandler $ maybe (pure unit) handleKeyboardEvent (fromEvent ev)
+
+-- True when the key is `c`/`C`, the copy-position shortcut.
+isCopyPositionShortcutKey :: String -> Boolean
+isCopyPositionShortcutKey keyValue = toLower keyValue == "c"
 
 -- True when the keydown target is an input, textarea, or select (so we don't steal arrow/space from typing).
 isTargetEditableElement :: KeyboardEvent -> Boolean
