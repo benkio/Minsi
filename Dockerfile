@@ -33,8 +33,9 @@ FROM node:24-bookworm-slim
 
 WORKDIR /usr/src/minsi
 
-# Runtime system deps; use latest yt-dlp + latest shared FFmpeg build.
+# Runtime system deps; use latest shared FFmpeg build.
 # Shared FFmpeg avoids DNS issues seen with fully static binaries in containers.
+# yt-dlp is provided by the youtube-dl-exec npm dependency (bundled binary).
 RUN echo "deb http://deb.debian.org/debian/ bookworm main contrib" > /etc/apt/sources.list.d/bookworm.list && \
     echo "deb http://security.debian.org/ bookworm-security main contrib" >> /etc/apt/sources.list.d/bookworm.list && \
     apt-get update && apt-get install -y --no-install-recommends \
@@ -70,21 +71,10 @@ RUN case "${TARGETARCH}" in \
     && ln -sf /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe \
     && rm -f /tmp/ffmpeg.tar.xz
 
-# Latest yt-dlp release
-RUN case "${TARGETARCH}" in \
-      amd64) YTDLP_ARCH="" ;; \
-      arm64) YTDLP_ARCH="_aarch64" ;; \
-      *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
-    esac \
-    && curl -fsSL \
-      "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux${YTDLP_ARCH}" \
-      -o /usr/local/bin/yt-dlp \
-    && chmod +x /usr/local/bin/yt-dlp
-
 ENV LD_LIBRARY_PATH=/opt/ffmpeg/lib
 
 # Sanity check the installed tools in a single layer
-RUN ffmpeg -version && ffprobe -version && yt-dlp --version
+RUN ffmpeg -version && ffprobe -version
 
 # Copy built app from builder (no spago/purescript/esbuild, no frontend src)
 COPY --from=builder /usr/src/minsi/public ./public

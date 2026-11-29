@@ -1,9 +1,11 @@
 module CheckDependencies.SoftwareCheck where
 
+import Command.Ytdlp (ytdlpBinaryPath)
 import Data.Either (isRight)
 import Data.Foldable (foldM)
 import Effect (Effect)
 import Effect.Exception (catchException)
+import Node.FS.Sync as FSSync
 import Node.Library.Execa.Which (whichSync, defaultWhichOptions)
 import Prelude
 
@@ -27,4 +29,11 @@ softwareDependencies =
 
 checkSoftwareDependency :: String -> Effect Boolean
 checkSoftwareDependency command =
-  catchException (\_ -> pure false) (isRight <$> (whichSync command defaultWhichOptions))
+  catchException (\_ -> pure false) do
+    inPath <- isRight <$> whichSync command defaultWhichOptions
+    if inPath then pure true
+    else case command of
+      "yt-dlp" -> do
+        bundled <- ytdlpBinaryPath
+        if bundled == "" then pure false else FSSync.exists bundled
+      _ -> pure false
