@@ -37,3 +37,7 @@ formatToMaxSixDigits n =
     millis = (maybe [] (take 3) <<< tail <<< dropWhile (_ /= '.')) chars
   in
     fromCharArray (digits <> millis)
+
+-- | Plain integer milliseconds for inputs such as subtitle times and cut ranges.
+secondsToMillisText :: Number -> String
+secondsToMillisText seconds = show (floor (max 0.0 (seconds * 1000.0)))
