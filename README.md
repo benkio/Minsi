@@ -20,7 +20,7 @@ Required for video/audio processing (must be on your `PATH`):
 | Tool     | Purpose                    |
 |----------|----------------------------|
 | **ffmpeg** | Video/audio conversion     |
-| **yt-dlp** | Video download from supported hosts (or bundled via `backend` npm dependency `youtube-dl-exec`) |
+| **yt-dlp** | Video download from supported hosts (fetched by `backend` npm dependency `youtube-dl-exec`) |
 | **fc-list** | Font listing (subtitles)   |
 
 MP3 tags (artist/title/encoder) are written by the npm dependency `node-id3`; no separate `id3v2` binary is needed.
@@ -71,7 +71,7 @@ When generating an MP3, Minsi looks up the artist entered in the UI, resolves th
 
 ## Running with Docker
 
-The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts). `yt-dlp` is installed directly in the image; `youtube-dl-exec` is used by the backend npm dependency.
+The project includes a multi-stage **Dockerfile** that builds the frontend and backend and runs the app with only the required runtime dependencies (Node, ffmpeg, yt-dlp, fonts). `yt-dlp` is downloaded by `youtube-dl-exec` during `npm ci` and shipped in the backend `node_modules`; the backend resolves that binary through the wrapper.
 
 The Docker image is published on Docker Hub: [benkio/minsi](https://hub.docker.com/r/benkio/minsi).
 

@@ -3,7 +3,8 @@ FROM node:24-bookworm-slim AS builder
 
 WORKDIR /usr/src/minsi
 
-# Install only build deps (no ffmpeg/yt-dlp needed for build).
+# Install only build deps (no ffmpeg needed for build; yt-dlp is fetched by
+# youtube-dl-exec's postinstall).
 # python3 >= 3.11 is required by the youtube-dl-exec preinstall check.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -26,10 +27,10 @@ WORKDIR /usr/src/minsi/frontend
 RUN spago build && \
     spago bundle -p minsi-frontend --platform browser --source-maps --minify --outfile=../public/index.js
 
-# Build backend. Skip youtube-dl-exec's postinstall download (GitHub API rate
-# limits make it unreliable); the runtime image installs yt-dlp directly.
+# Build backend. youtube-dl-exec's postinstall downloads the pinned yt-dlp
+# binary; YOUTUBE_DL_HOST avoids the GitHub releases API and its rate limits.
 WORKDIR /usr/src/minsi/backend
-RUN YOUTUBE_DL_SKIP_DOWNLOAD=1 npm ci && spago build
+RUN YOUTUBE_DL_HOST=https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp npm ci && spago build
 
 # Stage 2: minimal runtime image
 FROM node:24-bookworm-slim
@@ -38,8 +39,7 @@ WORKDIR /usr/src/minsi
 
 # Runtime system deps; use latest shared FFmpeg build.
 # Shared FFmpeg avoids DNS issues seen with fully static binaries in containers.
-# yt-dlp is installed as a standalone binary below and used by the
-# youtube-dl-exec wrapper via YOUTUBE_DL_DIR.
+# yt-dlp is downloaded by youtube-dl-exec during npm ci and shipped in node_modules.
 RUN echo "deb http://deb.debian.org/debian/ bookworm main contrib" > /etc/apt/sources.list.d/bookworm.list && \
     echo "deb http://security.debian.org/ bookworm-security main contrib" >> /etc/apt/sources.list.d/bookworm.list && \
     apt-get update && apt-get install -y --no-install-recommends \
@@ -75,22 +75,7 @@ RUN case "${TARGETARCH}" in \
     && ln -sf /opt/ffmpeg/bin/ffprobe /usr/local/bin/ffprobe \
     && rm -f /tmp/ffmpeg.tar.xz
 
-# Latest yt-dlp release (direct asset URL, no GitHub API rate limit)
-RUN case "${TARGETARCH}" in \
-      amd64) YTDLP_ARCH="" ;; \
-      arm64) YTDLP_ARCH="_aarch64" ;; \
-      *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
-    esac \
-    && curl -fsSL \
-      "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux${YTDLP_ARCH}" \
-      -o /usr/local/bin/yt-dlp \
-    && chmod +x /usr/local/bin/yt-dlp
-
 ENV LD_LIBRARY_PATH=/opt/ffmpeg/lib
-ENV YOUTUBE_DL_DIR=/usr/local/bin
-
-# Sanity check the installed tools in a single layer
-RUN ffmpeg -version && ffprobe -version && yt-dlp --version
 
 # Copy built app from builder (no spago/purescript/esbuild, no frontend src)
 COPY --from=builder /usr/src/minsi/public ./public
@@ -101,6 +86,11 @@ COPY --from=builder /usr/src/minsi/backend/package-lock.json* ./backend/
 COPY --from=builder /usr/src/minsi/backend/node_modules ./backend/node_modules
 COPY --from=builder /usr/src/minsi/backend/start-services.sh ./backend/
 COPY --from=builder /usr/src/minsi/punctuation-service ./punctuation-service
+
+# youtube-dl-exec installs yt-dlp into its own bin directory; expose it on PATH
+# and sanity-check the runtime tools now that node_modules is present.
+ENV PATH=/usr/src/minsi/backend/node_modules/youtube-dl-exec/bin:$PATH
+RUN ffmpeg -version && ffprobe -version && yt-dlp --version
 
 # punctuators depends on torch, but only the onnxruntime model is used and there is no GPU:
 # install the CPU-only torch wheel first so pip doesn't pull the CUDA stack (~5GB).
