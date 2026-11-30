@@ -16,14 +16,14 @@ spec = do
       json `shouldEqual` """{"status":"Succeed","description":""}"""
 
     it "encodes StatusResponse with progress" do
-      let json = writeJSON ({ status: "Pending", description: "Video Download / Extraction", progress: Just 42.5 } :: StatusResponse)
-      json `shouldEqual` """{"status":"Pending","progress":42.5,"description":"Video Download / Extraction"}"""
+      let json = writeJSON ({ status: "Pending", description: "Video Download / Extraction", progress: Just 42 } :: StatusResponse)
+      json `shouldEqual` """{"status":"Pending","progress":42,"description":"Video Download / Extraction"}"""
 
     it "decodes StatusResponse with progress" do
-      let res = (readJSON """{ "status": "Pending", "description": "d", "progress": 12.5 }""" :: Either _ StatusResponse)
+      let res = (readJSON """{ "status": "Pending", "description": "d", "progress": 12 }""" :: Either _ StatusResponse)
       case res of
         Left err -> fail $ "Expected StatusResponse to decode, but got error: " <> show err
-        Right { progress } -> progress `shouldEqual` Just 12.5
+        Right { progress } -> progress `shouldEqual` Just 12
 
     it "encodes CheckDependenciesResponse" do
       let json = writeJSON ({ missedDependencies: [ "ffmpeg", "yt-dlp" ] } :: CheckDependenciesResponse)

@@ -8,7 +8,6 @@ module Components.LoadingModal
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_loadingModalExtraContent)
 import Data.Array (length, (!!))
-import Data.Int (floor)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
 import Data.String (split)
@@ -46,10 +45,10 @@ parseLoadingModalExtraContentLabel label =
 
 -- | Appends the download percentage when the backend reports one. The backend
 -- | owns the range (whole percent, 0-99); this only formats it.
-formatPendingStatus :: String -> Maybe Number -> String
+formatPendingStatus :: String -> Maybe Int -> String
 formatPendingStatus description Nothing = description
 formatPendingStatus description (Just percent) =
-  description <> " — " <> show (floor percent) <> "%"
+  description <> " — " <> show percent <> "%"
 
 loadingModalExtraContentRotation :: String -> Int -> Aff Unit
 loadingModalExtraContentRotation pendingStatus idx = do

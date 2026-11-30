@@ -45,7 +45,7 @@ data YtdlpDownloadResult
 foreign import data YtdlpSubprocess :: Type
 
 foreign import _execYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
-foreign import _spawnStreamingYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
+foreign import _spawnDirectYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
 foreign import _onYtdlpResult :: YtdlpSubprocess -> (YtdlpResult -> Effect Unit) -> Effect Unit
 foreign import _killYtdlp :: String -> YtdlpSubprocess -> Effect Boolean
 foreign import _subprocessStdout :: YtdlpSubprocess -> Nullable (Stream.Readable ())
@@ -80,7 +80,9 @@ ytdlpDownload :: YtdlpInput -> Aff YtdlpDownloadResult
 ytdlpDownload = downloadWithProgress Nothing
 
 -- | Download via youtube-dl-exec, trying configured cookies first and then
--- | each supported browser store before giving up.
+-- | each supported browser store before giving up. Because stdout carries the
+-- | progress lines, the handler variant never returns captured stdout
+-- | (`YtdlpResult.stdout` is ""); use `ytdlpDownload` when stdout is needed.
 ytdlpDownloadWithProgress :: ProgressHandler -> YtdlpInput -> Aff YtdlpDownloadResult
 ytdlpDownloadWithProgress onProgress = downloadWithProgress (Just onProgress)
 
@@ -180,7 +182,7 @@ startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
   -- stdout) and progress-reporting downloads (one JSON line per update) use a
   -- direct spawn that only exposes the live streams and never retains output.
   subprocess <-
-    if streaming || isJust maybeOnProgress then _spawnStreamingYtdlp url flags
+    if streaming || isJust maybeOnProgress then _spawnDirectYtdlp url flags
     else _execYtdlp url flags
   -- Only attach listeners when a caller wants progress: the default path must
   -- not buffer lines that nobody consumes.

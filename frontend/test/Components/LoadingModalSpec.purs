@@ -17,7 +17,7 @@ spec = do
 
   describe "formatPendingStatus" do
     it "shows the percentage next to the description" do
-      formatPendingStatus "Video Download / Extraction" (Just 42.7)
+      formatPendingStatus "Video Download / Extraction" (Just 42)
         `shouldEqual` "Video Download / Extraction — 42%"
 
     it "leaves the description untouched without progress" do

@@ -3,7 +3,7 @@ module Test.Command.YtdlpSpec where
 import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
-import Command.Ytdlp (ytdlpDownloadWithProgress)
+import Command.Ytdlp (YtdlpDownloadResult(..), ytdlpDownloadWithProgress)
 import Command.Ytdlp.Progress (aggregateProgress, attachLines, parseFfmpegSeconds, progressStreams)
 import Command.Ytdlp.Types (ProgressEvent(..), YtdlpCookieSource(..), YtdlpInput(..))
 import Data.Array (last)
@@ -16,8 +16,7 @@ import Data.String (contains)
 import Data.String.Pattern (Pattern(..))
 import Data.URL (fromString)
 import Effect (Effect)
-import Data.Time.Duration (Milliseconds(..))
-import Effect.Aff (Aff, bracket, delay, makeAff, nonCanceler, try)
+import Effect.Aff (Aff, bracket, makeAff, nonCanceler, try)
 import Effect.Ref as Ref
 import Node.Stream (Readable)
 import Effect.Class (liftEffect)
@@ -25,7 +24,7 @@ import Effect.Exception (Error)
 import Foreign (Foreign)
 import Partial.Unsafe (unsafePartial)
 import Test.Spec (Spec, describe, it)
-import Test.Spec.Assertions (shouldEqual)
+import Test.Spec.Assertions (fail, shouldEqual)
 
 foreign import data TestProcess :: Type
 
@@ -40,7 +39,9 @@ type TestYtdlpResult =
 foreign import _passThrough :: Effect (Readable ())
 foreign import _write :: Readable () -> String -> Effect Unit
 foreign import _writeSplitUtf8 :: Readable () -> String -> Effect Unit
-foreign import _stripFfmpegStats :: String -> String
+foreign import _diagnosticsFor :: Int -> Array String -> Effect String
+foreign import _fakeYtdlp :: String -> Effect String
+foreign import _onceEnd :: Readable () -> Effect Unit -> Effect Unit
 foreign import _end :: Readable () -> Effect Unit
 foreign import _setYtdlpBinary :: String -> Effect String
 foreign import _restoreYtdlpBinary :: String -> Effect Unit
@@ -77,6 +78,18 @@ withBinary :: forall a. String -> Aff a -> Aff a
 withBinary binary action = do
   previous <- liftEffect $ _setYtdlpBinary binary
   bracket (pure unit) (\_ -> liftEffect (_restoreYtdlpBinary previous)) (\_ -> action)
+
+-- | Run with a portable fake yt-dlp (a Node script), instead of relying on
+-- | system binaries such as /bin/false.
+withFakeBinary :: forall a. String -> (String -> Aff a) -> Aff a
+withFakeBinary script action = do
+  binary <- liftEffect $ _fakeYtdlp script
+  withBinary binary (action binary)
+
+awaitEnd :: Readable () -> Aff Unit
+awaitEnd stream = makeAff \done -> do
+  _onceEnd stream (done (Right unit))
+  pure nonCanceler
 
 spec :: Spec Unit
 spec = do
@@ -151,7 +164,7 @@ spec = do
         _write stream "first\nsec"
         _write stream "ond\r\n\nthird"
         _end stream
-      delay (Milliseconds 50.0)
+      awaitEnd stream
       liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "first", "second", "third" ])
 
     it "drops an oversized unterminated line instead of buffering it" do
@@ -162,7 +175,7 @@ spec = do
         _write stream (fromCharArray (Array.replicate 70000 'x'))
         _write stream "tail\nnext\n"
         _end stream
-      delay (Milliseconds 50.0)
+      awaitEnd stream
       liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "next" ])
 
     it "does not corrupt a multi-byte character split across chunks" do
@@ -173,21 +186,54 @@ spec = do
         _writeSplitUtf8 stream "caf\x00e9"
         _write stream "\n"
         _end stream
-      delay (Milliseconds 50.0)
+      awaitEnd stream
       liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "caf\x00e9" ])
 
   describe "stderr diagnostics" do
+    let
+      stats = "frame=  89 fps=0.0 q=-1.0 size=    1792KiB time=00:00:03.66 bitrate=4001.5kbits/s speed=7.27x elapsed=0:00:00.50"
+
     it "drops ffmpeg stats lines but keeps real errors" do
-      _stripFfmpegStats "frame=  89 fps=0.0 size=1792KiB time=00:00:03.66 bitrate=4001.5kbits/s speed=7x\rERROR: boom\n"
-        `shouldEqual` "ERROR: boom\n"
+      out <- liftEffect $ _diagnosticsFor 1000 [ stats <> "\rERROR: boom\n" ]
+      out `shouldEqual` "ERROR: boom\n"
+
+    it "drops a stats line split across chunks" do
+      out <- liftEffect $ _diagnosticsFor 1000 [ "frame=  89 fps=0.0 q=-1.0 si", "ze=    1792KiB time=00:00:03.66 bitr", "ate=4001.5kbits/s\rERROR: boom\n" ]
+      out `shouldEqual` "ERROR: boom\n"
+
+    it "keeps a real error that merely mentions bitrate=" do
+      out <- liftEffect $ _diagnosticsFor 1000 [ "ERROR: invalid bitrate=abc requested\n" ]
+      out `shouldEqual` "ERROR: invalid bitrate=abc requested\n"
+
+    it "keeps an unterminated final line" do
+      out <- liftEffect $ _diagnosticsFor 1000 [ stats <> "\rERROR: last words" ]
+      out `shouldEqual` "ERROR: last words"
+
+    it "bounds the kept output to its tail" do
+      out <- liftEffect $ _diagnosticsFor 10 [ "0123456789abcdef\n" ]
+      out `shouldEqual` "789abcdef\n"
+
+  describe "downloads with a progress handler" do
+    it "reports progress from stdout and returns an empty stdout" do
+      events <- liftEffect $ Ref.new []
+      let input = mkInput false "https://www.youtube.com/watch?v=abc123"
+      result <- withFakeBinary
+        """console.log('MINSI_PROGRESS {"filename":"a","downloaded_bytes":50,"total_bytes":100}');"""
+        \_ -> ytdlpDownloadWithProgress (\e -> Ref.modify_ (_ <> [ e ]) events) input
+      case result of
+        YtdlpDownloadResult r -> do
+          r.exitCode `shouldEqual` 0
+          r.stdout `shouldEqual` ""
+        YtdlpDownloadProcess _ -> fail "expected a finished result"
+      seen <- liftEffect $ Ref.read events
+      (map isReset seen) `shouldEqual` [ false ]
 
   describe "cookie retries" do
     it "resets progress after every failed attempt and never reports an update" do
       events <- liftEffect $ Ref.new []
-      let
-        record e = Ref.modify_ (_ <> [ e ]) events
-        input = mkInput false "https://www.youtube.com/watch?v=abc123"
-      outcome <- withBinary "/usr/bin/false" $ try $ ytdlpDownloadWithProgress (record <<< isReset) input
+      let input = mkInput false "https://www.youtube.com/watch?v=abc123"
+      outcome <- withFakeBinary "process.exit(1);"
+        \_ -> try $ ytdlpDownloadWithProgress (\e -> Ref.modify_ (_ <> [ isReset e ]) events) input
       isLeft outcome `shouldEqual` true
       seen <- liftEffect $ Ref.read events
       (Array.length seen > 1) `shouldEqual` true
@@ -237,11 +283,11 @@ spec = do
         url = "https://www.youtube.com/watch?v=abc123"
         input = mkInput true url
       flags <- liftEffect $ buildFlags false NoCookies input
-      withBinary "/usr/bin/false" do
+      withFakeBinary "process.exit(1);" \binary -> do
         process <- liftEffect $ _spawnStreaming (inputUrlString input) flags
         result <- waitResult process
         result.failed `shouldEqual` true
         result.exitCode `shouldEqual` 1
         result.stdout `shouldEqual` ""
         result.stderr `shouldEqual` "[yt-dlp] exited with 1"
-        ((Pattern "/usr/bin/false") `contains` result.command) `shouldEqual` true
+        ((Pattern binary) `contains` result.command) `shouldEqual` true

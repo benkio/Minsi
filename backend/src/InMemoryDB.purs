@@ -2,7 +2,7 @@ module InMemoryDB where
 
 import Prelude
 
-import Data.Int (floor, toNumber)
+import Data.Int (floor)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), maybe)
 import Domain.ProcessStatus (ProcessStatus(..))
@@ -28,30 +28,28 @@ initStore = do
   nextRun <- Ref.new 1
   pure { entries, nextRun }
 
--- | Insert or replace an entry, keeping the run that already owns it.
-insert :: Filename -> Maybe State -> ProcessStatus -> Store -> Effect Unit
-insert file state processStatus store =
-  Ref.modify_
-    ( \entries ->
-        Map.insert file
-          { state, processStatus, run: maybe noRun _.run (Map.lookup file entries) }
-          entries
-    )
-    store.entries
-
--- | Begin a new compute run for `file`, replacing whatever was there.
+-- | Begin a new compute run for `file`, replacing whatever was there. The
+-- | returned run owns the entry: every later write for it must present the run.
 startRun :: Filename -> Maybe State -> ProcessStatus -> Store -> Effect Run
 startRun file state processStatus store = do
   run <- Ref.modify (_ + 1) store.nextRun
   Ref.modify_ (Map.insert file { state, processStatus, run }) store.entries
   pure run
 
-noRun :: Run
-noRun = 0
+-- | Replace the status of `file` if `run` still owns it. A run that was
+-- | superseded or cleared (reset + re-apply) can no longer write.
+insertProcessStatus :: Run -> Filename -> ProcessStatus -> Store -> Effect Unit
+insertProcessStatus run file processStatus store =
+  modifyOwned run file (\rec -> rec { processStatus = processStatus }) store
 
-insertProcessStatus :: Filename -> ProcessStatus -> Store -> Effect Unit
-insertProcessStatus file processStatus store =
-  Ref.modify_ (Map.update (\rec -> Just rec { processStatus = processStatus }) file) store.entries
+-- | Final result of `run`, recorded together with the state it computed.
+finishRun :: Run -> Filename -> Maybe State -> ProcessStatus -> Store -> Effect Unit
+finishRun run file state processStatus store =
+  modifyOwned run file (\rec -> rec { state = state, processStatus = processStatus }) store
+
+modifyOwned :: Run -> Filename -> (StateProcessStatus -> StateProcessStatus) -> Store -> Effect Unit
+modifyOwned run file f store =
+  Ref.modify_ (Map.update (\rec -> Just (if rec.run == run then f rec else rec)) file) store.entries
 
 -- | Atomically record download progress (whole percent) for the pending step
 -- | `description` of `run`. Ignored once another step or run is current, and
@@ -59,22 +57,22 @@ insertProcessStatus file processStatus store =
 -- | a stale writer can't move it backwards (use `clearStepProgress` to start over).
 updateStepProgress :: Run -> Filename -> String -> Number -> Store -> Effect Unit
 updateStepProgress run file description percent store =
-  Ref.modify_ (Map.update step file) store.entries
+  modifyOwned run file step store
   where
-  step rec = Just case rec.processStatus of
+  whole = floor percent
+  step rec = case rec.processStatus of
     Pending current previous
-      | rec.run == run && current == description && maybe true (_ < whole) previous ->
+      | current == description && maybe true (_ < whole) previous ->
           rec { processStatus = Pending current (Just whole) }
     _ -> rec
-  whole = toNumber (floor percent)
 
 -- | Drop any reported progress for the pending step `description` of `run`.
 clearStepProgress :: Run -> Filename -> String -> Store -> Effect Unit
 clearStepProgress run file description store =
-  Ref.modify_ (Map.update step file) store.entries
+  modifyOwned run file step store
   where
-  step rec = Just case rec.processStatus of
-    Pending current (Just _) | rec.run == run && current == description ->
+  step rec = case rec.processStatus of
+    Pending current (Just _) | current == description ->
       rec { processStatus = Pending current Nothing }
     _ -> rec
 

@@ -17,8 +17,7 @@ import Data.String.Regex.Flags (global, noFlags)
 import Data.String.Regex.Unsafe (unsafeRegex)
 import Effect (Effect)
 import Effect.Ref as Ref
-import Node.Buffer as Buffer
-import Node.Encoding (Encoding(UTF8))
+import Node.Buffer (Buffer)
 import Node.EventEmitter (on_)
 import Node.Stream (Readable)
 import Node.Stream as Stream
@@ -30,6 +29,11 @@ maxPartialLine = 65536
 
 lineSeparators :: Regex
 lineSeparators = unsafeRegex "\\r?\\n|\\r" global
+
+foreign import data Decoder :: Type
+foreign import _newDecoder :: Effect Decoder
+foreign import _decodeChunk :: Decoder -> Buffer -> Effect String
+foreign import _decodeEnd :: Decoder -> Effect String
 
 progressMarker :: String
 progressMarker = "MINSI_PROGRESS "
@@ -151,18 +155,18 @@ attachLines :: (String -> Effect Unit) -> Readable () -> Effect Unit
 attachLines onLine stream = do
   buffer <- Ref.new ""
   discarding <- Ref.new false
-  -- Let the stream decode so a multi-byte character split across chunks is
-  -- never corrupted.
-  Stream.setEncoding stream UTF8
-  on_ Stream.dataHEither (consume buffer discarding) stream
-  on_ Stream.endH (flush buffer discarding) stream
+  -- Decode with a persistent decoder so a multi-byte character split across
+  -- chunks is never corrupted, without touching the stream's own encoding.
+  decoder <- _newDecoder
+  on_ Stream.dataHEither (consume decoder buffer discarding) stream
+  on_ Stream.endH (flush decoder buffer discarding) stream
   where
-  chunkText chunk = case chunk of
-    Left bytes -> Buffer.toString UTF8 bytes
+  chunkText decoder chunk = case chunk of
+    Left bytes -> _decodeChunk decoder bytes
     Right text -> pure text
 
-  consume buffer discarding chunk = do
-    text <- chunkText chunk
+  consume decoder buffer discarding chunk = do
+    text <- chunkText decoder chunk
     skipping <- Ref.read discarding
     if skipping then
       -- Still inside an oversized line: drop everything up to its terminator.
@@ -187,9 +191,11 @@ attachLines onLine stream = do
         Ref.write true discarding
       else Ref.write rest buffer
 
-  flush buffer discarding = do
+  flush decoder buffer discarding = do
     skipping <- Ref.read discarding
-    rest <- Ref.read buffer
+    tailText <- _decodeEnd decoder
+    previous <- Ref.read buffer
+    let rest = previous <> tailText
     unless skipping (emitLine rest)
     Ref.write "" buffer
 

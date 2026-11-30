@@ -7,7 +7,7 @@ import Data.Tuple (Tuple(..))
 import Domain.ProcessStatus (ProcessStatus(..), pending)
 import Effect (Effect)
 import Effect.Class (liftEffect)
-import InMemoryDB (Store, clearStepProgress, initStore, insert, insertProcessStatus, lookupProcessStatus, startRun, updateStepProgress)
+import InMemoryDB (Store, clearStepProgress, clearStore, finishRun, initStore, insertProcessStatus, lookupProcessStatus, startRun, updateStepProgress)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -23,13 +23,13 @@ spec = do
         run <- startRun "f" Nothing (pending "Download") store
         updateStepProgress run "f" "Download" 42.5 store
         statusOf store
-      status `shouldEqual` Just (Pending "Download" (Just 42.0))
+      status `shouldEqual` Just (Pending "Download" (Just 42))
 
     it "ignores progress once another step is current" do
       store <- liftEffect initStore
       status <- liftEffect do
         run <- startRun "f" Nothing (pending "Download") store
-        insertProcessStatus "f" (pending "Audio Normalization") store
+        insertProcessStatus run "f" (pending "Audio Normalization") store
         updateStepProgress run "f" "Download" 99.0 store
         statusOf store
       status `shouldEqual` Just (pending "Audio Normalization")
@@ -49,43 +49,53 @@ spec = do
         updateStepProgress run "f" "Download" 42.1 store
         updateStepProgress run "f" "Download" 42.9 store
         statusOf store
-      status `shouldEqual` Just (Pending "Download" (Just 42.0))
+      status `shouldEqual` Just (Pending "Download" (Just 42))
 
     it "never moves the percentage backwards, only a clear starts over" do
       store <- liftEffect initStore
-      status <- liftEffect do
+      Tuple status restarted <- liftEffect do
         run <- startRun "f" Nothing (pending "Download") store
         updateStepProgress run "f" "Download" 60.0 store
         updateStepProgress run "f" "Download" 10.0 store
-        statusOf store
-      status `shouldEqual` Just (Pending "Download" (Just 60.0))
-      restarted <- liftEffect do
-        run <- startRun "f" Nothing (Pending "Download" (Just 60.0)) store
+        held <- statusOf store
         clearStepProgress run "f" "Download" store
         updateStepProgress run "f" "Download" 10.0 store
-        statusOf store
-      restarted `shouldEqual` Just (Pending "Download" (Just 10.0))
+        again <- statusOf store
+        pure (Tuple held again)
+      status `shouldEqual` Just (Pending "Download" (Just 60))
+      restarted `shouldEqual` Just (Pending "Download" (Just 10))
 
-    it "ignores late progress from an abandoned run of the same file" do
+  describe "run ownership" do
+    it "lets a superseded run neither report progress nor change the status" do
       store <- liftEffect initStore
-      Tuple runA status <- liftEffect do
+      Tuple distinct status <- liftEffect do
         runA <- startRun "f" Nothing (pending "Download") store
         runB <- startRun "f" Nothing (pending "Download") store
         updateStepProgress runA "f" "Download" 80.0 store
+        insertProcessStatus runA "f" (pending "Loop") store
+        finishRun runA "f" Nothing Succeed store
         s <- statusOf store
         pure (Tuple (runA /= runB) s)
-      runA `shouldEqual` true
+      distinct `shouldEqual` true
       status `shouldEqual` Just (pending "Download")
 
-  describe "insert" do
-    it "keeps the run that owns the entry" do
+    it "lets the owning run finish" do
       store <- liftEffect initStore
       status <- liftEffect do
         run <- startRun "f" Nothing (pending "Download") store
-        insert "f" Nothing (pending "Download") store
-        updateStepProgress run "f" "Download" 30.0 store
+        finishRun run "f" Nothing Succeed store
         statusOf store
-      status `shouldEqual` Just (Pending "Download" (Just 30.0))
+      status `shouldEqual` Just Succeed
+
+    it "does not let an abandoned run recreate an entry after a reset" do
+      store <- liftEffect initStore
+      status <- liftEffect do
+        run <- startRun "f" Nothing (pending "Download") store
+        clearStore store
+        insertProcessStatus run "f" (pending "Loop") store
+        finishRun run "f" Nothing Succeed store
+        statusOf store
+      status `shouldEqual` Nothing
 
   describe "clearStepProgress" do
     it "clears progress for the current step" do
@@ -100,12 +110,12 @@ spec = do
     it "leaves other steps and other runs alone" do
       store <- liftEffect initStore
       other <- liftEffect do
-        run <- startRun "f" Nothing (Pending "Loop" (Just 5.0)) store
+        run <- startRun "f" Nothing (Pending "Loop" (Just 5)) store
         clearStepProgress run "f" "Download" store
         statusOf store
-      other `shouldEqual` Just (Pending "Loop" (Just 5.0))
+      other `shouldEqual` Just (Pending "Loop" (Just 5))
       stale <- liftEffect do
-        run <- startRun "f" Nothing (Pending "Download" (Just 5.0)) store
+        run <- startRun "f" Nothing (Pending "Download" (Just 5)) store
         clearStepProgress (run - 1) "f" "Download" store
         statusOf store
-      stale `shouldEqual` Just (Pending "Download" (Just 5.0))
+      stale `shouldEqual` Just (Pending "Download" (Just 5))

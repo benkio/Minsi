@@ -5,7 +5,7 @@ import Prelude
 import Data.Maybe (Maybe(..))
 
 data ProcessStatus
-  = Pending String (Maybe Number)
+  = Pending String (Maybe Int)
   | Succeed
   | LocalFileUploaded String
   | Failed String

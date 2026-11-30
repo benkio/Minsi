@@ -1,7 +1,10 @@
 import { PassThrough } from "node:stream";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import youtubedl from "youtube-dl-exec";
 
-import { _onYtdlpResult, _spawnStreamingYtdlp } from "../../src/Command/Ytdlp.js";
+import { _makeDiagnostics, _onYtdlpResult, _spawnDirectYtdlp } from "../../src/Command/Ytdlp.js";
 
 export const _setYtdlpBinary = (binary) => () => {
   const previous = youtubedl.constants.YOUTUBE_DL_PATH;
@@ -20,7 +23,7 @@ export const _streamingArgs = (url) => (flags) => () => [
 ];
 
 export const _spawnStreaming = (url) => (flags) => () =>
-  _spawnStreamingYtdlp(url)(flags)();
+  _spawnDirectYtdlp(url)(flags)();
 
 export const _stdoutDataListeners = (process) => () =>
   process?.stdout?.listenerCount("data") ?? -1;
@@ -53,4 +56,21 @@ export const _writeSplitUtf8 = (stream) => (text) => () => {
   stream.write(bytes.subarray(bytes.length - 1));
 };
 
-export { _stripFfmpegStats } from "../../src/Command/Ytdlp.js";
+export const _diagnosticsFor = (limit) => (chunks) => () => {
+  const diagnostics = _makeDiagnostics(limit);
+  chunks.forEach(chunk => diagnostics.push(Buffer.from(chunk, "utf8")));
+  diagnostics.end();
+  return diagnostics.value();
+};
+
+// A portable fake yt-dlp: a Node script run through the current Node binary.
+export const _fakeYtdlp = (script) => () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fake-ytdlp-"));
+  const file = path.join(dir, "yt-dlp");
+  fs.writeFileSync(file, `#!${process.execPath}\n${script}\n`, { mode: 0o755 });
+  return file;
+};
+
+export const _onceEnd = (stream) => (callback) => () => {
+  stream.once("end", () => callback());
+};

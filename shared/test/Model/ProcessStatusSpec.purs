@@ -13,7 +13,7 @@ spec = do
       isFinished (pending "still running") `shouldEqual` false
 
     it "returns false for PendingProgress" do
-      isFinished (Pending "downloading" (Just 42.0)) `shouldEqual` false
+      isFinished (Pending "downloading" (Just 42)) `shouldEqual` false
 
     it "returns true for Succeed" do
       isFinished Succeed `shouldEqual` true

@@ -11,8 +11,8 @@ import Test.Spec.Assertions (shouldEqual)
 spec :: Spec Unit
 spec = describe "buildResponse" do
   it "reports pending progress" do
-    buildResponse (Pending "Video Download / Extraction" (Just 42.0))
-      `shouldEqual` { status: "Pending", description: "Video Download / Extraction", progress: Just 42.0 }
+    buildResponse (Pending "Video Download / Extraction" (Just 42))
+      `shouldEqual` { status: "Pending", description: "Video Download / Extraction", progress: Just 42 }
 
   it "has no progress for a plain pending step" do
     (buildResponse (pending "Loop")).progress `shouldEqual` Nothing

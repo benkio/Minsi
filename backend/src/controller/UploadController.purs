@@ -12,7 +12,7 @@ import Data.Nullable (Nullable, toMaybe)
 import Data.Tuple (Tuple(..), fst, snd)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert)
+import InMemoryDB (Store, startRun)
 import Node.Buffer (Buffer)
 import Node.Express.Handler (Handler, HandlerM(..))
 import Node.Express.Types (Request)
@@ -58,4 +58,4 @@ saveUploadedFile store fullFilename buffer = do
   log $ "[Upload Controller] Write file to " <> outputFilename
   writeFile outputFilename buffer
   log $ "[Upload Controller] Save path to Db for: " <> filename
-  insert filename Nothing (LocalFileUploaded outputFilename) store
+  void $ startRun filename Nothing (LocalFileUploaded outputFilename) store

@@ -24,7 +24,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, finally, launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Run, Store, clearStepProgress, insert, insertProcessStatus, lookupProcessStatus, startRun, updateStepProgress)
+import InMemoryDB (Run, Store, clearStepProgress, finishRun, insertProcessStatus, lookupProcessStatus, startRun, updateStepProgress)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
@@ -69,15 +69,15 @@ compute mayOldState state@(State { filename }) store = do
   log "Starting video download in background..."
   launchAff_ $ do
     result <- runComputePipeline run mayOldState state store
-    liftEffect $ saveComputeResult result
+    liftEffect $ saveComputeResult run result
   log "Video download launched, returning HTTP response"
   where
-  saveComputeResult result = do
+  saveComputeResult run result = do
     processResult <- either
       (\e -> log ("error during compute: " <> e) *> pure (Failed e))
       (\_ -> pure Succeed)
       result
-    insert filename (Just state) processResult store
+    finishRun run filename (Just state) processResult store
 
 runComputePipeline :: Run -> Maybe State -> State -> Store -> Aff (Either String Unit)
 runComputePipeline run mayOldState state@(State { source, filename, cutVideo: range, artist, title, shiftVideoSync, loopbackSpeed }) store =
@@ -86,38 +86,38 @@ runComputePipeline run mayOldState state@(State { source, filename, cutVideo: ra
     when (cutDownloadRequired mayOldState state)
       $ void
       $ exceptTAff downloadStepDescription
-      $ liftEffect (insertProcessStatus filename (pending downloadStepDescription) store)
+      $ liftEffect (insertProcessStatus run filename (pending downloadStepDescription) store)
           *> videoDownloadExtraction run store source filename range
 
     when (audioNormalizationRequired mayOldState state)
       $ void
       $ exceptTStep "Audio Normalization"
-      $ liftEffect (insertProcessStatus filename (pending "Audio Normalization") store)
+      $ liftEffect (insertProcessStatus run filename (pending "Audio Normalization") store)
           *> normalizeAudio filename shiftVideoSync
 
     when (loopbackSpeedRequired mayOldState state)
       $ void
       $ exceptTStep "Loopback Speed"
-      $ liftEffect (insertProcessStatus filename (pending "Loopback Speed") store)
+      $ liftEffect (insertProcessStatus run filename (pending "Loopback Speed") store)
           *> applyLoopbackSpeed filename loopbackSpeed
 
     when (loopRequired mayOldState state)
       $ void
       $ exceptTStep "Loop"
-      $ liftEffect (insertProcessStatus filename (pending "Loop") store)
+      $ liftEffect (insertProcessStatus run filename (pending "Loop") store)
           *> applyReverseLoop filename
 
     liftEffect $ log ("[Compute] Extract MP3 for filename: " <> filename)
-    liftEffect $ insertProcessStatus filename (pending "MP3 extraction") store
+    liftEffect $ insertProcessStatus run filename (pending "MP3 extraction") store
     void $ exceptTStep "MP3 extraction" $ extractMp3 filename
 
-    liftEffect $ insertProcessStatus filename (pending "ID3 tags") store
+    liftEffect $ insertProcessStatus run filename (pending "ID3 tags") store
     exceptTAff "ID3 tags" $ addId3Tags filename artist title
 
-    liftEffect $ insertProcessStatus filename (pending "Gif Creation") store
+    liftEffect $ insertProcessStatus run filename (pending "Gif Creation") store
     void $ exceptTMultiple "Gif Creation" $ makeGif state
 
-    liftEffect $ insertProcessStatus filename (pending "Transcription Creation") store
+    liftEffect $ insertProcessStatus run filename (pending "Transcription Creation") store
     void $ exceptTMultiple "Transcription Creation" $ makeTranscription state
 
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)

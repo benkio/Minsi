@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 import youtubedl from "youtube-dl-exec";
 
 // youtube-dl-exec's default instance resolves the binary from
@@ -15,29 +16,53 @@ const rawResult = (result, failed) => ({
   command: text(result?.command)
 });
 
-// ffmpeg stats lines ("frame=... time=... bitrate=...") are progress, not
-// diagnostics; they would crowd the real error out of the bounded stderr tail.
-const ffmpegStats = /[^\r\n]*\bbitrate=[^\r\n]*[\r\n]*/g;
-export const _stripFfmpegStats = (value) => value.replace(ffmpegStats, "");
+// ffmpeg stats lines ("frame=.. fps=.. q=.. size=.. time=.. bitrate=.. speed=..")
+// are progress, not diagnostics. Match their full shape (so a real error that
+// merely mentions "bitrate=" survives) and drop them line by line, so the
+// bounded tail keeps the real error instead.
+const ffmpegStatsLine =
+  /^\s*(?:frame=\s*\S+\s+fps=\s*\S+\s+q=\s*\S+\s+)?(?:L?size=\s*\S+\s+)?time=\s*\S+\s+bitrate=\s*\S+/;
 
-// Keep diagnostics bounded for long-running downloads.
-const appendBounded = (current, chunk) => {
-  const next = current + _stripFfmpegStats(chunk.toString());
-  return next.length > 65536 ? next.slice(-65536) : next;
+// Bounded stderr accumulator: buffers by line (a stats line split across
+// chunks is still recognised), decodes UTF-8 across chunk boundaries and keeps
+// only the last `limit` characters of the non-stats output.
+export const _makeDiagnostics = (limit) => {
+  const decoder = new StringDecoder("utf8");
+  let kept = "";
+  let partial = "";
+  const keep = (line) => {
+    if (ffmpegStatsLine.test(line)) return;
+    kept += line;
+    if (kept.length > limit) kept = kept.slice(-limit);
+  };
+  return {
+    push(chunk) {
+      const pieces = (partial + (typeof chunk === "string" ? chunk : decoder.write(chunk))).split(/(?<=[\r\n])/);
+      const last = pieces[pieces.length - 1];
+      partial = last !== undefined && !/[\r\n]$/.test(last) ? pieces.pop() : "";
+      if (partial.length > limit) partial = partial.slice(-limit);
+      pieces.forEach(keep);
+    },
+    end() {
+      if (partial) keep(partial);
+      partial = "";
+    },
+    value: () => kept
+  };
 };
 
-// Streaming downloads use a direct spawn: tinyspawn buffers every stdout
-// chunk, which would retain the whole video in memory until the process ends.
+// Direct spawns (streaming media, or progress lines on stdout) avoid tinyspawn,
+// which buffers every stdout chunk and would retain it until the process ends.
 // The returned object keeps the same shape the PureScript side expects, but
-// never attaches a listener to stdout.
-const streamingResult = (subprocess, command) => {
-  let stderr = "";
-  subprocess.stderr?.on("data", chunk => {
-    stderr = appendBounded(stderr, chunk);
-  });
+// never attaches a listener to stdout, so `stdout` in the result is always "".
+const directResult = (subprocess, command) => {
+  const diagnostics = _makeDiagnostics(65536);
+  subprocess.stderr?.on("data", chunk => diagnostics.push(chunk));
 
   const done = new Promise((resolve, reject) => {
     const rejectWith = (cause, exitCode) => {
+      diagnostics.end();
+      const stderr = diagnostics.value();
       const error = cause instanceof Error ? cause : new Error(text(cause?.message) || stderr);
       Object.assign(error, { stdout: "", stderr, exitCode: exitCode || 1, command });
       reject(error);
@@ -45,10 +70,13 @@ const streamingResult = (subprocess, command) => {
     subprocess.once("error", error => rejectWith(error, 1));
     subprocess.once("close", (exitCode, signal) => {
       if (exitCode === 0) {
+        diagnostics.end();
+        const stderr = diagnostics.value();
         resolve({ stdout: "", stderr, exitCode: 0, command, signalCode: signal });
       } else {
+        diagnostics.end();
         rejectWith(
-          new Error(stderr || `[yt-dlp] exited with ${signal ?? exitCode}`),
+          new Error(diagnostics.value() || `[yt-dlp] exited with ${signal ?? exitCode}`),
           code(exitCode)
         );
       }
@@ -73,12 +101,12 @@ export const _execYtdlp = (url) => (flags) => () => {
   return subprocess;
 };
 
-export const _spawnStreamingYtdlp = (url) => (flags) => () => {
+export const _spawnDirectYtdlp = (url) => (flags) => () => {
   const binary = youtubedl.constants.YOUTUBE_DL_PATH;
   const args = [ ...youtubedl.args(flags), "--", url ];
   const command = [ binary, ...args ].join(" ");
   try {
-    return streamingResult(
+    return directResult(
       spawn(binary, args, { stdio: [ "ignore", "pipe", "pipe" ] }),
       command
     );
