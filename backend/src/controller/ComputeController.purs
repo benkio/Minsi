@@ -20,12 +20,12 @@ import Data.Bifunctor (lmap)
 import Data.Either (Either, either)
 import Data.Foldable (for_)
 import Data.Maybe (Maybe(..), maybe)
-import Domain.ProcessStatus (ProcessStatus(..), isFinished)
+import Domain.ProcessStatus (ProcessStatus(..), isFinished, pending)
 import Effect (Effect)
 import Effect.Aff (Aff, launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus)
+import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus, updateStepProgress)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
@@ -66,7 +66,7 @@ computeResponse store =
 
 compute :: Maybe State -> State -> Store -> Effect Unit
 compute mayOldState state@(State { filename }) store = do
-  insert filename (Just state) (Pending "Starting Computing") store
+  insert filename (Just state) (pending "Starting Computing") store
   log "Starting video download in background..."
   launchAff_ $ do
     result <- runComputePipeline mayOldState state store
@@ -87,38 +87,38 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     when (cutDownloadRequired mayOldState state)
       $ void
       $ exceptTAff downloadStepDescription
-      $ liftEffect (insertProcessStatus filename (Pending downloadStepDescription) store)
+      $ liftEffect (insertProcessStatus filename (pending downloadStepDescription) store)
           *> videoDownloadExtraction store source filename range
 
     when (audioNormalizationRequired mayOldState state)
       $ void
       $ exceptTStep "Audio Normalization"
-      $ liftEffect (insertProcessStatus filename (Pending "Audio Normalization") store)
+      $ liftEffect (insertProcessStatus filename (pending "Audio Normalization") store)
           *> normalizeAudio filename shiftVideoSync
 
     when (loopbackSpeedRequired mayOldState state)
       $ void
       $ exceptTStep "Loopback Speed"
-      $ liftEffect (insertProcessStatus filename (Pending "Loopback Speed") store)
+      $ liftEffect (insertProcessStatus filename (pending "Loopback Speed") store)
           *> applyLoopbackSpeed filename loopbackSpeed
 
     when (loopRequired mayOldState state)
       $ void
       $ exceptTStep "Loop"
-      $ liftEffect (insertProcessStatus filename (Pending "Loop") store)
+      $ liftEffect (insertProcessStatus filename (pending "Loop") store)
           *> applyReverseLoop filename
 
     liftEffect $ log ("[Compute] Extract MP3 for filename: " <> filename)
-    liftEffect $ insertProcessStatus filename (Pending "MP3 extraction") store
+    liftEffect $ insertProcessStatus filename (pending "MP3 extraction") store
     void $ exceptTStep "MP3 extraction" $ extractMp3 filename
 
-    liftEffect $ insertProcessStatus filename (Pending "ID3 tags") store
+    liftEffect $ insertProcessStatus filename (pending "ID3 tags") store
     exceptTAff "ID3 tags" $ addId3Tags filename artist title
 
-    liftEffect $ insertProcessStatus filename (Pending "Gif Creation") store
+    liftEffect $ insertProcessStatus filename (pending "Gif Creation") store
     void $ exceptTMultiple "Gif Creation" $ makeGif state
 
-    liftEffect $ insertProcessStatus filename (Pending "Transcription Creation") store
+    liftEffect $ insertProcessStatus filename (pending "Transcription Creation") store
     void $ exceptTMultiple "Transcription Creation" $ makeTranscription state
 
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)
@@ -127,18 +127,11 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
 downloadStepDescription :: String
 downloadStepDescription = "Video Download / Extraction"
 
--- | Record download progress, but only while the download step is still the
--- | current one so a late progress line cannot overwrite a later step.
+-- | Progress is only recorded while the download step is still current; the
+-- | store applies that guard atomically so a late line cannot overwrite a later step.
 recordDownloadProgress :: Store -> String -> ProgressHandler
 recordDownloadProgress store filename { percent } =
-  for_ percent \p -> do
-    current <- lookupProcessStatus filename store
-    when (maybe false (isDownloadStep <<< _.processStatus) current)
-      $ insertProcessStatus filename (PendingProgress downloadStepDescription p) store
-  where
-  isDownloadStep (Pending d) = d == downloadStepDescription
-  isDownloadStep (PendingProgress d _) = d == downloadStepDescription
-  isDownloadStep _ = false
+  for_ percent \p -> updateStepProgress filename downloadStepDescription p store
 
 videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
 videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) = do

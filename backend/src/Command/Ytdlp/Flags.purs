@@ -19,13 +19,19 @@ import Unsafe.Coerce (unsafeCoerce)
 progressTemplate :: String
 progressTemplate = "download:" <> progressMarker <> "%(progress)j"
 
+-- | Progress flags are opt-in: without a handler nobody consumes the extra
+-- | lines, and they would only be buffered.
+onlyWhen :: forall a. Boolean -> a -> Maybe a
+onlyWhen condition value = if condition then Just value else Nothing
+
 inputUrlString :: YtdlpInput -> String
 inputUrlString (YtdlpInput { url }) = toString (fromMaybe url (toCanonicalYoutubeWatchUrl url))
 
+-- | `withProgress` adds the structured progress flags.
 -- | youtube-dl-exec's argument builder (dargs) drops Nullable values and
 -- | turns booleans into --flag/--no-flag, so the record can be passed as-is.
-buildFlags :: YtdlpCookieSource -> YtdlpInput -> Effect Foreign
-buildFlags cookieSource (YtdlpInput { filename, maybeStart, maybeEnd, streaming }) = do
+buildFlags :: Boolean -> YtdlpCookieSource -> YtdlpInput -> Effect Foreign
+buildFlags withProgress cookieSource (YtdlpInput { filename, maybeStart, maybeEnd, streaming }) = do
   filepath <- mp4 filename
   pure $ unsafeCoerce
     { output: if streaming then "-" else filepath
@@ -35,9 +41,9 @@ buildFlags cookieSource (YtdlpInput { filename, maybeStart, maybeEnd, streaming 
     , forceOverwrites: true
     , jsRuntimes: "node"
     , noWarnings: true
-    , newline: true
-    , color: "never"
-    , progressTemplate: progressTemplate
+    , newline: toNullable $ onlyWhen withProgress true
+    , color: toNullable $ onlyWhen withProgress "never"
+    , progressTemplate: toNullable $ onlyWhen withProgress progressTemplate
     , downloadSections: toNullable $ case maybeStart, maybeEnd of
         Just start, Just end -> Just ("*" <> millisecondsToSecondsString start (Just '.') <> "-" <> millisecondsToSecondsString end (Just '.'))
         _, _ -> Nothing

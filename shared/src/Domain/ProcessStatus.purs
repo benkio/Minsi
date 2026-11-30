@@ -2,9 +2,10 @@ module Domain.ProcessStatus where
 
 import Prelude
 
+import Data.Maybe (Maybe(..))
+
 data ProcessStatus
-  = Pending String
-  | PendingProgress String Number
+  = Pending String (Maybe Number)
   | Succeed
   | LocalFileUploaded String
   | Failed String
@@ -12,13 +13,15 @@ data ProcessStatus
 derive instance Eq ProcessStatus
 
 instance Show ProcessStatus where
-  show (Pending _) = "Pending"
-  show (PendingProgress _ _) = "Pending"
+  show (Pending _ _) = "Pending"
   show Succeed = "Succeed"
   show (LocalFileUploaded _) = "LocalFileUploaded"
   show (Failed _) = "Failed"
 
+-- | A pending step that has no progress to report.
+pending :: String -> ProcessStatus
+pending description = Pending description Nothing
+
 isFinished :: ProcessStatus -> Boolean
-isFinished (Pending _) = false
-isFinished (PendingProgress _ _) = false
+isFinished (Pending _ _) = false
 isFinished _ = true

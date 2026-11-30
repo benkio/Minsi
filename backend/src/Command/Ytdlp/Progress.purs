@@ -4,10 +4,13 @@ import Prelude
 
 import Command.Ytdlp.Types (ProgressHandler)
 import Data.Array (unsnoc)
+import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..), hush)
 import Data.Foldable (traverse_)
-import Data.Maybe (Maybe(..))
+import Data.Foldable (sum)
+import Data.Map as Map
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Number as Number
 import Data.String (Pattern(..), drop, indexOf, length, trim)
 import Data.String.Regex (Regex, match, split)
@@ -32,32 +35,51 @@ progressMarker :: String
 progressMarker = "MINSI_PROGRESS "
 
 type ProgressObject =
-  { downloaded_bytes :: Maybe Number
+  { filename :: Maybe String
+  , downloaded_bytes :: Maybe Number
   , total_bytes :: Maybe Number
   , total_bytes_estimate :: Maybe Number
   }
 
--- | Prefer the structured progress object emitted through `--progress-template`;
--- | fall back to scraping a `NN.N%` token from plain yt-dlp output.
-parsePercent :: String -> Maybe Number
-parsePercent line = case stripPrefixAt progressMarker line of
-  Just json -> parseProgressObject json
-  Nothing -> parsePercentText line
+-- | Byte counters for a single downloaded stream (video and audio are
+-- | downloaded separately and each reports its own 0-100%).
+type StreamStats =
+  { filename :: String
+  , downloaded :: Number
+  , total :: Number
+  }
 
-parseProgressObject :: String -> Maybe Number
-parseProgressObject json = do
+parseStreamStats :: String -> Maybe StreamStats
+parseStreamStats line = do
+  json <- stripMarker line
   progress <- hush (readJSON json :: Either _ ProgressObject)
   downloaded <- progress.downloaded_bytes
   total <- case progress.total_bytes of
     Just t -> Just t
     Nothing -> progress.total_bytes_estimate
   if total <= 0.0 then Nothing
-  else Just (min 100.0 (max 0.0 (downloaded * 100.0 / total)))
+  else Just { filename: fromMaybe "" progress.filename, downloaded, total }
 
-stripPrefixAt :: String -> String -> Maybe String
-stripPrefixAt marker line = case indexOf (Pattern marker) line of
-  Just idx -> Just (drop (idx + length marker) line)
+stripMarker :: String -> Maybe String
+stripMarker line = case indexOf (Pattern progressMarker) line of
+  Just idx -> Just (drop (idx + length progressMarker) line)
   Nothing -> Nothing
+
+clampPercent :: Number -> Number
+clampPercent = max 0.0 <<< min 100.0
+
+-- | Percentage of a single stream. Structured progress objects win; plain
+-- | `[download]` lines are scraped as a fallback, so unrelated `NN%` tokens in
+-- | other output are never mistaken for progress.
+parsePercent :: String -> Maybe Number
+parsePercent line = case parseStreamStats line of
+  Just { downloaded, total } -> Just (clampPercent (downloaded * 100.0 / total))
+  Nothing
+    | isJust (stripMarker line) -> Nothing
+    | startsWith "[download]" (trim line) -> parsePercentText line
+    | otherwise -> Nothing
+  where
+  startsWith prefix text = indexOf (Pattern prefix) text == Just 0
 
 parsePercentText :: String -> Maybe Number
 parsePercentText line = case match percentRegex line of
@@ -66,10 +88,60 @@ parsePercentText line = case match percentRegex line of
     [ _, Just value ] -> Number.fromString value
     _ -> Nothing
 
+ffmpegTimeRegex :: Regex
+ffmpegTimeRegex = unsafeRegex "time=(\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?)" noFlags
+
+-- | Elapsed output time reported by an ffmpeg stats line. Sectioned downloads
+-- | (`--download-sections`) are delegated to ffmpeg, and yt-dlp only reports a
+-- | single final progress object for them.
+parseFfmpegSeconds :: String -> Maybe Number
+parseFfmpegSeconds line = case match ffmpegTimeRegex line of
+  Nothing -> Nothing
+  Just captures -> case NEA.toArray captures of
+    [ _, Just h, Just m, Just s ] -> do
+      hours <- Number.fromString h
+      minutes <- Number.fromString m
+      seconds <- Number.fromString s
+      Just (hours * 3600.0 + minutes * 60.0 + seconds)
+    _ -> Nothing
+
+-- | Combine per-stream and ffmpeg events into one overall, never-decreasing
+-- | percentage. `sectionSeconds` is the requested section length, used to turn
+-- | ffmpeg's elapsed time into a percentage. Create one per subprocess.
+aggregateProgress :: Maybe Number -> ProgressHandler -> Effect ProgressHandler
+aggregateProgress sectionSeconds onProgress = do
+  streams <- Ref.new (Map.empty :: Map.Map String StreamStats)
+  highest <- Ref.new 0.0
+  let
+    emit raw percent = do
+      previous <- Ref.read highest
+      let next = max previous (clampPercent percent)
+      Ref.write next highest
+      onProgress { percent: Just next, raw }
+  pure \event@{ raw } -> case parseStreamStats raw of
+    Just stats -> do
+      Ref.modify_ (Map.insert stats.filename stats) streams
+      all <- Ref.read streams
+      let
+        known = Array.fromFoldable (Map.values all)
+        downloaded = sum (map _.downloaded known)
+        total = sum (map _.total known)
+      emit raw (downloaded * 100.0 / total)
+    Nothing -> case sectionSeconds, parseFfmpegSeconds raw of
+      Just duration, Just elapsed | duration > 0.0 -> emit raw (elapsed * 100.0 / duration)
+      _, _ -> onProgress event
+
+-- | yt-dlp reports file-download progress on stdout, but streaming downloads
+-- | use stdout for media, so only stderr may be observed there. ffmpeg stats
+-- | always arrive on stderr.
+progressStreams :: forall a. Boolean -> Maybe a -> Maybe a -> Array a
+progressStreams streaming stdout stderr =
+  Array.catMaybes (if streaming then [ stderr ] else [ stdout, stderr ])
+
 -- | Buffer stream chunks into lines and forward each non-empty line with its
--- | parsed percentage (when present). Callers must pass stderr for streaming
--- | downloads so stdout is never consumed before the HTTP response pipe is
--- | attached, and stdout for file downloads.
+-- | parsed percentage (when present). Never attach this to the stdout of a
+-- | streaming download: it would be consumed before the HTTP response pipe is
+-- | attached (see `progressStreams`).
 attachProgress :: ProgressHandler -> Readable () -> Effect Unit
 attachProgress onProgress stream = do
   buffer <- Ref.new ""

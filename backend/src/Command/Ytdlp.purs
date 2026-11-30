@@ -9,7 +9,7 @@ module Command.Ytdlp
 import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
-import Command.Ytdlp.Progress (attachProgress)
+import Command.Ytdlp.Progress (aggregateProgress, attachProgress, progressStreams)
 import Command.Ytdlp.Types
   ( ProgressHandler
   , YtdlpCookieSource(..)
@@ -22,7 +22,8 @@ import Constants (mp4)
 import Control.Monad.Error.Class (catchError)
 import Data.Array (catMaybes, uncons)
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), maybe)
+import Data.Foldable (for_, traverse_)
+import Data.Maybe (Maybe(..), isJust, maybe)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Traversable (traverse)
@@ -133,9 +134,14 @@ tryCookies onProgress input streaming cookies =
     ( \{ head: cookie, tail: rest } ->
         catchError
           (if streaming then streamingDownload onProgress cookie input else syncDownload onProgress cookie input)
-          (\_ -> tryCookies onProgress input streaming rest)
+          (\_ -> resetProgress onProgress *> tryCookies onProgress input streaming rest)
     )
     (uncons cookies)
+
+-- | A failed attempt must not leave its percentage on screen while the next
+-- | cookie source starts over.
+resetProgress :: Maybe ProgressHandler -> Aff Unit
+resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler { percent: Just 0.0, raw: "" }
 
 syncDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 syncDownload onProgress cookie input = do
@@ -168,7 +174,7 @@ streamingDownload onProgress cookie input = do
 
 startYtdlp :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
 startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
-  flags <- buildFlags cookie input
+  flags <- buildFlags (isJust maybeOnProgress) cookie input
   let url = inputUrlString input
   -- tinyspawn buffers stdout, so streaming uses a direct spawn that only
   -- exposes the live stream and never retains video chunks in memory.
@@ -176,14 +182,20 @@ startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
     if streaming then _spawnStreamingYtdlp url flags
     else _execYtdlp url flags
   -- Only attach listeners when a caller wants progress: the default path must
-  -- not buffer lines that nobody consumes. File downloads report progress on
-  -- stdout; streaming downloads own stdout for media, so yt-dlp reports on stderr.
-  case maybeOnProgress of
-    Nothing -> pure unit
-    Just onProgress ->
-      maybe (pure unit) (attachProgress onProgress)
-        (toMaybe (if streaming then _subprocessStderr subprocess else _subprocessStdout subprocess))
+  -- not buffer lines that nobody consumes.
+  for_ maybeOnProgress \onProgress -> do
+    aggregated <- aggregateProgress (sectionSeconds input) onProgress
+    traverse_ (attachProgress aggregated)
+      ( progressStreams streaming
+          (toMaybe (_subprocessStdout subprocess))
+          (toMaybe (_subprocessStderr subprocess))
+      )
   pure subprocess
+
+sectionSeconds :: YtdlpInput -> Maybe Number
+sectionSeconds (YtdlpInput { maybeStart, maybeEnd }) = case maybeStart, maybeEnd of
+  Just (Milliseconds start), Just (Milliseconds end) -> Just ((end - start) / 1000.0)
+  _, _ -> Nothing
 
 waitFor :: YtdlpSubprocess -> Aff YtdlpResult
 waitFor subprocess = makeAff \done -> do
