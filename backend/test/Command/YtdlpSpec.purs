@@ -3,7 +3,7 @@ module Test.Command.YtdlpSpec where
 import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
-import Command.Ytdlp.Progress (aggregateProgress, attachProgress, parseFfmpegSeconds, parsePercent, progressStreams)
+import Command.Ytdlp.Progress (aggregateProgress, attachLines, parseFfmpegSeconds, progressStreams)
 import Command.Ytdlp.Types (YtdlpCookieSource(..), YtdlpInput(..))
 import Data.Array (last)
 import Data.Either (Either(..))
@@ -71,27 +71,6 @@ withBinary binary action = do
 
 spec :: Spec Unit
 spec = do
-  describe "yt-dlp progress parsing" do
-    it "reads a percentage from a progress line" do
-      parsePercent "[download]  42.5% of 10.00MiB" `shouldEqual` Just 42.5
-
-    it "computes the percentage from the structured progress object" do
-      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 250, "total_bytes": 1000, "_percent_str": " 99.0%"}"""
-        `shouldEqual` Just 25.0
-
-    it "falls back to the estimated total" do
-      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null, "total_bytes_estimate": 200}"""
-        `shouldEqual` Just 25.0
-
-    it "returns Nothing when the structured object has no total" do
-      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null}""" `shouldEqual` Nothing
-
-    it "ignores percentages outside [download] lines" do
-      parsePercent "ffmpeg: 50% of the frames dropped" `shouldEqual` Nothing
-
-    it "returns Nothing for lines without a percentage" do
-      parsePercent "[download] Destination: video.mp4" `shouldEqual` Nothing
-
   describe "ffmpeg progress parsing" do
     it "reads elapsed seconds from a stats line" do
       parseFfmpegSeconds "frame=  89 fps=0.0 size=    1792KiB time=00:01:03.50 bitrate=4001.5kbits/s"
@@ -105,27 +84,49 @@ spec = do
       collect sectionSeconds lines = liftEffect do
         seen <- Ref.new []
         handler <- aggregateProgress sectionSeconds \p -> Ref.modify_ (_ <> [ p.percent ]) seen
-        traverse_ (\raw -> handler { percent: Nothing, raw }) lines
+        traverse_ handler lines
         Ref.read seen
       obj name done total = "MINSI_PROGRESS {\"filename\": \"" <> name <> "\", \"downloaded_bytes\": " <> show done <> ", \"total_bytes\": " <> show total <> "}"
 
-    it "spreads separate video and audio downloads over one range" do
-      seen <- collect Nothing
-        [ obj "v.mp4" 0.0 800.0, obj "v.mp4" 800.0 800.0, obj "a.m4a" 100.0 200.0, obj "a.m4a" 200.0 200.0 ]
-      last seen `shouldEqual` Just (Just 100.0)
+    it "reads a percentage from a [download] line" do
+      collect Nothing [ "[download]  42.5% of 10.00MiB" ] >>= (_ `shouldEqual` [ Just 42.5 ])
 
-    it "never reports a decreasing percentage" do
-      seen <- collect Nothing
-        [ obj "v.mp4" 800.0 800.0, obj "a.m4a" 0.0 200.0 ]
-      seen `shouldEqual` [ Just 100.0, Just 100.0 ]
+    it "computes the percentage from the structured progress object" do
+      collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 250, "total_bytes": 1000, "_percent_str": " 99.0%"}""" ]
+        >>= (_ `shouldEqual` [ Just 25.0 ])
+
+    it "falls back to the estimated total" do
+      collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null, "total_bytes_estimate": 200}""" ]
+        >>= (_ `shouldEqual` [ Just 25.0 ])
+
+    it "ignores a structured object without a total" do
+      collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null}""" ]
+        >>= (_ `shouldEqual` [])
+
+    it "ignores percentages outside [download] lines" do
+      collect Nothing [ "ffmpeg: 50% of the frames dropped" ] >>= (_ `shouldEqual` [])
+
+    it "ignores lines without a percentage" do
+      collect Nothing [ "[download] Destination: video.mp4" ] >>= (_ `shouldEqual` [])
+
+    it "never reaches 100% from download events alone" do
+      seen <- collect Nothing [ obj "v.mp4" 800.0 800.0, obj "a.m4a" 200.0 200.0 ]
+      seen `shouldEqual` [ Just 99.0, Just 99.0 ]
+
+    it "does not pin the bar while audio downloads after video" do
+      seen <- collect Nothing [ obj "v.mp4" 400.0 800.0, obj "v.mp4" 800.0 800.0, obj "a.m4a" 0.0 200.0 ]
+      seen `shouldEqual` [ Just 50.0, Just 99.0, Just 99.0 ]
+
+    it "never reports a decreasing percentage, including for plain lines" do
+      seen <- collect Nothing [ obj "v.mp4" 600.0 1000.0, "[download]  12.0% of 1MiB" ]
+      seen `shouldEqual` [ Just 60.0, Just 60.0 ]
 
     it "derives the percentage from ffmpeg time for sectioned downloads" do
       seen <- collect (Just 40.0) [ "frame=1 time=00:00:10.00 bitrate=1", "frame=2 time=00:00:20.00 bitrate=1" ]
       seen `shouldEqual` [ Just 25.0, Just 50.0 ]
 
     it "ignores ffmpeg time without a section length" do
-      seen <- collect Nothing [ "frame=1 time=00:00:10.00 bitrate=1" ]
-      seen `shouldEqual` [ Nothing ]
+      collect Nothing [ "frame=1 time=00:00:10.00 bitrate=1" ] >>= (_ `shouldEqual` [])
 
   describe "progressStreams" do
     it "reads stdout and stderr for file downloads" do
@@ -137,17 +138,17 @@ spec = do
     it "skips missing streams" do
       progressStreams false Nothing (Just "err") `shouldEqual` [ "err" ]
 
-  describe "attachProgress" do
+  describe "attachLines" do
     it "emits one event per line from chunked stream data" do
       seen <- liftEffect $ Ref.new []
       stream <- liftEffect _passThrough
-      liftEffect $ attachProgress (\p -> Ref.modify_ (_ <> [ p.percent ]) seen) stream
+      liftEffect $ attachLines (\line -> Ref.modify_ (_ <> [ line ]) seen) stream
       liftEffect do
-        _write stream "[download]  10.0% of 1MiB\n[download]  2"
-        _write stream "0.0% of 1MiB\r"
+        _write stream "first\nsec"
+        _write stream "ond\r\n\nthird"
         _end stream
       delay (Milliseconds 50.0)
-      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ Just 10.0, Just 20.0 ])
+      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "first", "second", "third" ])
 
   describe "yt-dlp progress flags" do
     it "adds structured progress flags only when requested" do

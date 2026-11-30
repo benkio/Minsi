@@ -9,7 +9,7 @@ module Command.Ytdlp
 import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
-import Command.Ytdlp.Progress (aggregateProgress, attachProgress, progressStreams)
+import Command.Ytdlp.Progress (aggregateProgress, attachLines, progressStreams)
 import Command.Ytdlp.Types
   ( ProgressHandler
   , YtdlpCookieSource(..)
@@ -20,7 +20,7 @@ import Command.Ytdlp.Types
   )
 import Constants (mp4)
 import Control.Monad.Error.Class (catchError)
-import Data.Array (catMaybes, uncons)
+import Data.Array (catMaybes, null, uncons)
 import Data.Either (Either(..))
 import Data.Foldable (for_, traverse_)
 import Data.Maybe (Maybe(..), isJust, maybe)
@@ -134,14 +134,14 @@ tryCookies onProgress input streaming cookies =
     ( \{ head: cookie, tail: rest } ->
         catchError
           (if streaming then streamingDownload onProgress cookie input else syncDownload onProgress cookie input)
-          (\_ -> resetProgress onProgress *> tryCookies onProgress input streaming rest)
+          (\_ -> when (not (null rest)) (resetProgress onProgress) *> tryCookies onProgress input streaming rest)
     )
     (uncons cookies)
 
 -- | A failed attempt must not leave its percentage on screen while the next
--- | cookie source starts over.
+-- | cookie source starts over: `Nothing` tells the handler to clear it.
 resetProgress :: Maybe ProgressHandler -> Aff Unit
-resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler { percent: Just 0.0, raw: "" }
+resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler { percent: Nothing, raw: "" }
 
 syncDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 syncDownload onProgress cookie input = do
@@ -176,16 +176,17 @@ startYtdlp :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect
 startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
   flags <- buildFlags (isJust maybeOnProgress) cookie input
   let url = inputUrlString input
-  -- tinyspawn buffers stdout, so streaming uses a direct spawn that only
-  -- exposes the live stream and never retains video chunks in memory.
+  -- tinyspawn buffers every stdout chunk, so streaming downloads (media on
+  -- stdout) and progress-reporting downloads (one JSON line per update) use a
+  -- direct spawn that only exposes the live streams and never retains output.
   subprocess <-
-    if streaming then _spawnStreamingYtdlp url flags
+    if streaming || isJust maybeOnProgress then _spawnStreamingYtdlp url flags
     else _execYtdlp url flags
   -- Only attach listeners when a caller wants progress: the default path must
   -- not buffer lines that nobody consumes.
   for_ maybeOnProgress \onProgress -> do
     aggregated <- aggregateProgress (sectionSeconds input) onProgress
-    traverse_ (attachProgress aggregated)
+    traverse_ (attachLines aggregated)
       ( progressStreams streaming
           (toMaybe (_subprocessStdout subprocess))
           (toMaybe (_subprocessStderr subprocess))

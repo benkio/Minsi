@@ -1,3 +1,4 @@
+import { PassThrough } from "node:stream";
 import youtubedl from "youtube-dl-exec";
 
 import { _onYtdlpResult, _spawnStreamingYtdlp } from "../../src/Command/Ytdlp.js";
@@ -41,8 +42,6 @@ export const _collectStdout = (process) => (onSuccess) => (onError) => () => {
 
 export const _result = (process) => (onSuccess) => () =>
   _onYtdlpResult(process)(onSuccess)();
-
-import { PassThrough } from "node:stream";
 
 export const _passThrough = () => new PassThrough();
 export const _write = (stream) => (text) => () => { stream.write(text); };

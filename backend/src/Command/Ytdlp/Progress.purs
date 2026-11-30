@@ -7,10 +7,9 @@ import Data.Array (unsnoc)
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..), hush)
-import Data.Foldable (traverse_)
-import Data.Foldable (sum)
+import Data.Foldable (sum, traverse_)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Number as Number
 import Data.String (Pattern(..), drop, indexOf, length, trim)
 import Data.String.Regex (Regex, match, split)
@@ -50,8 +49,7 @@ type StreamStats =
   }
 
 parseStreamStats :: String -> Maybe StreamStats
-parseStreamStats line = do
-  json <- stripMarker line
+parseStreamStats json = do
   progress <- hush (readJSON json :: Either _ ProgressObject)
   downloaded <- progress.downloaded_bytes
   total <- case progress.total_bytes of
@@ -65,21 +63,14 @@ stripMarker line = case indexOf (Pattern progressMarker) line of
   Just idx -> Just (drop (idx + length progressMarker) line)
   Nothing -> Nothing
 
-clampPercent :: Number -> Number
-clampPercent = max 0.0 <<< min 100.0
+-- | Bars never reach 100% from download events alone: video and audio are
+-- | separate streams, so a finished first stream must not look like completion.
+-- | The caller reports completion by clearing or replacing the step.
+progressCeiling :: Number
+progressCeiling = 99.0
 
--- | Percentage of a single stream. Structured progress objects win; plain
--- | `[download]` lines are scraped as a fallback, so unrelated `NN%` tokens in
--- | other output are never mistaken for progress.
-parsePercent :: String -> Maybe Number
-parsePercent line = case parseStreamStats line of
-  Just { downloaded, total } -> Just (clampPercent (downloaded * 100.0 / total))
-  Nothing
-    | isJust (stripMarker line) -> Nothing
-    | startsWith "[download]" (trim line) -> parsePercentText line
-    | otherwise -> Nothing
-  where
-  startsWith prefix text = indexOf (Pattern prefix) text == Just 0
+clampPercent :: Number -> Number
+clampPercent = max 0.0 <<< min progressCeiling
 
 parsePercentText :: String -> Maybe Number
 parsePercentText line = case match percentRegex line of
@@ -105,10 +96,29 @@ parseFfmpegSeconds line = case match ffmpegTimeRegex line of
       Just (hours * 3600.0 + minutes * 60.0 + seconds)
     _ -> Nothing
 
--- | Combine per-stream and ffmpeg events into one overall, never-decreasing
--- | percentage. `sectionSeconds` is the requested section length, used to turn
--- | ffmpeg's elapsed time into a percentage. Create one per subprocess.
-aggregateProgress :: Maybe Number -> ProgressHandler -> Effect ProgressHandler
+-- | What a single output line tells us about progress.
+data ProgressSignal
+  = StreamSignal StreamStats
+  | PercentSignal Number
+
+-- | Classify one output line, parsing it exactly once. Structured progress
+-- | objects win; ffmpeg stats need the section length to become a percentage;
+-- | plain `[download]` lines are scraped as a fallback so unrelated `NN%`
+-- | tokens in other output are never mistaken for progress.
+classifyLine :: Maybe Number -> String -> Maybe ProgressSignal
+classifyLine sectionSeconds line = case stripMarker line of
+  Just json -> StreamSignal <$> parseStreamStats json
+  Nothing -> case sectionSeconds, parseFfmpegSeconds line of
+    Just duration, Just elapsed | duration > 0.0 -> Just (PercentSignal (elapsed * 100.0 / duration))
+    _, _ | startsWith "[download]" (trim line) -> PercentSignal <$> parsePercentText line
+    _, _ -> Nothing
+  where
+  startsWith prefix text = indexOf (Pattern prefix) text == Just 0
+
+-- | Turn raw output lines into one overall, never-decreasing percentage.
+-- | `sectionSeconds` is the requested section length. Every reported value goes
+-- | through the same clamp. Create one per subprocess so a retry starts fresh.
+aggregateProgress :: Maybe Number -> ProgressHandler -> Effect (String -> Effect Unit)
 aggregateProgress sectionSeconds onProgress = do
   streams <- Ref.new (Map.empty :: Map.Map String StreamStats)
   highest <- Ref.new 0.0
@@ -118,18 +128,14 @@ aggregateProgress sectionSeconds onProgress = do
       let next = max previous (clampPercent percent)
       Ref.write next highest
       onProgress { percent: Just next, raw }
-  pure \event@{ raw } -> case parseStreamStats raw of
-    Just stats -> do
+  pure \raw -> case classifyLine sectionSeconds raw of
+    Nothing -> pure unit
+    Just (PercentSignal percent) -> emit raw percent
+    -- Events without a filename all belong to the same (single) download.
+    Just (StreamSignal stats) -> do
       Ref.modify_ (Map.insert stats.filename stats) streams
-      all <- Ref.read streams
-      let
-        known = Array.fromFoldable (Map.values all)
-        downloaded = sum (map _.downloaded known)
-        total = sum (map _.total known)
-      emit raw (downloaded * 100.0 / total)
-    Nothing -> case sectionSeconds, parseFfmpegSeconds raw of
-      Just duration, Just elapsed | duration > 0.0 -> emit raw (elapsed * 100.0 / duration)
-      _, _ -> onProgress event
+      known <- Array.fromFoldable <<< Map.values <$> Ref.read streams
+      emit raw (sum (map _.downloaded known) * 100.0 / sum (map _.total known))
 
 -- | yt-dlp reports file-download progress on stdout, but streaming downloads
 -- | use stdout for media, so only stderr may be observed there. ffmpeg stats
@@ -138,12 +144,11 @@ progressStreams :: forall a. Boolean -> Maybe a -> Maybe a -> Array a
 progressStreams streaming stdout stderr =
   Array.catMaybes (if streaming then [ stderr ] else [ stdout, stderr ])
 
--- | Buffer stream chunks into lines and forward each non-empty line with its
--- | parsed percentage (when present). Never attach this to the stdout of a
--- | streaming download: it would be consumed before the HTTP response pipe is
--- | attached (see `progressStreams`).
-attachProgress :: ProgressHandler -> Readable () -> Effect Unit
-attachProgress onProgress stream = do
+-- | Buffer stream chunks into lines and forward each non-empty line. Never
+-- | attach this to the stdout of a streaming download: it would be consumed
+-- | before the HTTP response pipe is attached (see `progressStreams`).
+attachLines :: (String -> Effect Unit) -> Readable () -> Effect Unit
+attachLines onLine stream = do
   buffer <- Ref.new ""
   on_ Stream.dataHEither (consume buffer) stream
   on_ Stream.endH (flush buffer) stream
@@ -166,5 +171,4 @@ attachProgress onProgress stream = do
     emitLine rest
     Ref.write "" buffer
 
-  emitLine line = when (trim line /= "") $
-    onProgress { percent: parsePercent line, raw: line }
+  emitLine line = when (trim line /= "") $ onLine line

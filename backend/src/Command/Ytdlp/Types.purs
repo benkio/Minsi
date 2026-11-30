@@ -50,6 +50,8 @@ newtype YtdlpProcess = YtdlpProcess
   , killForced :: Milliseconds -> Aff Boolean
   }
 
+-- | `percent: Nothing` means previously reported progress is no longer valid
+-- | (e.g. a retry is starting) and should be cleared.
 type ProgressHandler = YtdlpProgress -> Effect Unit
 
 processStdout :: YtdlpProcess -> Maybe { stream :: Readable () }

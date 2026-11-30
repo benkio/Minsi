@@ -18,14 +18,13 @@ import Control.Monad.Except (runExceptT)
 import Data.Array (fromFoldable)
 import Data.Bifunctor (lmap)
 import Data.Either (Either, either)
-import Data.Foldable (for_)
 import Data.Maybe (Maybe(..), maybe)
 import Domain.ProcessStatus (ProcessStatus(..), isFinished, pending)
 import Effect (Effect)
-import Effect.Aff (Aff, launchAff_)
+import Effect.Aff (Aff, finally, launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus, updateStepProgress)
+import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus, clearStepProgress, updateStepProgress)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
@@ -130,17 +129,23 @@ downloadStepDescription = "Video Download / Extraction"
 -- | Progress is only recorded while the download step is still current; the
 -- | store applies that guard atomically so a late line cannot overwrite a later step.
 recordDownloadProgress :: Store -> String -> ProgressHandler
-recordDownloadProgress store filename { percent } =
-  for_ percent \p -> updateStepProgress filename downloadStepDescription p store
+recordDownloadProgress store filename { percent } = case percent of
+  Just p -> updateStepProgress filename downloadStepDescription p store
+  Nothing -> clearStepProgress filename downloadStepDescription store
 
 videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
-videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) = do
-  result <- ytdlpDownloadWithProgress (recordDownloadProgress store filename) (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
-  case result of
-    YtdlpDownloadResult r
-      | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
-      | otherwise -> pure unit
-    YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
+videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) =
+  download `finally` liftEffect (clearStepProgress filename downloadStepDescription store)
+  where
+  -- Progress is cleared on success, failure and cancellation alike.
+  download = do
+    result <- ytdlpDownloadWithProgress (recordDownloadProgress store filename)
+      (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
+    case result of
+      YtdlpDownloadResult r
+        | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
+        | otherwise -> pure unit
+      YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
 videoDownloadExtraction _ (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
   void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
