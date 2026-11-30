@@ -80,3 +80,25 @@
     display: flex !important;
   }
 }
+
+/* Page background (moved from inline style) */
+body {
+  background-image: url(imgs/minsibackground.jpg);
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+/* Tools panel: stronger contrast over the photo background */
+#headerToolsPanel {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .advanced-options-chevron {
+    transition: none;
+  }
+  .spinner-border {
+    animation-duration: 2s;
+  }
+}

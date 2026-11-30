@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_keyboardShortcutsButton, _subtitleRowTemplate, _subtitleTable)
-import Components.HtmlIdAndClasses (keyboardShortcutsModalId, titleId)
+import Components.HtmlIdAndClasses (keyboardShortcutsModalId)
 import Components.Modal (showModal)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), maybe, isJust)
@@ -18,7 +18,6 @@ import Handlers.Subtitles.AddSubtitleButtonHandler (addSubtitleButtonEventListen
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow)
 import Handlers.Subtitles.SubtitleTimeButtonsHandler (setSubtitleStartButtonEventListener, setSubtitleEndButtonEventListener)
 import Web.DOM.Element (fromEventTarget, toEventTarget)
-import Web.DOM.Element as Element
 import Web.Event.Event (preventDefault, target)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -67,15 +66,6 @@ isTargetEditableElement ke =
     (\el -> isJust (HI.fromElement el) || isJust (HTA.fromElement el) || isJust (HS.fromElement el))
     (target (toEvent ke) >>= fromEventTarget)
 
--- True when the keydown target is the title input.
-isTargetTitleElement :: KeyboardEvent -> Effect Boolean
-isTargetTitleElement ke =
-  case target (toEvent ke) >>= fromEventTarget of
-    Nothing -> pure false
-    Just el -> do
-      elId <- Element.id el
-      pure (elId == titleId)
-
 handleKeyboardEvent :: KeyboardEvent -> Effect Unit
 handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
   components <- loadComponents
@@ -88,16 +78,14 @@ handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
     isCtrl = ctrlKey keyboardEvent
     isMeta = metaKey keyboardEvent
     keyValue = key keyboardEvent
-  isTargetTitle <- isTargetTitleElement keyboardEvent
-  let whenNotTitle cond act = when (cond && not isTargetTitle) (act *> stop)
   media <- getMediaElement components
   when (keyValue == "Enter" && (isCtrl || isMeta)) (applyButtonEventListener ev *> stop)
 
-  whenNotTitle (keyValue == "=") (addSubtitleButtonEventListener subtitleTable subtitleRow (toEvent keyboardEvent))
-  whenNotTitle (keyValue == "-") (removeFirstSubtitleRow subtitleTable)
+  whenNotEditable (keyValue == "=") (addSubtitleButtonEventListener subtitleTable subtitleRow (toEvent keyboardEvent))
+  whenNotEditable (keyValue == "-") (removeFirstSubtitleRow subtitleTable)
 
-  whenNotTitle (keyValue == "/") (setSubtitleStartButtonEventListener subtitleTable (toEvent keyboardEvent))
-  whenNotTitle (keyValue == "\\") (setSubtitleEndButtonEventListener subtitleTable (toEvent keyboardEvent))
+  whenNotEditable (keyValue == "/") (setSubtitleStartButtonEventListener subtitleTable (toEvent keyboardEvent))
+  whenNotEditable (keyValue == "\\") (setSubtitleEndButtonEventListener subtitleTable (toEvent keyboardEvent))
 
   whenNotEditable (keyValue == " ") (toggleResultMediaPlayback media)
   whenNotEditable (keyValue == "ArrowLeft") (skipResultMediaBackward media)

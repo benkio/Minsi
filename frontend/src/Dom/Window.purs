@@ -6,7 +6,7 @@ import Effect (Effect)
 import Web.HTML (window)
 import Web.HTML.HTMLDocument (toNonElementParentNode)
 import Web.HTML.Location (setHash)
-import Web.HTML.Window (alert, document, location)
+import Web.HTML.Window (alert, confirm, document, location)
 
 getDocument :: Effect NonElementParentNode
 getDocument = do
@@ -21,6 +21,10 @@ raiseErrorAlert msg =
 """ <> msg
     )
     w
+
+-- Ask the user to confirm a destructive action; true when they accept.
+confirmAction :: String -> Effect Boolean
+confirmAction msg = window >>= confirm msg
 
 scrollToElement :: String -> Effect Unit
 scrollToElement elementId = do
