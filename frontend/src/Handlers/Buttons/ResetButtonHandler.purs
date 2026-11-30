@@ -2,6 +2,7 @@ module Handlers.Buttons.ResetButtonHandler where
 
 import Prelude
 
+import Dom.Window (confirmAction)
 import Effect (Effect)
 import Effect.Aff (runAff_)
 import Endpoints.Reset (callReset)
@@ -24,4 +25,5 @@ setResetButtonHandler = genericErrorsHandler $ do
 
 resetButtonEventListener :: Event -> Effect Unit
 resetButtonEventListener _ = do
-  runAff_ genericErrorsHandlerEither callReset
+  confirmed <- confirmAction "Reset clears all in-memory jobs and status. Continue?"
+  when confirmed $ runAff_ genericErrorsHandlerEither callReset

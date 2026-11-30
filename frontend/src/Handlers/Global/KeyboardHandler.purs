@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_keyboardShortcutsButton, _subtitleRowTemplate, _subtitleTable)
-import Components.HtmlIdAndClasses (keyboardShortcutsModalId, titleId)
+import Components.HtmlIdAndClasses (keyboardShortcutsModalId, subtitleTableId)
 import Components.Modal (showModal)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), maybe, isJust)
@@ -17,8 +17,8 @@ import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Handlers.Subtitles.AddSubtitleButtonHandler (addSubtitleButtonEventListener)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow)
 import Handlers.Subtitles.SubtitleTimeButtonsHandler (setSubtitleStartButtonEventListener, setSubtitleEndButtonEventListener)
-import Web.DOM.Element (fromEventTarget, toEventTarget)
-import Web.DOM.Element as Element
+import Web.DOM.Element (closest, fromEventTarget, toEventTarget)
+import Web.DOM.ParentNode (QuerySelector(..))
 import Web.Event.Event (preventDefault, target)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -67,14 +67,13 @@ isTargetEditableElement ke =
     (\el -> isJust (HI.fromElement el) || isJust (HTA.fromElement el) || isJust (HS.fromElement el))
     (target (toEvent ke) >>= fromEventTarget)
 
--- True when the keydown target is the title input.
-isTargetTitleElement :: KeyboardEvent -> Effect Boolean
-isTargetTitleElement ke =
+-- True when the keydown target sits inside the subtitle table. The subtitle
+-- shortcuts (= - / and backslash) stay reserved there so subtitles can be edited mouseless.
+isTargetInSubtitleTable :: KeyboardEvent -> Effect Boolean
+isTargetInSubtitleTable ke =
   case target (toEvent ke) >>= fromEventTarget of
     Nothing -> pure false
-    Just el -> do
-      elId <- Element.id el
-      pure (elId == titleId)
+    Just el -> isJust <$> closest (QuerySelector ("#" <> subtitleTableId)) el
 
 handleKeyboardEvent :: KeyboardEvent -> Effect Unit
 handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
@@ -88,16 +87,19 @@ handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do
     isCtrl = ctrlKey keyboardEvent
     isMeta = metaKey keyboardEvent
     keyValue = key keyboardEvent
-  isTargetTitle <- isTargetTitleElement keyboardEvent
-  let whenNotTitle cond act = when (cond && not isTargetTitle) (act *> stop)
+  inSubtitleTable <- isTargetInSubtitleTable keyboardEvent
+  let
+    -- Reserved in the subtitle table; elsewhere they must not block typing (URL, filename, ...).
+    whenSubtitleShortcut cond act =
+      when (cond && (inSubtitleTable || not (isTargetEditableElement keyboardEvent))) (act *> stop)
   media <- getMediaElement components
   when (keyValue == "Enter" && (isCtrl || isMeta)) (applyButtonEventListener ev *> stop)
 
-  whenNotTitle (keyValue == "=") (addSubtitleButtonEventListener subtitleTable subtitleRow (toEvent keyboardEvent))
-  whenNotTitle (keyValue == "-") (removeFirstSubtitleRow subtitleTable)
+  whenSubtitleShortcut (keyValue == "=") (addSubtitleButtonEventListener subtitleTable subtitleRow (toEvent keyboardEvent))
+  whenSubtitleShortcut (keyValue == "-") (removeFirstSubtitleRow subtitleTable)
 
-  whenNotTitle (keyValue == "/") (setSubtitleStartButtonEventListener subtitleTable (toEvent keyboardEvent))
-  whenNotTitle (keyValue == "\\") (setSubtitleEndButtonEventListener subtitleTable (toEvent keyboardEvent))
+  whenSubtitleShortcut (keyValue == "/") (setSubtitleStartButtonEventListener subtitleTable (toEvent keyboardEvent))
+  whenSubtitleShortcut (keyValue == "\\") (setSubtitleEndButtonEventListener subtitleTable (toEvent keyboardEvent))
 
   whenNotEditable (keyValue == " ") (toggleResultMediaPlayback media)
   whenNotEditable (keyValue == "ArrowLeft") (skipResultMediaBackward media)

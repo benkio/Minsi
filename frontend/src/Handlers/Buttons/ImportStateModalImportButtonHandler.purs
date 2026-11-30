@@ -8,6 +8,7 @@ import Components.HtmlIdAndClasses (importStateModalId)
 import Components.Modal (hideModal)
 import Data.Either (Either(..))
 import Data.Lens (view)
+import Dom.Window (confirmAction)
 import Effect (Effect)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import MinsiErrors (MinsiError(..), throwMinsiError)
@@ -37,6 +38,8 @@ importStateModalImportClick textarea _ =
     case readJSON jsonText :: Either _ State of
       Left errs ->
         throwMinsiError (JSONParsingError (show errs))
-      Right state ->
-        loadCurrentState state
-    hideModal importStateModalId
+      Right state -> do
+        confirmed <- confirmAction "Importing replaces the current form values. Continue?"
+        when confirmed do
+          loadCurrentState state
+          hideModal importStateModalId
