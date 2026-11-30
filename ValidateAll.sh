@@ -27,6 +27,7 @@ validate_project() {
 
   (
     cd "${ROOT_DIR}/${project_dir}"
+    npm ci
     npm run format:purs
     spago build
     spago test
