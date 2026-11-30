@@ -3,7 +3,7 @@ module Endpoints.CheckDependencies where
 import Contracts.Api (CheckDependenciesResponse)
 import Effect.Aff (Aff)
 import Fetch (Method(..), fetch)
-import Main.Config (backendUrl)
+import Config (backendUrl)
 import Prelude
 import Endpoints.ResponseParser (decodeJsonResponse)
 

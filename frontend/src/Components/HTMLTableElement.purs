@@ -2,12 +2,12 @@ module Components.HTMLTableElement where
 
 import Prelude
 
-import Data.Array (catMaybes, head, last)
+import Data.Array (catMaybes, head)
 import Data.Maybe (maybe)
 import Data.Traversable (traverse_)
 import Data.TraversableWithIndex (traverseWithIndex)
 import Effect (Effect)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (Subtitle)
 import Web.DOM.Node (appendChild, removeChild)
 import Web.DOM.HTMLCollection as HC
@@ -45,13 +45,6 @@ getFirstRow table = do
   rows <- getRows table
   maybe (throwMinsiError (HTMLElementNotFound "SubtitleTableFirstRow")) pure
     $ head rows
-
--- | Get the last row from a table
-getLastRow :: HT.HTMLTableElement -> Effect HTR.HTMLTableRowElement
-getLastRow table = do
-  rows <- getRows table
-  maybe (throwMinsiError (HTMLElementNotFound "SubtitleTableLastRow")) pure
-    $ last rows
 
 loadSubtitlesFromTable :: (Int -> HTR.HTMLTableRowElement -> Effect Subtitle) -> HT.HTMLTableElement -> Effect (Array Subtitle)
 loadSubtitlesFromTable loadSubtitleFromRow table = do

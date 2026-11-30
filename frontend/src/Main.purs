@@ -6,10 +6,10 @@ import Effect (Effect)
 import Effect.Aff (runAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import Handlers.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Handlers.Handlers (setupEventHandlers)
-import Main.CheckDependencies (checkDependecies)
-import Main.CheckUpdates (checkUpdates)
+import Startup.CheckDependencies (checkDependecies)
+import Startup.CheckUpdates (checkUpdates)
 
 main :: Effect Unit
 main = genericErrorsHandler program

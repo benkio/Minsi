@@ -2,7 +2,7 @@ module Validations.Number where
 
 import Data.Number (isNaN)
 import Effect (Effect)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Prelude
 import Web.HTML.HTMLInputElement as HIE
 

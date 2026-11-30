@@ -2,8 +2,8 @@ module Handlers.ResultMedia.MediaSrc where
 
 import Prelude
 
-import Components.HTMLElement (showElementHideOther)
-import Components.HTMLMediaElement (setMediaSrcAndLoad)
+import Dom.HTMLElement (showElementHideOther)
+import Dom.HTMLMediaElement (setMediaSrcAndLoad)
 import Components.HtmlComponents (HtmlComponents)
 import Components.HtmlComponents.Lenses (_resultAudio, _resultVideo, _videoSource)
 import Constants (mp4, gif, mp3)
@@ -12,7 +12,7 @@ import Data.Lens (view)
 import Data.Time.Duration (Milliseconds(..))
 import Effect (Effect)
 import Effect.Now (now)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Web.DOM.Element as Element
 import Web.HTML.HTMLAudioElement (HTMLAudioElement)
 import Web.HTML.HTMLAudioElement as HA

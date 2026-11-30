@@ -1,8 +1,8 @@
 module Components.Modal where
 
-import Components.HTMLComponentsLoader (loadHtmlElementId)
+import Dom.HTMLComponentsLoader (loadHtmlElementId)
 import Components.HtmlIdAndClasses (minsiBlockingModalBodyId)
-import Components.Window (getDocument)
+import Dom.Window (getDocument)
 import Data.Maybe (Maybe)
 import Effect (Effect)
 import Prelude

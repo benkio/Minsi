@@ -3,8 +3,8 @@ module Handlers.Subtitles.SubtitleMaxValues where
 import Prelude
 
 import Components.HTMLTableElement (getRows)
-import Components.HTMLTableRowElement (getEndInput, getStartInput)
-import Components.HTMLTemplateElement (getRow)
+import Dom.HTMLTableRowElement (getEndInput, getStartInput)
+import Dom.HTMLTemplateElement (getRow)
 import Data.Array (cons)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Traversable (traverse)

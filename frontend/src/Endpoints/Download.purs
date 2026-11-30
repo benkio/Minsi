@@ -6,8 +6,8 @@ import Data.Maybe (Maybe(..), maybe)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
-import Main.Config (backendUrl)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import Config (backendUrl)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (Source(..), WURL(..))
 import Prelude
 import Unsafe.Coerce (unsafeCoerce)
@@ -47,25 +47,10 @@ triggerDownloadFromUrl downloadUrl filename = do
     mBody <- body doc'
     maybe (pure unit) (appendAndClick anchor) mBody
 
-triggerDownload :: String -> String -> Aff Unit
-triggerDownload filename filetype = liftEffect (triggerDownloadLink filename filetype)
-
--- | Trigger browser download via a temporary anchor pointing at the static file (virtual anchor).
+-- | Trigger browser download of a static file via a temporary anchor.
 triggerDownloadLink :: String -> String -> Effect Unit
-triggerDownloadLink filename filetype = do
-  w <- window
-  htmlDoc <- document w
-  doc <- pure (toDocument htmlDoc)
-  el <- createElement (unsafeCoerce "a") doc
-  maybe (pure unit) (go htmlDoc) (HA.fromElement el)
-  where
-  downloadUrl = (fromType filetype) filename
-  suggestedName = suggestedDownloadName filename filetype
-  go doc' anchor = do
-    setHref downloadUrl (HA.toHTMLHyperlinkElementUtils anchor)
-    HA.setDownload suggestedName anchor
-    mBody <- body doc'
-    maybe (pure unit) (appendAndClick anchor) mBody
+triggerDownloadLink filename filetype =
+  triggerDownloadFromUrl ((fromType filetype) filename) (suggestedDownloadName filename filetype)
 
 appendAndClick :: HA.HTMLAnchorElement -> HE.HTMLElement -> Effect Unit
 appendAndClick anchor b = do

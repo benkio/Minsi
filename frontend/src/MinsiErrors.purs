@@ -1,4 +1,4 @@
-module Main.MinsiErrors where
+module MinsiErrors where
 
 import Prelude
 import Effect (Effect)

@@ -6,7 +6,7 @@ import Contracts.Api (UpdateCheckResponse)
 import Effect.Aff (Aff)
 import Endpoints.ResponseParser (decodeJsonResponse)
 import Fetch (Method(..), fetch)
-import Main.Config (backendUrl)
+import Config (backendUrl)
 
 updateCheckEndpoint :: String
 updateCheckEndpoint = backendUrl <> "updateCheck"
