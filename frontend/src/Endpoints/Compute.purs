@@ -3,7 +3,7 @@ module Endpoints.Compute where
 import Effect.Aff (Aff)
 import Endpoints.ResponseParser (validateResponse)
 import Fetch (Response, fetch, Method(..))
-import Main.Config (backendUrl)
+import Config (backendUrl)
 import Model.State.State (State)
 import Prelude
 import Yoga.JSON (writeJSON)

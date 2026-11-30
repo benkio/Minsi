@@ -7,7 +7,7 @@ import Data.Maybe (maybe)
 import Data.Traversable (traverse_)
 import Data.TraversableWithIndex (traverseWithIndex)
 import Effect (Effect)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (Subtitle)
 import Web.DOM.Node (appendChild, removeChild)
 import Web.DOM.HTMLCollection as HC

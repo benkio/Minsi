@@ -10,7 +10,7 @@ import Endpoints.ResponseParser (validateResponse)
 import Fetch (Method(..), fetch)
 import Fetch.Internal.RequestBody (class ToRequestBody)
 import JS.Fetch.RequestBody (RequestBody)
-import Main.Config (backendUrl)
+import Config (backendUrl)
 import Web.File.File (File)
 
 foreign import data FormData :: Type

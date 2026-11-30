@@ -3,13 +3,13 @@ module Handlers.Subtitles.SubtitleTimeButtonsHandler where
 import Prelude
 
 import Components.HTMLTableElement (getFirstRow)
-import Components.HTMLTableRowElement (getEndInput, getStartInput)
+import Dom.HTMLTableRowElement (getEndInput, getStartInput)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_setSubtitleEndButton, _setSubtitleStartButton, _subtitleTable)
 import Data.Lens (view)
 import Effect (Effect)
 import Effect.Console (log)
-import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)

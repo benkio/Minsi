@@ -11,7 +11,7 @@ import Data.Time.Duration (Milliseconds(..))
 import Effect (Effect)
 import Effect.Aff (delay, launchAff_)
 import Effect.Class (liftEffect)
-import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.InputVideo.Foreign (getPlayerCurrentTime, getVideoDuration, isPlayerReady)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.HTMLInputElement as HI

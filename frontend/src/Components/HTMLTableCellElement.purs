@@ -1,9 +1,9 @@
-module HTMLTableCellElement where
+module Components.HTMLTableCellElement where
 
 import Data.Int (floor)
 import Data.Maybe (Maybe(..), maybe)
 import Effect (Effect)
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Prelude (bind, identity, pure, show, ($), (<#>), (<>), (>>=), (>>>))
 import Components.HtmlIdAndClasses (subtitleTableId)
 import Validations.Number (valueAsNumber)

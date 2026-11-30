@@ -2,13 +2,13 @@ module Components.HtmlComponents where
 
 import Prelude
 
-import Components.HTMLComponentsLoader (loadHtmlElementClass, loadHtmlElementId)
-import Components.HTMLElement (addClassToElement, removeClassFromElement)
+import Dom.HTMLComponentsLoader (loadHtmlElementClass, loadHtmlElementId)
+import Dom.HTMLElement (addClassToElement, removeClassFromElement)
 import Components.HtmlIdAndClasses (addSubtitleId, advancedOptionsToggleId, advancedOptionsToggleLabelId, applyId, artistId, clipboardOutputModalContentId, clipboardOutputModalCopyClipboardButtonId, clipboardOutputModalId, clipboardOutputModalTitleId, collapseAdvancedOptionsId, copyResultPositionButtonId, copyTranscriptButtonId, cutEndId, cutStartId, downloadAllButtonId, downloadFullButtonId, exportStateButtonId, importStateButtonId, importStateModalId, importStateModalImportButtonId, importStateModalTextareaId, importStateModalTitleId, inputSourceId, keyboardShortcutsButtonId, loadingModalExtraConentId, loadingModalId, localFileId, loopbackSpeedId, minsiErrorModalId, minsiLogBoxClass, minsiLogId, minsiLogTitleId, outputFilenameId, pageTitleId, playbackPositionResultMediaId, playbackPositionResultRowId, playbackPositionYoutubeId, resetButtonId, resultAudioId, resultPreviewId, resultVideoId, reverseLoopId, setCutEndButton, setCutStartButton, setResultCutEndButton, setResultCutStartButton, setSubtitleEndButtonId, setSubtitleStartButtonId, shiftVideoSyncId, sortSubtitlesId, subtitleRow, subtitleTableId, subtitlesRowId, titleId, uploadLocalFileId, videoRowId, videoSourceId, videoSourceRowId, youtubeUrlId)
-import Components.Window (getDocument)
+import Dom.Window (getDocument)
 import Control.Monad.Error.Class (catchError)
 import Data.Maybe (Maybe(..))
-import Main.MinsiErrors (MinsiError(..), throwMinsiError)
+import MinsiErrors (MinsiError(..), throwMinsiError)
 import Data.Newtype (class Newtype)
 import Data.Tuple (Tuple(..), fst, snd)
 import Effect (Effect)

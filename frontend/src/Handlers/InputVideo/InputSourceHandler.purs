@@ -6,7 +6,7 @@ import Components.HtmlComponents (HtmlInputs(..), loadComponents, setInputSource
 import Components.HtmlComponents.Lenses (_inputSource)
 import Data.Lens (view)
 import Effect (Effect)
-import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)

@@ -39,7 +39,6 @@ localFileId = "localFile"
 resultPreviewId :: String
 resultPreviewId = "resultPreviewId"
 
-
 applyId :: String
 applyId = "applyButton"
 
@@ -186,7 +185,6 @@ minsiLogTitleId = "minsiLogTitle"
 
 minsiBlockingModalId :: String
 minsiBlockingModalId = "minsiBlockingModal"
-
 
 minsiBlockingModalBodyId :: String
 minsiBlockingModalBodyId = "minsiBlockingModalBody"

@@ -2,7 +2,7 @@ module Components.HtmlVisualElements where
 
 import Prelude
 
-import Components.HTMLDivElement (addClass, removeClass)
+import Dom.HTMLDivElement (addClass, removeClass)
 import Components.HtmlComponents (HtmlVisualElements(..))
 import Effect (Effect)
 

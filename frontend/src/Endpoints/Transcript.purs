@@ -6,7 +6,7 @@ import Contracts.Api (TranscriptResponse)
 import Effect.Aff (Aff)
 import Endpoints.ResponseParser (decodeJsonResponse)
 import Fetch (Method(..), fetch)
-import Main.Config (backendUrl)
+import Config (backendUrl)
 import Yoga.JSON (writeJSON)
 
 transcriptEndpoint :: String

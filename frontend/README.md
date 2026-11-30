@@ -48,3 +48,17 @@ The backend must be running (see [root README](../README.md)) so the app can cal
 ### Production
 
 After bundling, open **http://localhost:8080** (with the backend running). The backend serves `index.html`, `index.js`, and other files from `public/`.
+
+## Source layout
+
+| Folder | Contents |
+|---|---|
+| `src/Dom/` | Thin, app-agnostic wrappers around browser/DOM elements |
+| `src/Components/` | The app's HTML structure: element ids/classes, typed component records, lenses, modals |
+| `src/Endpoints/` | HTTP calls to the backend |
+| `src/Handlers/Buttons/` | Click handlers for buttons |
+| `src/Handlers/Inputs/` | Handlers for text/number/range inputs |
+| `src/Handlers/Global/` | Window-level handlers (keyboard, close confirmation, errors) |
+| `src/Handlers/{InputVideo,ResultMedia,Subtitles}/` | Handlers grouped by UI area |
+| `src/model/state/` | Conversion between the DOM and the shared `State` |
+| `src/Startup/` | One-off checks run when the page loads |

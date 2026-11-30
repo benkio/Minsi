@@ -2,7 +2,7 @@ module Handlers.InputVideo.Foreign where
 
 import Components.HtmlComponents (loadComponents, resultPreviewToMaybeVideo)
 import Components.HtmlComponents.Lenses (_resultPreview)
-import Components.HTMLVideoElement (getVideoTagCurrentTime, getVideoTagDuration, isVideoTagReady)
+import Dom.HTMLVideoElement (getVideoTagCurrentTime, getVideoTagDuration, isVideoTagReady)
 import Data.Lens (view)
 import Data.Maybe (maybe)
 import Effect (Effect)

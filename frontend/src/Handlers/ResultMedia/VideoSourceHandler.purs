@@ -5,7 +5,7 @@ import Components.HtmlComponents.Lenses (_resultAudio, _resultVideo, _videoSourc
 import Data.Lens (view)
 import Data.Tuple (fst)
 import Effect (Effect)
-import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
 import Model.State.Lenses (_filename)
 import Model.State.StateFromHtml (getCurrentState)

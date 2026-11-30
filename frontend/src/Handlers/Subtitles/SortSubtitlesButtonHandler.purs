@@ -3,7 +3,7 @@ module Handlers.Subtitles.SortSubtitlesButtonHandler where
 import Prelude
 
 import Components.HTMLTableElement (getRows, setRows)
-import Components.HTMLTableRowElement (getStartInput)
+import Dom.HTMLTableRowElement (getStartInput)
 import Data.Array (sortBy, reverse)
 import Data.Traversable (traverse)
 import Effect (Effect)
@@ -12,7 +12,7 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_sortSubtitlesButton, _subtitleTable)
 import Components.HtmlIdAndClasses (subtitleTableId)
 import Data.Lens (view)
-import Handlers.ErrorHandlers (genericErrorsHandler)
+import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Validations.Number (valueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
