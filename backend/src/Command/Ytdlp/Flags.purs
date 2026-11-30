@@ -5,6 +5,7 @@ import Prelude
 import Command.Ytdlp.Progress (progressMarker)
 import Command.Ytdlp.Types (YtdlpCookieSource(..), YtdlpInput(..))
 import Constants (mp4)
+import Control.Alternative (guard)
 import Conversion.Time (millisecondsToSecondsString)
 import Conversion.VideoUrlExtraction (toCanonicalYoutubeWatchUrl)
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -19,15 +20,11 @@ import Unsafe.Coerce (unsafeCoerce)
 progressTemplate :: String
 progressTemplate = "download:" <> progressMarker <> "%(progress)j"
 
--- | Progress flags are opt-in: without a handler nobody consumes the extra
--- | lines, and they would only be buffered.
-onlyWhen :: forall a. Boolean -> a -> Maybe a
-onlyWhen condition value = if condition then Just value else Nothing
-
 inputUrlString :: YtdlpInput -> String
 inputUrlString (YtdlpInput { url }) = toString (fromMaybe url (toCanonicalYoutubeWatchUrl url))
 
--- | `withProgress` adds the structured progress flags.
+-- | `withProgress` adds the structured progress flags; they are opt-in because
+-- | without a handler nobody consumes the extra lines and they would only be buffered.
 -- | youtube-dl-exec's argument builder (dargs) drops Nullable values and
 -- | turns booleans into --flag/--no-flag, so the record can be passed as-is.
 buildFlags :: Boolean -> YtdlpCookieSource -> YtdlpInput -> Effect Foreign
@@ -41,9 +38,9 @@ buildFlags withProgress cookieSource (YtdlpInput { filename, maybeStart, maybeEn
     , forceOverwrites: true
     , jsRuntimes: "node"
     , noWarnings: true
-    , newline: toNullable $ onlyWhen withProgress true
-    , color: toNullable $ onlyWhen withProgress "never"
-    , progressTemplate: toNullable $ onlyWhen withProgress progressTemplate
+    , newline: toNullable $ guard withProgress $> true
+    , color: toNullable $ guard withProgress $> "never"
+    , progressTemplate: toNullable $ guard withProgress $> progressTemplate
     , downloadSections: toNullable $ case maybeStart, maybeEnd of
         Just start, Just end -> Just ("*" <> millisecondsToSecondsString start (Just '.') <> "-" <> millisecondsToSecondsString end (Just '.'))
         _, _ -> Nothing
