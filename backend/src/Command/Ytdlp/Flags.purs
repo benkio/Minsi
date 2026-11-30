@@ -2,6 +2,7 @@ module Command.Ytdlp.Flags where
 
 import Prelude
 
+import Command.Ytdlp.Progress (progressMarker)
 import Command.Ytdlp.Types (YtdlpCookieSource(..), YtdlpInput(..))
 import Constants (mp4)
 import Conversion.Time (millisecondsToSecondsString)
@@ -12,6 +13,11 @@ import Data.URL (toString)
 import Effect (Effect)
 import Foreign (Foreign)
 import Unsafe.Coerce (unsafeCoerce)
+
+-- | Structured progress lines: a marker prefix followed by the progress object
+-- | as JSON, parsed by `Command.Ytdlp.Progress`.
+progressTemplate :: String
+progressTemplate = "download:" <> progressMarker <> "%(progress)j"
 
 inputUrlString :: YtdlpInput -> String
 inputUrlString (YtdlpInput { url }) = toString (fromMaybe url (toCanonicalYoutubeWatchUrl url))
@@ -29,6 +35,9 @@ buildFlags cookieSource (YtdlpInput { filename, maybeStart, maybeEnd, streaming 
     , forceOverwrites: true
     , jsRuntimes: "node"
     , noWarnings: true
+    , newline: true
+    , color: "never"
+    , progressTemplate: progressTemplate
     , downloadSections: toNullable $ case maybeStart, maybeEnd of
         Just start, Just end -> Just ("*" <> millisecondsToSecondsString start (Just '.') <> "-" <> millisecondsToSecondsString end (Just '.'))
         _, _ -> Nothing

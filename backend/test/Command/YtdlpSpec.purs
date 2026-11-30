@@ -69,6 +69,17 @@ spec = do
     it "reads a percentage from a progress line" do
       parsePercent "[download]  42.5% of 10.00MiB" `shouldEqual` Just 42.5
 
+    it "computes the percentage from the structured progress object" do
+      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 250, "total_bytes": 1000, "_percent_str": " 99.0%"}"""
+        `shouldEqual` Just 25.0
+
+    it "falls back to the estimated total" do
+      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null, "total_bytes_estimate": 200}"""
+        `shouldEqual` Just 25.0
+
+    it "returns Nothing when the structured object has no total" do
+      parsePercent """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null}""" `shouldEqual` Nothing
+
     it "returns Nothing for lines without a percentage" do
       parsePercent "[download] Destination: video.mp4" `shouldEqual` Nothing
 

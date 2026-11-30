@@ -2,6 +2,7 @@ module Test.Contracts.ApiSpec where
 
 import Contracts.Api (CheckDependenciesResponse, StatusResponse, TranscriptResponse, UpdateCheckResponse)
 import Data.Either (Either(..))
+import Data.Maybe (Maybe(..))
 import Prelude
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
@@ -11,8 +12,18 @@ spec :: Spec Unit
 spec = do
   describe "API contract JSON encoding" do
     it "encodes StatusResponse" do
-      let json = writeJSON ({ status: "Succeed", description: "" } :: StatusResponse)
+      let json = writeJSON ({ status: "Succeed", description: "", progress: Nothing } :: StatusResponse)
       json `shouldEqual` """{"status":"Succeed","description":""}"""
+
+    it "encodes StatusResponse with progress" do
+      let json = writeJSON ({ status: "Pending", description: "Video Download / Extraction", progress: Just 42.5 } :: StatusResponse)
+      json `shouldEqual` """{"status":"Pending","progress":42.5,"description":"Video Download / Extraction"}"""
+
+    it "decodes StatusResponse with progress" do
+      let res = (readJSON """{ "status": "Pending", "description": "d", "progress": 12.5 }""" :: Either _ StatusResponse)
+      case res of
+        Left err -> fail $ "Expected StatusResponse to decode, but got error: " <> show err
+        Right { progress } -> progress `shouldEqual` Just 12.5
 
     it "encodes CheckDependenciesResponse" do
       let json = writeJSON ({ missedDependencies: [ "ffmpeg", "yt-dlp" ] } :: CheckDependenciesResponse)

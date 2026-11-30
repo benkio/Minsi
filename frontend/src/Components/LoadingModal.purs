@@ -2,11 +2,13 @@ module Components.LoadingModal
   ( loadingModalExtraContentValues
   , loadingModalExtraContentRotation
   , parseLoadingModalExtraContentLabel
+  , formatPendingStatus
   ) where
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_loadingModalExtraContent)
 import Data.Array (length, (!!))
+import Data.Int (floor)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
 import Data.String (split)
@@ -41,6 +43,12 @@ parseLoadingModalExtraContentLabel label =
   case split (Pattern " - ") label of
     [ date, country, event ] -> Just { date, country, event }
     _ -> Nothing
+
+-- | Appends the download percentage (rounded down) when the backend reports one.
+formatPendingStatus :: String -> Maybe Number -> String
+formatPendingStatus description Nothing = description
+formatPendingStatus description (Just percent) =
+  description <> " — " <> show (floor (max 0.0 (min 100.0 percent))) <> "%"
 
 loadingModalExtraContentRotation :: String -> Int -> Aff Unit
 loadingModalExtraContentRotation pendingStatus idx = do

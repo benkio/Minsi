@@ -175,12 +175,14 @@ startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
   subprocess <-
     if streaming then _spawnStreamingYtdlp url flags
     else _execYtdlp url flags
-  -- Only attach stderr listeners when a caller wants progress: the default
-  -- path must not buffer lines that nobody consumes.
+  -- Only attach listeners when a caller wants progress: the default path must
+  -- not buffer lines that nobody consumes. File downloads report progress on
+  -- stdout; streaming downloads own stdout for media, so yt-dlp reports on stderr.
   case maybeOnProgress of
     Nothing -> pure unit
     Just onProgress ->
-      maybe (pure unit) (attachProgress onProgress) (toMaybe (_subprocessStderr subprocess))
+      maybe (pure unit) (attachProgress onProgress)
+        (toMaybe (if streaming then _subprocessStderr subprocess else _subprocessStdout subprocess))
   pure subprocess
 
 waitFor :: YtdlpSubprocess -> Aff YtdlpResult

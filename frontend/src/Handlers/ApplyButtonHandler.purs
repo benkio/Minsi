@@ -12,7 +12,7 @@ import Components.HtmlComponents (HtmlComponents, loadComponents)
 import Components.HtmlComponents.Lenses (_applyButton, _pageTitle, _resultAudio, _resultVideo, _subtitleRowTemplate, _subtitleTable, _uploadLocalFile, _videoSource)
 import Components.HtmlIdAndClasses (loadingModalId, videoSourceId)
 import Components.HtmlVisualElements (showHiddenElements)
-import Components.LoadingModal (loadingModalExtraContentRotation)
+import Components.LoadingModal (formatPendingStatus, loadingModalExtraContentRotation)
 import Components.Modal (hideModal, showModal)
 import Components.Window (scrollToElement)
 import Data.Array (dropWhile)
@@ -79,16 +79,16 @@ applyButtonLogic state@(State rec) uploadLocalFileInput pageTitle = do
   when (uploadLocalFile && isLocalFile source)
     ( liftEffect (log "[ApplyButtonHandler] Uploading Local File")
         *> uploadLocalFileLogic source filename uploadLocalFileInput
-        *> waitForStatus filename (LocalFileUploaded "") (Just (\_ _ -> liftEffect (setWIPTitle pageTitle)))
+        *> waitForStatus filename (LocalFileUploaded "") (Just (\_ _ _ -> liftEffect (setWIPTitle pageTitle)))
     )
   liftEffect $ log "[ApplyButtonHandler] Calling Compute"
   void (callCompute state)
   liftEffect $ log "[ApplyButtonHandler] Start Polling"
   waitForStatus filename Succeed (Just (computePollingHandler pageTitle))
 
-computePollingHandler :: HTMLTitleElement -> String -> Int -> Aff Unit
-computePollingHandler pageTitle description idx =
-  loadingModalExtraContentRotation description idx
+computePollingHandler :: HTMLTitleElement -> String -> Maybe Number -> Int -> Aff Unit
+computePollingHandler pageTitle description progress idx =
+  loadingModalExtraContentRotation (formatPendingStatus description progress) idx
     *> liftEffect (setWIPTitle pageTitle)
 
 uploadLocalFileLogic :: Source -> String -> HI.HTMLInputElement -> Aff Unit

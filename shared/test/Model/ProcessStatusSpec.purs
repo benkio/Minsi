@@ -11,6 +11,9 @@ spec = do
     it "returns false for Pending" do
       isFinished (Pending "still running") `shouldEqual` false
 
+    it "returns false for PendingProgress" do
+      isFinished (PendingProgress "downloading" 42.0) `shouldEqual` false
+
     it "returns true for Succeed" do
       isFinished Succeed `shouldEqual` true
 

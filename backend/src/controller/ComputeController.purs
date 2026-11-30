@@ -12,12 +12,13 @@ import Command.Ffmpeg.Mp3 (extractMp3)
 import Command.Ffmpeg.Transcription (makeTranscription)
 import Command.Ffmpeg.Video (FfmpegInput(..), cutVideo)
 import Command.Id3v2 (addId3Tags)
-import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownload)
+import Command.Ytdlp (ProgressHandler, YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownloadWithProgress)
 import Constants (uploaded)
 import Control.Monad.Except (runExceptT)
 import Data.Array (fromFoldable)
 import Data.Bifunctor (lmap)
 import Data.Either (Either, either)
+import Data.Foldable (for_)
 import Data.Maybe (Maybe(..), maybe)
 import Domain.ProcessStatus (ProcessStatus(..), isFinished)
 import Effect (Effect)
@@ -85,9 +86,9 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     liftEffect $ log ("[Compute] Start pipeline for filename: " <> filename)
     when (cutDownloadRequired mayOldState state)
       $ void
-      $ exceptTAff "Video Download / Extraction"
-      $ liftEffect (insertProcessStatus filename (Pending "Video Download / Extraction") store)
-          *> videoDownloadExtraction source filename range
+      $ exceptTAff downloadStepDescription
+      $ liftEffect (insertProcessStatus filename (Pending downloadStepDescription) store)
+          *> videoDownloadExtraction store source filename range
 
     when (audioNormalizationRequired mayOldState state)
       $ void
@@ -123,15 +124,31 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)
     pure unit
 
-videoDownloadExtraction :: Source -> String -> DurationRange -> Aff Unit
-videoDownloadExtraction (WebURL (WURL url)) filename (DurationRange { start, end }) = do
-  result <- ytdlpDownload (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
+downloadStepDescription :: String
+downloadStepDescription = "Video Download / Extraction"
+
+-- | Record download progress, but only while the download step is still the
+-- | current one so a late progress line cannot overwrite a later step.
+recordDownloadProgress :: Store -> String -> ProgressHandler
+recordDownloadProgress store filename { percent } =
+  for_ percent \p -> do
+    current <- lookupProcessStatus filename store
+    when (maybe false (isDownloadStep <<< _.processStatus) current)
+      $ insertProcessStatus filename (PendingProgress downloadStepDescription p) store
+  where
+  isDownloadStep (Pending d) = d == downloadStepDescription
+  isDownloadStep (PendingProgress d _) = d == downloadStepDescription
+  isDownloadStep _ = false
+
+videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
+videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) = do
+  result <- ytdlpDownloadWithProgress (recordDownloadProgress store filename) (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
   case result of
     YtdlpDownloadResult r
       | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
       | otherwise -> pure unit
     YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
-videoDownloadExtraction (LocalFile _) filename (DurationRange { start, end }) = do
+videoDownloadExtraction _ (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
   void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
 
