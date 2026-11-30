@@ -3,12 +3,13 @@ module Test.Command.YtdlpSpec where
 import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
+import Command.Ytdlp (ytdlpDownloadWithProgress)
 import Command.Ytdlp.Progress (aggregateProgress, attachLines, parseFfmpegSeconds, progressStreams)
 import Command.Ytdlp.Types (ProgressEvent(..), YtdlpCookieSource(..), YtdlpInput(..))
 import Data.Array (last)
 import Data.Array as Array
 import Data.String.CodeUnits (fromCharArray)
-import Data.Either (Either(..))
+import Data.Either (Either(..), isLeft)
 import Data.Foldable (elem, traverse_)
 import Data.Maybe (Maybe(..), fromJust)
 import Data.String (contains)
@@ -16,7 +17,7 @@ import Data.String.Pattern (Pattern(..))
 import Data.URL (fromString)
 import Effect (Effect)
 import Data.Time.Duration (Milliseconds(..))
-import Effect.Aff (Aff, delay, finally, makeAff, nonCanceler)
+import Effect.Aff (Aff, bracket, delay, makeAff, nonCanceler, try)
 import Effect.Ref as Ref
 import Node.Stream (Readable)
 import Effect.Class (liftEffect)
@@ -38,6 +39,8 @@ type TestYtdlpResult =
 
 foreign import _passThrough :: Effect (Readable ())
 foreign import _write :: Readable () -> String -> Effect Unit
+foreign import _writeSplitUtf8 :: Readable () -> String -> Effect Unit
+foreign import _stripFfmpegStats :: String -> String
 foreign import _end :: Readable () -> Effect Unit
 foreign import _setYtdlpBinary :: String -> Effect String
 foreign import _restoreYtdlpBinary :: String -> Effect Unit
@@ -46,6 +49,10 @@ foreign import _spawnStreaming :: String -> Foreign -> Effect TestProcess
 foreign import _stdoutDataListeners :: TestProcess -> Effect Int
 foreign import _collectStdout :: TestProcess -> (String -> Effect Unit) -> (Error -> Effect Unit) -> Effect Unit
 foreign import _result :: TestProcess -> (TestYtdlpResult -> Effect Unit) -> Effect Unit
+
+isReset :: ProgressEvent -> Boolean
+isReset ProgressReset = true
+isReset _ = false
 
 mkInput :: Boolean -> String -> YtdlpInput
 mkInput streaming url = YtdlpInput
@@ -66,10 +73,10 @@ waitResult process = makeAff \done -> do
   _result process (done <<< Right)
   pure nonCanceler
 
-withBinary :: String -> Aff Unit -> Aff Unit
+withBinary :: forall a. String -> Aff a -> Aff a
 withBinary binary action = do
   previous <- liftEffect $ _setYtdlpBinary binary
-  action `finally` liftEffect (_restoreYtdlpBinary previous)
+  bracket (pure unit) (\_ -> liftEffect (_restoreYtdlpBinary previous)) (\_ -> action)
 
 spec :: Spec Unit
 spec = do
@@ -156,7 +163,35 @@ spec = do
         _write stream "tail\nnext\n"
         _end stream
       delay (Milliseconds 50.0)
-      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "tail", "next" ])
+      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "next" ])
+
+    it "does not corrupt a multi-byte character split across chunks" do
+      seen <- liftEffect $ Ref.new []
+      stream <- liftEffect _passThrough
+      liftEffect $ attachLines (\line -> Ref.modify_ (_ <> [ line ]) seen) stream
+      liftEffect do
+        _writeSplitUtf8 stream "caf\x00e9"
+        _write stream "\n"
+        _end stream
+      delay (Milliseconds 50.0)
+      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "caf\x00e9" ])
+
+  describe "stderr diagnostics" do
+    it "drops ffmpeg stats lines but keeps real errors" do
+      _stripFfmpegStats "frame=  89 fps=0.0 size=1792KiB time=00:00:03.66 bitrate=4001.5kbits/s speed=7x\rERROR: boom\n"
+        `shouldEqual` "ERROR: boom\n"
+
+  describe "cookie retries" do
+    it "resets progress after every failed attempt and never reports an update" do
+      events <- liftEffect $ Ref.new []
+      let
+        record e = Ref.modify_ (_ <> [ e ]) events
+        input = mkInput false "https://www.youtube.com/watch?v=abc123"
+      outcome <- withBinary "/usr/bin/false" $ try $ ytdlpDownloadWithProgress (record <<< isReset) input
+      isLeft outcome `shouldEqual` true
+      seen <- liftEffect $ Ref.read events
+      (Array.length seen > 1) `shouldEqual` true
+      Array.all identity seen `shouldEqual` true
 
   describe "yt-dlp progress flags" do
     it "adds structured progress flags only when requested" do
@@ -202,11 +237,11 @@ spec = do
         url = "https://www.youtube.com/watch?v=abc123"
         input = mkInput true url
       flags <- liftEffect $ buildFlags false NoCookies input
-      withBinary "/bin/false" do
+      withBinary "/usr/bin/false" do
         process <- liftEffect $ _spawnStreaming (inputUrlString input) flags
         result <- waitResult process
         result.failed `shouldEqual` true
         result.exitCode `shouldEqual` 1
         result.stdout `shouldEqual` ""
         result.stderr `shouldEqual` "[yt-dlp] exited with 1"
-        ((Pattern "/bin/false") `contains` result.command) `shouldEqual` true
+        ((Pattern "/usr/bin/false") `contains` result.command) `shouldEqual` true

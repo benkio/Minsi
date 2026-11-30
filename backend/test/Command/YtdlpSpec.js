@@ -46,3 +46,11 @@ export const _result = (process) => (onSuccess) => () =>
 export const _passThrough = () => new PassThrough();
 export const _write = (stream) => (text) => () => { stream.write(text); };
 export const _end = (stream) => () => { stream.end(); };
+
+export const _writeSplitUtf8 = (stream) => (text) => () => {
+  const bytes = Buffer.from(text, "utf8");
+  stream.write(bytes.subarray(0, bytes.length - 1));
+  stream.write(bytes.subarray(bytes.length - 1));
+};
+
+export { _stripFfmpegStats } from "../../src/Command/Ytdlp.js";

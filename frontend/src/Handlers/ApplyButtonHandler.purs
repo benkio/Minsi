@@ -18,6 +18,7 @@ import Components.Window (scrollToElement)
 import Data.Array (dropWhile)
 import Data.Either (either)
 import Data.Lens (view)
+import Contracts.Api (StatusResponse)
 import Data.Maybe (Maybe(..))
 import Data.String.CodeUnits (fromCharArray, toCharArray)
 import Data.Tuple (fst, snd)
@@ -79,15 +80,15 @@ applyButtonLogic state@(State rec) uploadLocalFileInput pageTitle = do
   when (uploadLocalFile && isLocalFile source)
     ( liftEffect (log "[ApplyButtonHandler] Uploading Local File")
         *> uploadLocalFileLogic source filename uploadLocalFileInput
-        *> waitForStatus filename (LocalFileUploaded "") (Just (\_ _ _ -> liftEffect (setWIPTitle pageTitle)))
+        *> waitForStatus filename (LocalFileUploaded "") (Just (\_ _ -> liftEffect (setWIPTitle pageTitle)))
     )
   liftEffect $ log "[ApplyButtonHandler] Calling Compute"
   void (callCompute state)
   liftEffect $ log "[ApplyButtonHandler] Start Polling"
   waitForStatus filename Succeed (Just (computePollingHandler pageTitle))
 
-computePollingHandler :: HTMLTitleElement -> String -> Maybe Number -> Int -> Aff Unit
-computePollingHandler pageTitle description progress idx =
+computePollingHandler :: HTMLTitleElement -> StatusResponse -> Int -> Aff Unit
+computePollingHandler pageTitle { description, progress } idx =
   loadingModalExtraContentRotation (formatPendingStatus description progress) idx
     *> liftEffect (setWIPTitle pageTitle)
 

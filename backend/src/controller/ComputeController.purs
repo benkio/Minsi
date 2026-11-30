@@ -24,7 +24,7 @@ import Effect (Effect)
 import Effect.Aff (Aff, finally, launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert, insertProcessStatus, lookupProcessStatus, clearStepProgress, updateStepProgress)
+import InMemoryDB (Run, Store, clearStepProgress, insert, insertProcessStatus, lookupProcessStatus, startRun, updateStepProgress)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..), validateState)
 import Node.Express.Handler (Handler)
@@ -65,10 +65,10 @@ computeResponse store =
 
 compute :: Maybe State -> State -> Store -> Effect Unit
 compute mayOldState state@(State { filename }) store = do
-  insert filename (Just state) (pending "Starting Computing") store
+  run <- startRun filename (Just state) (pending "Starting Computing") store
   log "Starting video download in background..."
   launchAff_ $ do
-    result <- runComputePipeline mayOldState state store
+    result <- runComputePipeline run mayOldState state store
     liftEffect $ saveComputeResult result
   log "Video download launched, returning HTTP response"
   where
@@ -79,15 +79,15 @@ compute mayOldState state@(State { filename }) store = do
       result
     insert filename (Just state) processResult store
 
-runComputePipeline :: Maybe State -> State -> Store -> Aff (Either String Unit)
-runComputePipeline mayOldState state@(State { source, filename, cutVideo: range, artist, title, shiftVideoSync, loopbackSpeed }) store =
+runComputePipeline :: Run -> Maybe State -> State -> Store -> Aff (Either String Unit)
+runComputePipeline run mayOldState state@(State { source, filename, cutVideo: range, artist, title, shiftVideoSync, loopbackSpeed }) store =
   runExceptT do
     liftEffect $ log ("[Compute] Start pipeline for filename: " <> filename)
     when (cutDownloadRequired mayOldState state)
       $ void
       $ exceptTAff downloadStepDescription
       $ liftEffect (insertProcessStatus filename (pending downloadStepDescription) store)
-          *> videoDownloadExtraction store source filename range
+          *> videoDownloadExtraction run store source filename range
 
     when (audioNormalizationRequired mayOldState state)
       $ void
@@ -128,25 +128,25 @@ downloadStepDescription = "Video Download / Extraction"
 
 -- | Progress is only recorded while the download step is still current; the
 -- | store applies that guard atomically so a late line cannot overwrite a later step.
-recordDownloadProgress :: Store -> String -> ProgressHandler
-recordDownloadProgress store filename = case _ of
-  ProgressUpdate p -> updateStepProgress filename downloadStepDescription p store
-  ProgressReset -> clearStepProgress filename downloadStepDescription store
+recordDownloadProgress :: Run -> Store -> String -> ProgressHandler
+recordDownloadProgress run store filename = case _ of
+  ProgressUpdate p -> updateStepProgress run filename downloadStepDescription p store
+  ProgressReset -> clearStepProgress run filename downloadStepDescription store
 
-videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
-videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) =
-  download `finally` liftEffect (clearStepProgress filename downloadStepDescription store)
+videoDownloadExtraction :: Run -> Store -> Source -> String -> DurationRange -> Aff Unit
+videoDownloadExtraction run store (WebURL (WURL url)) filename (DurationRange { start, end }) =
+  download `finally` liftEffect (clearStepProgress run filename downloadStepDescription store)
   where
   -- Progress is cleared on success, failure and cancellation alike.
   download = do
-    result <- ytdlpDownloadWithProgress (recordDownloadProgress store filename)
+    result <- ytdlpDownloadWithProgress (recordDownloadProgress run store filename)
       (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
     case result of
       YtdlpDownloadResult r
         | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
         | otherwise -> pure unit
       YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
-videoDownloadExtraction _ (LocalFile _) filename (DurationRange { start, end }) = do
+videoDownloadExtraction _ _ (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
   void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
 

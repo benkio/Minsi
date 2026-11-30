@@ -3,7 +3,7 @@ module Command.Ytdlp.Progress where
 import Prelude
 
 import Command.Ytdlp.Types (ProgressEvent(..), ProgressHandler)
-import Data.Array (unsnoc)
+import Data.Array (null, uncons, unsnoc)
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..), hush)
@@ -150,27 +150,47 @@ progressStreams streaming stdout stderr =
 attachLines :: (String -> Effect Unit) -> Readable () -> Effect Unit
 attachLines onLine stream = do
   buffer <- Ref.new ""
-  on_ Stream.dataHEither (consume buffer) stream
-  on_ Stream.endH (flush buffer) stream
+  discarding <- Ref.new false
+  -- Let the stream decode so a multi-byte character split across chunks is
+  -- never corrupted.
+  Stream.setEncoding stream UTF8
+  on_ Stream.dataHEither (consume buffer discarding) stream
+  on_ Stream.endH (flush buffer discarding) stream
   where
   chunkText chunk = case chunk of
     Left bytes -> Buffer.toString UTF8 bytes
     Right text -> pure text
 
-  consume buffer chunk = do
+  consume buffer discarding chunk = do
     text <- chunkText chunk
-    previous <- Ref.read buffer
-    case unsnoc (split lineSeparators (previous <> text)) of
-      Nothing -> pure unit
-      Just { init: lines, last: rest } -> do
-        traverse_ emitLine lines
-        -- A partial line this long is not progress output; drop it instead of
-        -- re-concatenating an ever-growing string on every chunk.
-        Ref.write (if length rest > maxPartialLine then "" else rest) buffer
+    skipping <- Ref.read discarding
+    if skipping then
+      -- Still inside an oversized line: drop everything up to its terminator.
+      case uncons (split lineSeparators text) of
+        Just { tail } | not (null tail) -> do
+          Ref.write false discarding
+          feed buffer discarding tail
+        _ -> pure unit
+    else do
+      previous <- Ref.read buffer
+      feed buffer discarding (split lineSeparators (previous <> text))
 
-  flush buffer = do
+  -- Emit every complete line; keep the trailing partial one, unless it is too
+  -- long to be progress output (then discard it up to its terminator instead
+  -- of re-concatenating an ever-growing string on every chunk).
+  feed buffer discarding parts = case unsnoc parts of
+    Nothing -> pure unit
+    Just { init: lines, last: rest } -> do
+      traverse_ emitLine lines
+      if length rest > maxPartialLine then do
+        Ref.write "" buffer
+        Ref.write true discarding
+      else Ref.write rest buffer
+
+  flush buffer discarding = do
+    skipping <- Ref.read discarding
     rest <- Ref.read buffer
-    emitLine rest
+    unless skipping (emitLine rest)
     Ref.write "" buffer
 
   emitLine line = when (trim line /= "") $ onLine line

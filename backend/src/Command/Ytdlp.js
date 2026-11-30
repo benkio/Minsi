@@ -15,9 +15,14 @@ const rawResult = (result, failed) => ({
   command: text(result?.command)
 });
 
+// ffmpeg stats lines ("frame=... time=... bitrate=...") are progress, not
+// diagnostics; they would crowd the real error out of the bounded stderr tail.
+const ffmpegStats = /[^\r\n]*\bbitrate=[^\r\n]*[\r\n]*/g;
+export const _stripFfmpegStats = (value) => value.replace(ffmpegStats, "");
+
 // Keep diagnostics bounded for long-running downloads.
 const appendBounded = (current, chunk) => {
-  const next = current + chunk.toString();
+  const next = current + _stripFfmpegStats(chunk.toString());
   return next.length > 65536 ? next.slice(-65536) : next;
 };
 

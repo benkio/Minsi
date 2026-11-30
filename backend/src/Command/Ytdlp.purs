@@ -139,7 +139,7 @@ tryCookies onProgress input streaming cookies =
     (uncons cookies)
 
 -- | A failed attempt must not leave its percentage on screen while the next
--- | cookie source starts over: `Nothing` tells the handler to clear it.
+-- | cookie source starts over: `ProgressReset` tells the handler to clear it.
 resetProgress :: Maybe ProgressHandler -> Aff Unit
 resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler ProgressReset
 
