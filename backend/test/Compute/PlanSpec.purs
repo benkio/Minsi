@@ -186,7 +186,6 @@ spec = do
         (State $ (unwrap $ mkState source1 cut1) { reverseLoop = true })
         `shouldEqual` true
 
-
   describe "planStages" do
     let base = mkState source1 cut1
     let withState f = State (f (unwrap base))
