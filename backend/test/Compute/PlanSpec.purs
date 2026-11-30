@@ -1,8 +1,8 @@
-module Test.Controller.ComputeControllerSpec where
+module Test.Compute.PlanSpec where
 
 import Prelude
 
-import Controller.ComputeController (audioNormalizationRequired, cutDownloadRequired, loopRequired, loopbackSpeedChanged, loopbackSpeedRequired, reverseLoopChanged, shiftVideoSyncChanged, videoNormalizationRequired)
+import Compute.Plan (audioNormalizationRequired, cutDownloadRequired, loopRequired, loopbackSpeedChanged, loopbackSpeedRequired, reverseLoopChanged, shiftVideoSyncChanged, videoNormalizationRequired, planStages)
 import Data.Maybe (Maybe(..), fromJust)
 import Data.Newtype (unwrap)
 import Data.Time.Duration (Milliseconds(..))
@@ -186,3 +186,27 @@ spec = do
         (State $ (unwrap $ mkState source1 cut1) { reverseLoop = true })
         `shouldEqual` true
 
+
+  describe "planStages" do
+    let base = mkState source1 cut1
+    let withState f = State (f (unwrap base))
+
+    it "runs every optional stage that applies on a first computation" $
+      planStages Nothing (withState _ { reverseLoop = true, loopbackSpeed = 2.0 })
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: true, loop: true }
+
+    it "skips default-valued loop stages on a first computation" $
+      planStages Nothing base
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: false, loop: false }
+
+    it "runs nothing when the state is unchanged" $
+      planStages (Just base) base
+        `shouldEqual` { cutDownload: false, audioNormalization: false, loopbackSpeed: false, loop: false }
+
+    it "only re-applies the loopback speed when just that changes" $
+      planStages (Just base) (withState _ { loopbackSpeed = 2.0 })
+        `shouldEqual` { cutDownload: false, audioNormalization: true, loopbackSpeed: true, loop: false }
+
+    it "re-cuts and re-loops when the cut range changes with reverseLoop on" $
+      planStages (Just base) (withState _ { cutVideo = cut2, reverseLoop = true })
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: false, loop: true }
