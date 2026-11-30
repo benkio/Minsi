@@ -11,16 +11,16 @@ import Prelude
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
 import Command.Ytdlp.Progress (aggregateProgress, attachLines, progressStreams)
 import Command.Ytdlp.Types
-  ( ProgressHandler
+  ( ProgressEvent(..)
+  , ProgressHandler
   , YtdlpCookieSource(..)
   , YtdlpInput(..)
   , YtdlpProcess(..)
-  , YtdlpProgress
   , YtdlpResult
   )
 import Constants (mp4)
 import Control.Monad.Error.Class (catchError)
-import Data.Array (catMaybes, null, uncons)
+import Data.Array (catMaybes, uncons)
 import Data.Either (Either(..))
 import Data.Foldable (for_, traverse_)
 import Data.Maybe (Maybe(..), isJust, maybe)
@@ -134,14 +134,14 @@ tryCookies onProgress input streaming cookies =
     ( \{ head: cookie, tail: rest } ->
         catchError
           (if streaming then streamingDownload onProgress cookie input else syncDownload onProgress cookie input)
-          (\_ -> when (not (null rest)) (resetProgress onProgress) *> tryCookies onProgress input streaming rest)
+          (\_ -> resetProgress onProgress *> tryCookies onProgress input streaming rest)
     )
     (uncons cookies)
 
 -- | A failed attempt must not leave its percentage on screen while the next
 -- | cookie source starts over: `Nothing` tells the handler to clear it.
 resetProgress :: Maybe ProgressHandler -> Aff Unit
-resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler { percent: Nothing, raw: "" }
+resetProgress onProgress = liftEffect $ for_ onProgress \handler -> handler ProgressReset
 
 syncDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 syncDownload onProgress cookie input = do

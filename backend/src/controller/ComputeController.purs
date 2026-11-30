@@ -12,7 +12,7 @@ import Command.Ffmpeg.Mp3 (extractMp3)
 import Command.Ffmpeg.Transcription (makeTranscription)
 import Command.Ffmpeg.Video (FfmpegInput(..), cutVideo)
 import Command.Id3v2 (addId3Tags)
-import Command.Ytdlp (ProgressHandler, YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownloadWithProgress)
+import Command.Ytdlp (ProgressEvent(..), ProgressHandler, YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownloadWithProgress)
 import Constants (uploaded)
 import Control.Monad.Except (runExceptT)
 import Data.Array (fromFoldable)
@@ -129,9 +129,9 @@ downloadStepDescription = "Video Download / Extraction"
 -- | Progress is only recorded while the download step is still current; the
 -- | store applies that guard atomically so a late line cannot overwrite a later step.
 recordDownloadProgress :: Store -> String -> ProgressHandler
-recordDownloadProgress store filename { percent } = case percent of
-  Just p -> updateStepProgress filename downloadStepDescription p store
-  Nothing -> clearStepProgress filename downloadStepDescription store
+recordDownloadProgress store filename = case _ of
+  ProgressUpdate p -> updateStepProgress filename downloadStepDescription p store
+  ProgressReset -> clearStepProgress filename downloadStepDescription store
 
 videoDownloadExtraction :: Store -> Source -> String -> DurationRange -> Aff Unit
 videoDownloadExtraction store (WebURL (WURL url)) filename (DurationRange { start, end }) =

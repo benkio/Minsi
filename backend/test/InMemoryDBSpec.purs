@@ -50,14 +50,19 @@ spec = do
         statusOf store
       status `shouldEqual` Just (Pending "Download" (Just 42.0))
 
-    it "allows the percentage to be reset" do
+    it "never moves the percentage backwards, only a clear starts over" do
       store <- liftEffect initStore
       status <- liftEffect do
         insert "f" Nothing (pending "Download") store
         updateStepProgress "f" "Download" 60.0 store
-        updateStepProgress "f" "Download" 0.0 store
+        updateStepProgress "f" "Download" 10.0 store
         statusOf store
-      status `shouldEqual` Just (Pending "Download" (Just 0.0))
+      status `shouldEqual` Just (Pending "Download" (Just 60.0))
+      restarted <- liftEffect do
+        clearStepProgress "f" "Download" store
+        updateStepProgress "f" "Download" 10.0 store
+        statusOf store
+      restarted `shouldEqual` Just (Pending "Download" (Just 10.0))
 
   describe "clearStepProgress" do
     it "clears progress for the current step" do

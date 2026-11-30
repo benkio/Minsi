@@ -44,11 +44,12 @@ parseLoadingModalExtraContentLabel label =
     [ date, country, event ] -> Just { date, country, event }
     _ -> Nothing
 
--- | Appends the download percentage (rounded down) when the backend reports one.
+-- | Appends the download percentage when the backend reports one. The backend
+-- | owns the range (whole percent, 0-99); this only formats it.
 formatPendingStatus :: String -> Maybe Number -> String
 formatPendingStatus description Nothing = description
 formatPendingStatus description (Just percent) =
-  description <> " — " <> show (floor (max 0.0 (min 100.0 percent))) <> "%"
+  description <> " — " <> show (floor percent) <> "%"
 
 loadingModalExtraContentRotation :: String -> Int -> Aff Unit
 loadingModalExtraContentRotation pendingStatus idx = do

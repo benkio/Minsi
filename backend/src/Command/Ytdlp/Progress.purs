@@ -2,12 +2,12 @@ module Command.Ytdlp.Progress where
 
 import Prelude
 
-import Command.Ytdlp.Types (ProgressHandler)
+import Command.Ytdlp.Types (ProgressEvent(..), ProgressHandler)
 import Data.Array (unsnoc)
 import Data.Array as Array
 import Data.Array.NonEmpty as NEA
 import Data.Either (Either(..), hush)
-import Data.Foldable (sum, traverse_)
+import Data.Foldable (foldl, traverse_)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Number as Number
@@ -24,8 +24,9 @@ import Node.Stream (Readable)
 import Node.Stream as Stream
 import Yoga.JSON (readJSON)
 
-percentRegex :: Regex
-percentRegex = unsafeRegex "(\\d+(?:\\.\\d+)?)%" noFlags
+-- | Longest unterminated line kept between chunks.
+maxPartialLine :: Int
+maxPartialLine = 65536
 
 lineSeparators :: Regex
 lineSeparators = unsafeRegex "\\r?\\n|\\r" global
@@ -63,21 +64,20 @@ stripMarker line = case indexOf (Pattern progressMarker) line of
   Just idx -> Just (drop (idx + length progressMarker) line)
   Nothing -> Nothing
 
--- | Bars never reach 100% from download events alone: video and audio are
--- | separate streams, so a finished first stream must not look like completion.
--- | The caller reports completion by clearing or replacing the step.
+-- | Download events never reach 100%: video and audio are separate streams and
+-- | the size of a stream is unknown until it starts, so a finished first stream
+-- | must not look like completion. The caller reports completion by clearing or
+-- | replacing the step.
+-- |
+-- | Known limitation: for a non-sectioned video+audio download the bar holds at
+-- | this ceiling while the later stream downloads (yt-dlp's progress template does
+-- | not expose the sizes of the not-yet-started streams). Compute downloads are
+-- | always sectioned, which uses ffmpeg time and is unaffected.
 progressCeiling :: Number
 progressCeiling = 99.0
 
 clampPercent :: Number -> Number
 clampPercent = max 0.0 <<< min progressCeiling
-
-parsePercentText :: String -> Maybe Number
-parsePercentText line = case match percentRegex line of
-  Nothing -> Nothing
-  Just captures -> case NEA.toArray captures of
-    [ _, Just value ] -> Number.fromString value
-    _ -> Nothing
 
 ffmpegTimeRegex :: Regex
 ffmpegTimeRegex = unsafeRegex "time=(\\d+):(\\d{2}):(\\d{2}(?:\\.\\d+)?)" noFlags
@@ -101,19 +101,16 @@ data ProgressSignal
   = StreamSignal StreamStats
   | PercentSignal Number
 
--- | Classify one output line, parsing it exactly once. Structured progress
--- | objects win; ffmpeg stats need the section length to become a percentage;
--- | plain `[download]` lines are scraped as a fallback so unrelated `NN%`
--- | tokens in other output are never mistaken for progress.
+-- | Classify one output line, parsing it exactly once. Only the structured
+-- | progress template and ffmpeg stats are recognised; free-form yt-dlp text is
+-- | deliberately ignored so unrelated `NN%` tokens are never mistaken for
+-- | progress. ffmpeg stats need the section length to become a percentage.
 classifyLine :: Maybe Number -> String -> Maybe ProgressSignal
 classifyLine sectionSeconds line = case stripMarker line of
   Just json -> StreamSignal <$> parseStreamStats json
   Nothing -> case sectionSeconds, parseFfmpegSeconds line of
     Just duration, Just elapsed | duration > 0.0 -> Just (PercentSignal (elapsed * 100.0 / duration))
-    _, _ | startsWith "[download]" (trim line) -> PercentSignal <$> parsePercentText line
     _, _ -> Nothing
-  where
-  startsWith prefix text = indexOf (Pattern prefix) text == Just 0
 
 -- | Turn raw output lines into one overall, never-decreasing percentage.
 -- | `sectionSeconds` is the requested section length. Every reported value goes
@@ -123,19 +120,22 @@ aggregateProgress sectionSeconds onProgress = do
   streams <- Ref.new (Map.empty :: Map.Map String StreamStats)
   highest <- Ref.new 0.0
   let
-    emit raw percent = do
+    emit percent = do
       previous <- Ref.read highest
       let next = max previous (clampPercent percent)
       Ref.write next highest
-      onProgress { percent: Just next, raw }
+      onProgress (ProgressUpdate next)
   pure \raw -> case classifyLine sectionSeconds raw of
     Nothing -> pure unit
-    Just (PercentSignal percent) -> emit raw percent
+    Just (PercentSignal percent) -> emit percent
     -- Events without a filename all belong to the same (single) download.
     Just (StreamSignal stats) -> do
       Ref.modify_ (Map.insert stats.filename stats) streams
-      known <- Array.fromFoldable <<< Map.values <$> Ref.read streams
-      emit raw (sum (map _.downloaded known) * 100.0 / sum (map _.total known))
+      totals <- foldl addStream { downloaded: 0.0, total: 0.0 } <<< Map.values <$> Ref.read streams
+      emit (totals.downloaded * 100.0 / totals.total)
+
+addStream :: { downloaded :: Number, total :: Number } -> StreamStats -> { downloaded :: Number, total :: Number }
+addStream acc stats = { downloaded: acc.downloaded + stats.downloaded, total: acc.total + stats.total }
 
 -- | yt-dlp reports file-download progress on stdout, but streaming downloads
 -- | use stdout for media, so only stderr may be observed there. ffmpeg stats
@@ -164,7 +164,9 @@ attachLines onLine stream = do
       Nothing -> pure unit
       Just { init: lines, last: rest } -> do
         traverse_ emitLine lines
-        Ref.write rest buffer
+        -- A partial line this long is not progress output; drop it instead of
+        -- re-concatenating an ever-growing string on every chunk.
+        Ref.write (if length rest > maxPartialLine then "" else rest) buffer
 
   flush buffer = do
     rest <- Ref.read buffer

@@ -22,7 +22,3 @@ spec = do
 
     it "leaves the description untouched without progress" do
       formatPendingStatus "Audio Normalization" Nothing `shouldEqual` "Audio Normalization"
-
-    it "clamps out-of-range percentages" do
-      formatPendingStatus "Video Download / Extraction" (Just 140.0)
-        `shouldEqual` "Video Download / Extraction — 100%"

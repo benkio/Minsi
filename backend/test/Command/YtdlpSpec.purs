@@ -4,8 +4,10 @@ import Prelude
 
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
 import Command.Ytdlp.Progress (aggregateProgress, attachLines, parseFfmpegSeconds, progressStreams)
-import Command.Ytdlp.Types (YtdlpCookieSource(..), YtdlpInput(..))
+import Command.Ytdlp.Types (ProgressEvent(..), YtdlpCookieSource(..), YtdlpInput(..))
 import Data.Array (last)
+import Data.Array as Array
+import Data.String.CodeUnits (fromCharArray)
 import Data.Either (Either(..))
 import Data.Foldable (elem, traverse_)
 import Data.Maybe (Maybe(..), fromJust)
@@ -83,47 +85,42 @@ spec = do
     let
       collect sectionSeconds lines = liftEffect do
         seen <- Ref.new []
-        handler <- aggregateProgress sectionSeconds \p -> Ref.modify_ (_ <> [ p.percent ]) seen
+        handler <- aggregateProgress sectionSeconds case _ of
+          ProgressUpdate p -> Ref.modify_ (_ <> [ p ]) seen
+          ProgressReset -> pure unit
         traverse_ handler lines
         Ref.read seen
       obj name done total = "MINSI_PROGRESS {\"filename\": \"" <> name <> "\", \"downloaded_bytes\": " <> show done <> ", \"total_bytes\": " <> show total <> "}"
 
-    it "reads a percentage from a [download] line" do
-      collect Nothing [ "[download]  42.5% of 10.00MiB" ] >>= (_ `shouldEqual` [ Just 42.5 ])
-
     it "computes the percentage from the structured progress object" do
       collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 250, "total_bytes": 1000, "_percent_str": " 99.0%"}""" ]
-        >>= (_ `shouldEqual` [ Just 25.0 ])
+        >>= (_ `shouldEqual` [ 25.0 ])
 
     it "falls back to the estimated total" do
       collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null, "total_bytes_estimate": 200}""" ]
-        >>= (_ `shouldEqual` [ Just 25.0 ])
+        >>= (_ `shouldEqual` [ 25.0 ])
 
     it "ignores a structured object without a total" do
-      collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null}""" ]
+      collect Nothing [ """MINSI_PROGRESS {"downloaded_bytes": 50, "total_bytes": null}""" ] >>= (_ `shouldEqual` [])
+
+    it "ignores free-form yt-dlp text" do
+      collect Nothing [ "[download]  42.5% of 10.00MiB", "ffmpeg: 50% of the frames dropped", "[download] Destination: v.mp4" ]
         >>= (_ `shouldEqual` [])
 
-    it "ignores percentages outside [download] lines" do
-      collect Nothing [ "ffmpeg: 50% of the frames dropped" ] >>= (_ `shouldEqual` [])
+    it "weights separate streams by bytes" do
+      collect Nothing [ obj "v.mp4" 400.0 800.0, obj "v.mp4" 800.0 800.0 ] >>= (_ `shouldEqual` [ 50.0, 99.0 ])
 
-    it "ignores lines without a percentage" do
-      collect Nothing [ "[download] Destination: video.mp4" ] >>= (_ `shouldEqual` [])
+    it "holds at the ceiling while a later stream downloads (known limitation)" do
+      seen <- collect Nothing [ obj "v.mp4" 800.0 800.0, obj "a.m4a" 0.0 200.0, obj "a.m4a" 200.0 200.0 ]
+      seen `shouldEqual` [ 99.0, 99.0, 99.0 ]
 
-    it "never reaches 100% from download events alone" do
-      seen <- collect Nothing [ obj "v.mp4" 800.0 800.0, obj "a.m4a" 200.0 200.0 ]
-      seen `shouldEqual` [ Just 99.0, Just 99.0 ]
-
-    it "does not pin the bar while audio downloads after video" do
-      seen <- collect Nothing [ obj "v.mp4" 400.0 800.0, obj "v.mp4" 800.0 800.0, obj "a.m4a" 0.0 200.0 ]
-      seen `shouldEqual` [ Just 50.0, Just 99.0, Just 99.0 ]
-
-    it "never reports a decreasing percentage, including for plain lines" do
-      seen <- collect Nothing [ obj "v.mp4" 600.0 1000.0, "[download]  12.0% of 1MiB" ]
-      seen `shouldEqual` [ Just 60.0, Just 60.0 ]
+    it "never reports a decreasing percentage" do
+      seen <- collect Nothing [ obj "v.mp4" 600.0 1000.0, obj "a.m4a" 0.0 4000.0 ]
+      seen `shouldEqual` [ 60.0, 60.0 ]
 
     it "derives the percentage from ffmpeg time for sectioned downloads" do
       seen <- collect (Just 40.0) [ "frame=1 time=00:00:10.00 bitrate=1", "frame=2 time=00:00:20.00 bitrate=1" ]
-      seen `shouldEqual` [ Just 25.0, Just 50.0 ]
+      seen `shouldEqual` [ 25.0, 50.0 ]
 
     it "ignores ffmpeg time without a section length" do
       collect Nothing [ "frame=1 time=00:00:10.00 bitrate=1" ] >>= (_ `shouldEqual` [])
@@ -149,6 +146,17 @@ spec = do
         _end stream
       delay (Milliseconds 50.0)
       liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "first", "second", "third" ])
+
+    it "drops an oversized unterminated line instead of buffering it" do
+      seen <- liftEffect $ Ref.new []
+      stream <- liftEffect _passThrough
+      liftEffect $ attachLines (\line -> Ref.modify_ (_ <> [ line ]) seen) stream
+      liftEffect do
+        _write stream (fromCharArray (Array.replicate 70000 'x'))
+        _write stream "tail\nnext\n"
+        _end stream
+      delay (Milliseconds 50.0)
+      liftEffect (Ref.read seen) >>= (_ `shouldEqual` [ "tail", "next" ])
 
   describe "yt-dlp progress flags" do
     it "adds structured progress flags only when requested" do

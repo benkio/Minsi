@@ -24,10 +24,11 @@ data YtdlpCookieSource
   | BrowserCookies String
   | CookieFile String
 
-type YtdlpProgress =
-  { percent :: Maybe Number
-  , raw :: String
-  }
+-- | `ProgressReset` invalidates everything reported so far (a retry with
+-- | another cookie source is starting).
+data ProgressEvent
+  = ProgressUpdate Number
+  | ProgressReset
 
 type RawYtdlpResult =
   { stdout :: String
@@ -50,9 +51,7 @@ newtype YtdlpProcess = YtdlpProcess
   , killForced :: Milliseconds -> Aff Boolean
   }
 
--- | `percent: Nothing` means previously reported progress is no longer valid
--- | (e.g. a retry is starting) and should be cleared.
-type ProgressHandler = YtdlpProgress -> Effect Unit
+type ProgressHandler = ProgressEvent -> Effect Unit
 
 processStdout :: YtdlpProcess -> Maybe { stream :: Readable () }
 processStdout (YtdlpProcess process) = process.stdout
