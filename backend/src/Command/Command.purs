@@ -12,7 +12,7 @@ import Effect.Console (log)
 import Effect.Exception (message)
 import MinsiErrors (MinsiError, throwMinsiError)
 import Node.ChildProcess.Types (stringSignal)
-import Node.Library.Execa (ExecaProcess, execa, ExecaOptions, ExecaSyncOptions)
+import Node.Library.Execa (ExecaOptions, ExecaProcess, execa)
 import Node.Library.Execa.Which (isWindows)
 import Prelude
 
@@ -38,8 +38,3 @@ commandOptions maybeTimeout = do
   sh <- shell
   let commandTimeout = maybeTimeout >>= (\t -> Just { killSignal: stringSignal "SIGTERM", milliseconds: t })
   pure (\options -> options { shell = Just sh, timeout = commandTimeout })
-
-commandSyncOptions :: Effect (ExecaSyncOptions -> ExecaSyncOptions)
-commandSyncOptions = do
-  sh <- shell
-  pure (\options -> options { shell = Just sh, timeout = Just { killSignal: stringSignal "SIGTERM", milliseconds: timeout } })

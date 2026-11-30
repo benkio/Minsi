@@ -85,11 +85,6 @@ data ResultPreview
   = ResultPreviewVideo HTMLVideoElement
   | ResultPreviewIframe HTMLIFrameElement
 
-isResultPreviewIframe :: ResultPreview -> Boolean
-isResultPreviewIframe = case _ of
-  ResultPreviewIframe _ -> true
-  ResultPreviewVideo _ -> false
-
 resultPreviewToMaybeIframe :: ResultPreview -> Maybe HTMLIFrameElement
 resultPreviewToMaybeIframe = case _ of
   ResultPreviewIframe iframe -> Just iframe

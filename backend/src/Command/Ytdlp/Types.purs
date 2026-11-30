@@ -57,6 +57,3 @@ processStdout (YtdlpProcess process) = process.stdout
 
 processGetResult :: YtdlpProcess -> Aff YtdlpResult
 processGetResult (YtdlpProcess process) = process.getResult
-
-processKillForced :: Milliseconds -> YtdlpProcess -> Aff Boolean
-processKillForced timeout (YtdlpProcess process) = process.killForced timeout
