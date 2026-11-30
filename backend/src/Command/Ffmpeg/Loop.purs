@@ -32,8 +32,7 @@ applyReverseLoop store filename = do
 makeReverseVideo :: Store -> FilePath -> Aff ExecaResult
 makeReverseVideo store filename = do
   args <- liftEffect $ reverseLoopReverseArgs <$> mp4 filename <*> reversed filename
-  process <- runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
 
 reverseLoopReverseArgs :: FilePath -> FilePath -> Array String
 reverseLoopReverseArgs input output =
@@ -60,8 +59,7 @@ reverseLoopReverseArgs input output =
 makeConcatVideo :: Store -> FilePath -> Aff ExecaResult
 makeConcatVideo store filename = do
   args <- liftEffect $ prepareConcatArgs filename
-  process <- runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename loopTimeout args FfmpegVideoError "ffmpeg"
 
 prepareConcatArgs :: FilePath -> Effect (Array String)
 prepareConcatArgs filename = do

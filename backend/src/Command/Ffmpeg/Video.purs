@@ -54,8 +54,7 @@ cutAndConvertUploadedVideo store ffmpegInput@(FfmpegInput { input, filename }) =
   apathize $ rm filepathMp4
   liftEffect $ log $ "[Command/Video] Execute Command, Cut & Convert:" <> show input <> " into " <> filepathMp4
   let args = cutAndConvertUpladedVideoArgs filepathMp4 ffmpegInput
-  process <- runTrackedCommand store filename ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
 
 cutAndConvertUpladedVideoArgs :: FilePath -> FfmpegInput -> Array String
 cutAndConvertUpladedVideoArgs output (FfmpegInput { input, maybeStart, maybeEnd }) =

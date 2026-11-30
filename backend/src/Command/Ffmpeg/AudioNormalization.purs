@@ -28,8 +28,7 @@ normalizeAudio store filename shiftVideoSync = do
 makeNormalizeAudio :: Store -> FilePath -> Milliseconds -> Aff ExecaResult
 makeNormalizeAudio store filename shiftVideoSync = do
   args <- liftEffect $ normalizeAudioArgs <$> mp4 filename <*> tempVideo filename <*> pure shiftVideoSync
-  process <- runTrackedCommand store filename audioNormalizationTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename audioNormalizationTimeout args FfmpegVideoError "ffmpeg"
 
 normalizeAudioArgs :: FilePath -> FilePath -> Milliseconds -> Array String
 normalizeAudioArgs mp4 tempVideo (Milliseconds shiftVideoSync) =

@@ -35,8 +35,7 @@ makePlainGif store filename = do
   { filepathMp4, filepathGif } <- liftEffect $ resolvePlainGifPaths filename
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   let args = addFfmpegPlainGifArgs filepathMp4 filepathGif
-  process <- runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
   where
   resolvePlainGifPaths fn = do
     p <- mp4 fn
@@ -53,8 +52,7 @@ makeSubtitleGif store filename subtitles = do
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   liftEffect $ writeSrtFile filename (makeSrtsString subtitles)
   let args = addFfmpegSubtitleGifArgs filepathMp4 filepathGif filepathSrt
-  process <- runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename makeGifTimeout args FfmpegGifError "ffmpeg"
   where
   resolveSubtitleGifPaths fn = do
     p <- mp4 fn

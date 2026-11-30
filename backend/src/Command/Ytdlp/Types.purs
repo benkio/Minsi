@@ -9,7 +9,6 @@ import Data.URL (URL)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Exception (Error)
-import InMemoryDB (KillableProcess)
 import Node.Stream (Readable)
 
 newtype YtdlpInput = YtdlpInput
@@ -49,7 +48,7 @@ newtype YtdlpProcess = YtdlpProcess
   , waitSpawned :: Aff (Either Error Int)
   , kill :: Aff Boolean
   , killForced :: Milliseconds -> Aff Boolean
-  , handle :: KillableProcess
+  , release :: Effect Unit
   }
 
 type ProgressHandler = YtdlpProgress -> Effect Unit
@@ -63,7 +62,7 @@ processGetResult (YtdlpProcess process) = process.getResult
 processKillForced :: Milliseconds -> YtdlpProcess -> Aff Boolean
 processKillForced timeout (YtdlpProcess process) = process.killForced timeout
 
--- | Return the handle created with the process so identity-based
--- | unregistration matches the registration exactly.
-processKillable :: YtdlpProcess -> KillableProcess
-processKillable (YtdlpProcess process) = process.handle
+-- | Drop the cancellation registration once the caller is done with the
+-- | process (a no-op for untracked downloads).
+processRelease :: YtdlpProcess -> Effect Unit
+processRelease (YtdlpProcess process) = process.release

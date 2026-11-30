@@ -26,8 +26,7 @@ applyLoopbackSpeed store filename loopbackSpeed = do
 makeLoopbackSpeed :: Store -> FilePath -> Number -> Aff ExecaResult
 makeLoopbackSpeed store filename loopbackSpeed = do
   args <- liftEffect $ loopbackSpeedArgs <$> mp4 filename <*> tempVideo filename <*> pure loopbackSpeed
-  process <- runTrackedCommand store filename loopbackSpeedTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  runTrackedCommand store filename loopbackSpeedTimeout args FfmpegVideoError "ffmpeg"
 
 loopbackSpeedArgs :: FilePath -> FilePath -> Number -> Array String
 loopbackSpeedArgs input output rawSpeed =

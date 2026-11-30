@@ -10,7 +10,7 @@ module Command.Ytdlp
 
 import Prelude
 
-import Command.Command (trackProcess)
+import Command.Command (abortIfCancelled, withTrackedProcess)
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
 import Command.Ytdlp.Progress (attachProgress)
 import Command.Ytdlp.Types
@@ -20,25 +20,23 @@ import Command.Ytdlp.Types
   , YtdlpProcess(..)
   , YtdlpProgress
   , YtdlpResult
-  , processGetResult
-  , processKillable
   )
 import Constants (mp4)
 import Control.Monad.Error.Class (catchError, throwError)
 import Data.Array (catMaybes, uncons)
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), maybe)
+import Data.Foldable (for_, traverse_)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Traversable (traverse)
-import Domain.ProcessStatus (ProcessStatus(..))
 import Effect (Effect)
 import Effect.Aff (Aff, apathize, delay, effectCanceler, makeAff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Exception (Error, error)
 import Foreign (Foreign)
-import InMemoryDB (Filename, KillableProcess(..), Store, lookupProcessStatus, unregisterProcess)
+import InMemoryDB (Filename, KillableProcess(..), Store, isCancelled, registerProcess)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.FS.Aff (rm)
 import Node.Process (lookupEnv)
@@ -145,7 +143,7 @@ tryCookies maybeStore maybeOnProgress input@(YtdlpInput { filename }) streaming 
         )
     )
     ( \{ head: cookie, tail: rest } -> do
-        cancelledBeforeAttempt <- isCancelled maybeStore filename
+        cancelledBeforeAttempt <- cancelledNow maybeStore filename
         if cancelledBeforeAttempt then cancelledError
         else
           catchError
@@ -153,7 +151,7 @@ tryCookies maybeStore maybeOnProgress input@(YtdlpInput { filename }) streaming 
               else syncDownload maybeStore maybeOnProgress cookie input
             )
             ( \_ -> do
-                cancelledAfterAttempt <- isCancelled maybeStore filename
+                cancelledAfterAttempt <- cancelledNow maybeStore filename
                 if cancelledAfterAttempt then cancelledError
                 else tryCookies maybeStore maybeOnProgress input streaming rest
             )
@@ -162,62 +160,49 @@ tryCookies maybeStore maybeOnProgress input@(YtdlpInput { filename }) streaming 
   where
   cancelledError = liftEffect $ throwMinsiError (YtdlpError "Computation cancelled")
 
-isCancelled :: Maybe Store -> Filename -> Aff Boolean
-isCancelled Nothing _ = pure false
-isCancelled (Just store) filename = do
-  status <- liftEffect $ lookupProcessStatus filename store
-  pure $ case status of
-    Just { processStatus: Cancelled } -> true
-    _ -> false
+cancelledNow :: Maybe Store -> Filename -> Aff Boolean
+cancelledNow maybeStore filename =
+  maybe (pure false) (liftEffect <<< isCancelled filename) maybeStore
 
--- | Release just this attempt's handle; concurrent downloads using the same
--- | filename keep their own registrations.
-untrackProcess :: Maybe Store -> Filename -> YtdlpProcess -> Aff Unit
-untrackProcess Nothing _ _ = pure unit
-untrackProcess (Just store) filename process =
-  liftEffect $ unregisterProcess filename (processKillable process) store
+killableOf :: YtdlpSubprocess -> KillableProcess
+killableOf subprocess = KillableProcess { killForced: \_ -> liftEffect $ _killYtdlp "SIGKILL" subprocess }
 
 syncDownload :: Maybe Store -> Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 syncDownload maybeStore maybeOnProgress cookie input@(YtdlpInput { filename }) = do
   subprocess <- liftEffect $ startYtdlp maybeOnProgress cookie input
-  let process = mkProcess subprocess
-  trackProcess maybeStore filename (processKillable process)
-  result <- catchError (processGetResult process) \e -> do
-    untrackProcess maybeStore filename process
-    throwError e
-  untrackProcess maybeStore filename process
+  result <- tracked subprocess (waitFor subprocess)
   if result.failed || result.exitCode /= 0 then liftEffect $ throwMinsiError (YtdlpError result.stderr)
   else pure $ YtdlpDownloadResult result
+  where
+  tracked subprocess action = maybe action (\store -> withTrackedProcess store filename (killableOf subprocess) action) maybeStore
 
+-- | The registration outlives this function on success: the caller owns the
+-- | live stream and releases it through the returned process once it ends.
 streamingDownload :: Maybe Store -> Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Aff YtdlpDownloadResult
 streamingDownload maybeStore maybeOnProgress cookie input@(YtdlpInput { filename }) = do
   subprocess <- liftEffect $ startYtdlp maybeOnProgress cookie input
-  let process = mkProcess subprocess
-  trackProcess maybeStore filename (processKillable process)
+  let killable = killableOf subprocess
+  release <- liftEffect $ fromMaybe (pure unit) <$> traverse (registerProcess filename killable) maybeStore
+  catchError
+    (traverse_ (\store -> abortIfCancelled store filename killable) maybeStore *> verifyStream subprocess)
+    (\e -> liftEffect release *> throwError e)
+  pure $ YtdlpDownloadProcess (mkProcess release subprocess)
+
+verifyStream :: YtdlpSubprocess -> Aff Unit
+verifyStream subprocess = do
   spawned <- waitSpawned subprocess
   case spawned of
-    Left err -> do
-      untrackProcess maybeStore filename process
-      liftEffect $ throwMinsiError (YtdlpError ("[Yt-dlp] 🚫 Stream spawned with Error: " <> show err))
+    Left err -> liftEffect $ throwMinsiError (YtdlpError ("[Yt-dlp] 🚫 Stream spawned with Error: " <> show err))
     Right _ -> liftEffect $ log "[Yt-dlp] ✅ Stream spawned successfully"
   liftEffect $ log "[Yt-dlp] ⏳ Wait 1s to check stream health"
   delay (Milliseconds 1000.0)
-  stderrStream <- liftEffect $ pure $ toMaybe (_subprocessStderr subprocess)
-  case stderrStream of
-    Nothing -> pure unit
-    Just stream -> do
-      isErrored <- liftEffect $ Stream.errored stream
-      if isErrored then do
-        untrackProcess maybeStore filename process
-        liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Error Standard Output: errored")
-      else liftEffect $ log "[Yt-dlp] ✅ Error Standard output not errored"
-  stdoutStream <- liftEffect $ pure $ toMaybe (_subprocessStdout subprocess)
-  case stdoutStream of
-    Nothing -> do
-      untrackProcess maybeStore filename process
-      liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Missing stardard output stream for process")
+  for_ (toMaybe (_subprocessStderr subprocess)) \stream -> do
+    isErrored <- liftEffect $ Stream.errored stream
+    if isErrored then liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Error Standard Output: errored")
+    else liftEffect $ log "[Yt-dlp] ✅ Error Standard output not errored"
+  case toMaybe (_subprocessStdout subprocess) of
+    Nothing -> liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Missing stardard output stream for process")
     Just _ -> liftEffect $ log "[Yt-dlp] ✅ Process has a standard ouput stream"
-  pure $ YtdlpDownloadProcess process
 
 startYtdlp :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
 startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
@@ -248,13 +233,13 @@ waitSpawned subprocess = do
     Just pid | pid > 0 -> Right pid
     _ -> Left (error "[Ytdlp] 🚫 Failed to spawn yt-dlp")
 
-mkProcess :: YtdlpSubprocess -> YtdlpProcess
-mkProcess subprocess = YtdlpProcess
+mkProcess :: Effect Unit -> YtdlpSubprocess -> YtdlpProcess
+mkProcess release subprocess = YtdlpProcess
   { stdout: map (\stream -> { stream }) (toMaybe (_subprocessStdout subprocess))
   , stderr: map (\stream -> { stream }) (toMaybe (_subprocessStderr subprocess))
   , getResult: waitFor subprocess
   , waitSpawned: waitSpawned subprocess
   , kill: liftEffect $ _killYtdlp "SIGTERM" subprocess
   , killForced: \_ -> liftEffect $ _killYtdlp "SIGKILL" subprocess
-  , handle: KillableProcess { killForced: \_ -> liftEffect $ _killYtdlp "SIGKILL" subprocess }
+  , release
   }

@@ -4,20 +4,20 @@ import Prelude
 
 import Api.HttpLog (respondJsonPost)
 import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), YtdlpProcess, ytdlpDownloadTracked)
-import Command.Ytdlp.Types (processGetResult, processKillable, processStdout)
-import Control.Monad.Error.Class (catchError, throwError)
+import Command.Ytdlp.Types (processGetResult, processRelease, processStdout)
+import Control.Monad.Error.Class (catchError)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Either (Either(..))
 import Data.Nullable (toMaybe)
 import Data.URL (fromString)
 import Data.Validation.Semigroup (isValid)
-import Effect.Aff (Aff, makeAff, nonCanceler)
+import Effect.Aff (Aff, makeAff, nonCanceler, finally)
 import Effect.Exception (message)
 import Effect.Aff.Class (liftAff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Uncurried (mkEffectFn1, runEffectFn3)
-import InMemoryDB (Filename, Store, unregisterProcess)
+import InMemoryDB (Store)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.Express.Handler (Handler, HandlerM(..), runHandlerM)
 import Node.Express.Request (getRouteParam)
@@ -47,10 +47,10 @@ handleDownload store videoId =
         liftEffect $ log $ "[Download Controller] Download failed: " <> err
         runResponse $ respondJsonPost "/download" 500 { error: "Download failed: " <> err }
       Right process ->
-        streamDownloadResult store videoId runResponse (videoId <> ".mp4") resp process
+        streamDownloadResult runResponse (videoId <> ".mp4") resp process
 
-streamDownloadResult :: Store -> Filename -> (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
-streamDownloadResult store filename runResponse outputName resp process =
+streamDownloadResult :: (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
+streamDownloadResult runResponse outputName resp process =
   maybe
     ( do
         liftEffect $ log "[Download Controller] Missing stdout stream for process."
@@ -63,10 +63,7 @@ streamDownloadResult store filename runResponse outputName resp process =
         liftEffect $ log $ "[Download Controller] Send Stream"
         liftEffect $ Stream.pipe stream (unsafeCoerce resp)
         liftEffect $ log $ "[Download Controller] Get Result on process"
-        result <- liftAff $ catchError (processGetResult process) \e -> do
-          liftEffect $ unregisterProcess filename (processKillable process) store
-          throwError e
-        liftEffect $ unregisterProcess filename (processKillable process) store
+        result <- liftAff $ finally (liftEffect $ processRelease process) (processGetResult process)
         let
           finalMessage =
             if result.exitCode == 0 && not result.failed then "[Download Controller] Stream finished: " <> outputName

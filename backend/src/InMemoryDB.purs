@@ -2,10 +2,10 @@ module InMemoryDB where
 
 import Prelude
 
-import Data.Array (filter, null)
+import Data.Array as Array
 import Data.Foldable (traverse_)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Time.Duration (Milliseconds(..))
 import Domain.ProcessStatus (ProcessStatus(..))
 import Effect (Effect)
@@ -14,14 +14,10 @@ import Effect.Class (liftEffect)
 import Effect.Ref as Ref
 import Model.State.State (State)
 
-foreign import refEq :: forall a. a -> a -> Boolean
-
 type Filename = String
 type StateProcessStatus = { state :: Maybe State, processStatus :: ProcessStatus }
 
 -- | The only operation cancellation needs from a running child process.
--- | A newtype keeps identity-based unregistration stable: construct it once
--- | per process and reuse the same value at register/unregister time.
 newtype KillableProcess = KillableProcess
   { killForced :: Milliseconds -> Aff Boolean
   }
@@ -33,14 +29,16 @@ runKillableProcess (KillableProcess process) = process.killForced
 -- | Processes are tracked so a cancellation can terminate only that job.
 type Store =
   { statuses :: Ref.Ref (Map.Map Filename StateProcessStatus)
-  , processes :: Ref.Ref (Map.Map Filename (Array KillableProcess))
+  , processes :: Ref.Ref (Map.Map Filename (Map.Map Int KillableProcess))
+  , nextProcessId :: Ref.Ref Int
   }
 
 initStore :: Effect Store
 initStore = do
   statuses <- Ref.new Map.empty
   processes <- Ref.new Map.empty
-  pure { statuses, processes }
+  nextProcessId <- Ref.new 0
+  pure { statuses, processes, nextProcessId }
 
 insert :: Filename -> Maybe State -> ProcessStatus -> Store -> Effect Unit
 insert file state processStatus store =
@@ -74,29 +72,20 @@ isCancelled filename store = do
     Just { processStatus: Cancelled } -> true
     _ -> false
 
-registerProcess :: Filename -> KillableProcess -> Store -> Effect Unit
-registerProcess filename process store =
-  Ref.modify_ (Map.insertWith (\new old -> new <> old) filename [ process ]) store.processes
-
--- | Remove one specific process handle, leaving handles of concurrent runs
--- | for the same filename untouched.
-unregisterProcess :: Filename -> KillableProcess -> Store -> Effect Unit
-unregisterProcess filename process store =
-  Ref.modify_
-    ( Map.update
-        ( \processes ->
-            let
-              remaining = filter (\p -> not (refEq p process)) processes
-            in
-              if null remaining then Nothing else Just remaining
-        )
-        filename
-    )
-    store.processes
+-- | Register a running process for a computation. The returned action
+-- | releases exactly this registration, so concurrent runs sharing a filename
+-- | never drop each other's handles. Releasing twice is harmless.
+registerProcess :: Filename -> KillableProcess -> Store -> Effect (Effect Unit)
+registerProcess filename process store = do
+  processId <- Ref.modify (_ + 1) store.nextProcessId
+  Ref.modify_ (Map.alter (Just <<< Map.insert processId process <<< fromMaybe Map.empty) filename) store.processes
+  pure $ Ref.modify_ (Map.update (nonEmpty <<< Map.delete processId) filename) store.processes
+  where
+  nonEmpty m = if Map.isEmpty m then Nothing else Just m
 
 lookupProcesses :: Filename -> Store -> Effect (Array KillableProcess)
 lookupProcesses filename store =
-  fromMaybe [] <<< Map.lookup filename <$> Ref.read store.processes
+  maybe [] (Array.fromFoldable <<< Map.values) <<< Map.lookup filename <$> Ref.read store.processes
 
 clearProcesses :: Filename -> Store -> Effect Unit
 clearProcesses filename store =

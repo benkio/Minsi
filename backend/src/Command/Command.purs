@@ -7,13 +7,13 @@ import Data.Time.Duration (Milliseconds(..))
 import Control.Monad.Error.Class (catchError)
 import Data.Foldable (intercalate)
 import Data.Maybe (Maybe(..))
-import Effect.Aff (Aff)
+import Effect.Aff (Aff, apathize, finally)
 import Effect.Console (log)
 import Effect.Exception (error, message, throwException)
-import InMemoryDB (Filename, KillableProcess(..), Store, isCancelled, registerProcess)
+import InMemoryDB (Filename, KillableProcess(..), Store, isCancelled, registerProcess, runKillableProcess)
 import MinsiErrors (MinsiError, throwMinsiError)
 import Node.ChildProcess.Types (stringSignal)
-import Node.Library.Execa (ExecaProcess, execa, ExecaOptions, ExecaSyncOptions)
+import Node.Library.Execa (ExecaProcess, ExecaResult, execa, ExecaOptions, ExecaSyncOptions)
 import Node.Library.Execa.Which (isWindows)
 import Prelude
 
@@ -31,25 +31,36 @@ runCommand maybeTimeout args errorConstructor commandExecutable =
     ( \e -> liftEffect $ throwMinsiError (errorConstructor (message e))
     )
 
--- | Register an already-launched process for a compute job. The yt-dlp library
--- | wrapper uses this instead of `runTrackedCommand` because it launches the
--- | subprocess through `youtube-dl-exec` rather than through a shell command.
-trackProcess :: Maybe Store -> Filename -> KillableProcess -> Aff Unit
-trackProcess Nothing _ _ = pure unit
-trackProcess (Just store) filename process =
-  liftEffect $ registerProcess filename process store
+cancelledError :: forall a. Effect a
+cancelledError = throwException (error "Computation cancelled")
 
--- | Run a command as part of a compute job and remember the process so the
--- | job can be cancelled later without affecting other computations.
-runTrackedCommand :: Store -> Filename -> Maybe Milliseconds -> Array String -> (String -> MinsiError) -> String -> Aff ExecaProcess
+-- | Fail fast when the computation was cancelled, killing `process` if it was
+-- | started in the window between the last check and its registration.
+abortIfCancelled :: Store -> Filename -> KillableProcess -> Aff Unit
+abortIfCancelled store filename process = do
+  cancelled <- liftEffect $ isCancelled filename store
+  when cancelled do
+    void $ apathize (runKillableProcess process (Milliseconds 2000.0))
+    liftEffect cancelledError
+
+-- | Keep `process` registered for the computation while `action` runs, so the
+-- | cancel endpoint can terminate it. The registration is always released.
+withTrackedProcess :: forall a. Store -> Filename -> KillableProcess -> Aff a -> Aff a
+withTrackedProcess store filename process action = do
+  release <- liftEffect $ registerProcess filename process store
+  finally (liftEffect release) (abortIfCancelled store filename process *> action)
+
+-- | Run a command as part of a compute job and wait for it, remembering the
+-- | process while it runs so the job can be cancelled without affecting other
+-- | computations.
+runTrackedCommand :: Store -> Filename -> Maybe Milliseconds -> Array String -> (String -> MinsiError) -> String -> Aff ExecaResult
 runTrackedCommand store filename maybeTimeout args errorConstructor commandExecutable = do
   -- A cancel can land while the previous step is still unwinding (e.g. the
   -- `rm` before this launch). Never start a fresh process for a cancelled run.
   cancelled <- liftEffect $ isCancelled filename store
-  when cancelled $ liftEffect $ throwException (error "Computation cancelled")
+  when cancelled $ liftEffect cancelledError
   process <- runCommand maybeTimeout args errorConstructor commandExecutable
-  trackProcess (Just store) filename (KillableProcess { killForced: process.killForced })
-  pure process
+  withTrackedProcess store filename (KillableProcess { killForced: process.killForced }) process.getResult
 
 shell :: Effect String
 shell = isWindows <#> \win -> if win then "cmd.exe" else "/bin/sh"
