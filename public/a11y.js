@@ -9,7 +9,7 @@ document.addEventListener("keydown", (ev) => {
   const toggle = document.querySelector('[aria-controls="headerToolsPanel"]');
   if (!toggle || toggle.offsetParent === null) return;
   bootstrap.Collapse.getOrCreateInstance(panel).hide();
-  toggle.focus();
+  toggle.focus({ preventScroll: true });
 });
 
 // The panel's own close button also returns focus to the Tools toggle.
@@ -18,5 +18,5 @@ document.addEventListener("click", (ev) => {
   const closeBtn = ev.target.closest("#headerToolsPanel .btn-close");
   if (!closeBtn) return;
   const toggle = document.querySelector('[aria-controls="headerToolsPanel"]');
-  if (toggle && toggle.offsetParent !== null) toggle.focus();
+  if (toggle && toggle.offsetParent !== null) toggle.focus({ preventScroll: true });
 });
