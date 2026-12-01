@@ -194,6 +194,12 @@ entity OutputFile {
     output_name: String
     kind: OutputKind
     created_at: Timestamp           -- when the file was last written
+
+    -- True while a run for this output name is in progress.
+    run_in_progress: Jobs.any(j => j.output_name = output_name and j.status = pending)
+    -- Past retention and no run in progress. It becomes true again when a run
+    -- ends, so expiry is retried after a rerun that did not refresh the file.
+    is_expired: created_at + config.output_retention <= now and not run_in_progress
 }
 
 -- ID3 metadata written into the MP3 output.
@@ -292,6 +298,7 @@ rule UploadLocalVideo {
     ensures:
         if exists job:
             job.status = local_file_uploaded
+            job.failure_reason = null
             job.request = null
             job.produced_request = null
         else:
@@ -348,6 +355,7 @@ rule SubmitClipRequest {
         if exists job:
             ClipPipelineRequested(job: job, previous: job.produced_request, request: request)
             job.status = pending
+            job.failure_reason = null
             job.stage = starting
             job.request = request
         else:
@@ -644,9 +652,8 @@ rule ResetEverything {
 -- time instead of its last modification time, so a file rewritten by a
 -- recent run can be deleted early.
 rule OutputFileExpires {
-    when: file: OutputFile.created_at + config.output_retention <= now
+    when: file: OutputFile.is_expired
     let job = Job{output_name: file.output_name}
-    requires: not exists job or job.status != pending
     ensures: not exists file
     ensures:
         if exists job:
