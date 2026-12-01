@@ -641,11 +641,18 @@ rule ResetEverything {
 
     @guidance
         -- Reset is unconditional: it wipes every job, pending ones included,
-        -- and every output file, and the service starts fresh. It is never
-        -- rejected because a job is pending. A run still in flight when reset
-        -- happens finds no job afterwards, so its outcome is discarded (the
-        -- completion and failure rules require a pending job) and it does not
-        -- bring the job back.
+        -- and every output file present at that moment, and the service
+        -- starts fresh. It is never rejected because a job is pending. A run
+        -- still in flight when reset happens finds no job afterwards, so its
+        -- outcome is discarded (the completion and failure rules require a
+        -- pending job) and it does not bring the job back.
+        -- Reset does not stop a running pipeline: a later stage may still
+        -- write files after the output folder was cleared. This is accepted.
+        -- An output name identifies a run: there is no separate run identity.
+        -- A later request for the same output name is the same run
+        -- continued and simply overwrites whatever files exist; with the job
+        -- gone there is no produced request, so that run recomputes every
+        -- stage from extraction and nothing left behind is ever reused.
 }
 
 -- Retention --------------------------------------------------------------------
