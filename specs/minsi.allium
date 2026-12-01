@@ -1,0 +1,750 @@
+-- allium: 3
+-- minsi.allium
+--
+-- Minsi: an opinionated clip extractor. From a supported video URL (YouTube
+-- or one of a fixed list of mirror hosts) or an uploaded local video, Minsi
+-- produces a clip as video, MP3 audio, a GIF-style silent video (optionally
+-- with burned-in subtitles) and a Markdown transcript built from the
+-- subtitles.
+--
+-- Scope: the processing service (backend) domain.
+-- Includes: clip requests and their validation, processing jobs and their
+--   status, the incremental processing pipeline, uploaded local videos,
+--   output files and their retention, transcript retrieval, streaming of the
+--   full source video, dependency check, update check, reset.
+-- Excludes:
+--   - Browser user interface behaviour (see minsi-ui.allium)
+--   - HTTP transport, routing, logging, security headers, static file serving
+--   - ffmpeg / yt-dlp / node-id3 command construction (codecs, flags, paths)
+--   - The punctuation restoration service internals (treated as external)
+--   - Docker packaging, CI, cookie export helper script
+--   - Dead code: a progress-reporting variant of the video download that no
+--     caller uses
+
+------------------------------------------------------------
+-- Boundary parties
+------------------------------------------------------------
+
+-- Parties on the other side of this service's surfaces. Declared as plain
+-- entities without lifecycle (no other spec governs them).
+
+-- Whoever calls the processing service; in practice the Minsi web UI.
+entity ApiClient {}
+
+-- The engine that runs pipeline stages (ffmpeg, yt-dlp, ID3 writer) and
+-- reports their progress and outcome back to the job.
+entity ProcessingEngine {}
+
+------------------------------------------------------------
+-- Value Types
+------------------------------------------------------------
+
+-- A span on the media timeline, in milliseconds.
+value MediaRange {
+    start_ms: Integer
+    end_ms: Integer
+
+    length_ms: end_ms - start_ms
+}
+
+value Subtitle {
+    position: MediaRange            -- relative to the start of the clip
+    text: String
+    font: Font
+    font_size: Integer
+    color: SubtitleColor
+    screen_position: ScreenPosition
+}
+
+value VideoSource {
+    kind: SourceKind
+    url: String?                    -- present when kind = web_url
+}
+
+-- Everything the user asks for in one processing run. The same shape is
+-- exchanged with the UI and exported/imported as JSON.
+value ClipRequest {
+    output_name: String
+    source: VideoSource
+    cut: MediaRange
+    reverse_loop: Boolean
+    playback_speed: Decimal
+    audio_shift_ms: Integer         -- may be negative
+    artist: String
+    title: String
+    subtitles: List<Subtitle>
+    upload_local_file: Boolean      -- UI hint; ignored by the service
+}
+
+------------------------------------------------------------
+-- Contracts
+------------------------------------------------------------
+
+-- One validation contract, defined once in the shared module and used by
+-- both the processing service and the web UI (see minsi-ui.allium). Neither
+-- side may loosen or tighten it on its own.
+-- known divergence: the checks are not defined once yet; the service and the
+-- UI each carry their own (and differing) copies of these rules.
+contract SharedClipValidation {
+    is_valid_output_name: (name: String) -> Boolean
+    is_valid_playback_speed: (speed: Decimal) -> Boolean
+    is_valid_range: (start_ms: Integer, end_ms: Integer) -> Boolean
+
+    @invariant OutputNameRule
+        -- is_valid_output_name(name) holds exactly when name matches the
+        -- "prefix_Name" pattern and has at most config.max_output_name_length
+        -- characters.
+
+    @invariant PlaybackSpeedRule
+        -- is_valid_playback_speed(speed) holds exactly when
+        -- config.min_playback_speed <= speed <= config.max_playback_speed.
+
+    @invariant RangeRule
+        -- is_valid_range(start_ms, end_ms) holds exactly when
+        -- start_ms < end_ms - config.min_range_gap_ms (cut and subtitle
+        -- timings alike).
+
+    @invariant SingleDefinition
+        -- The service and the UI evaluate these predicates through the same
+        -- shared definition, so a value accepted by one is accepted by the
+        -- other.
+}
+
+contract PunctuationRestoration {
+    restore: (line: String) -> String
+
+    @invariant BestEffort
+        -- A line the service cannot restore (unreachable, error reply,
+        -- malformed reply) is kept unchanged; restoration never fails a run.
+}
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum SourceKind { web_url | local_file }
+
+enum Font { impact | arial_black }
+
+enum SubtitleColor { white | black | light_green | light_orange | yellow }
+
+enum ScreenPosition { top | bottom }
+
+enum OutputKind { video | audio | gif | transcript | uploaded_source }
+
+enum PipelineStage {
+    starting
+    | video_extraction
+    | audio_normalization
+    | playback_speed
+    | reverse_loop
+    | mp3_extraction
+    | id3_tagging
+    | gif_creation
+    | transcript_creation
+}
+
+enum Dependency { ffmpeg | yt_dlp | fc_list | impact_font | arial_black_font }
+
+------------------------------------------------------------
+-- Entities and Variants
+------------------------------------------------------------
+
+-- One job per output name. Jobs are kept in memory only: a restart forgets
+-- them, and Reset clears them all.
+entity Job {
+    output_name: String
+    status: pending | succeeded | local_file_uploaded | failed
+    request: ClipRequest?           -- latest accepted request; absent when only a local file was uploaded
+    -- The request the files currently on disk were produced for. Set only when
+    -- a run succeeds; cleared when a run fails, when a file is uploaded and
+    -- when the job is forgotten, because the files may then be a mix of
+    -- different requests or belong to an older source.
+    produced_request: ClipRequest?
+    stage: PipelineStage when status = pending
+    failure_reason: String when status = failed
+
+    is_finished: status != pending
+
+    transitions status {
+        pending -> succeeded
+        pending -> failed
+        pending -> local_file_uploaded
+        succeeded -> pending
+        failed -> pending
+        local_file_uploaded -> pending
+        succeeded -> local_file_uploaded
+        failed -> local_file_uploaded
+        terminal: succeeded, failed, local_file_uploaded
+    }
+}
+
+-- Which optional stages a run performs. MP3 extraction, ID3 tagging, GIF
+-- creation and transcript creation always run.
+entity PipelinePlan {
+    job: Job
+    extract_video: Boolean
+    normalize_audio: Boolean
+    change_speed: Boolean
+    apply_reverse_loop: Boolean
+}
+
+-- A file published under the output folder for an output name.
+entity OutputFile {
+    output_name: String
+    kind: OutputKind
+    created_at: Timestamp           -- when the file was last written
+
+    -- True while a run for this output name is in progress.
+    run_in_progress: Jobs.any(j => j.output_name = output_name and j.status = pending)
+    -- Past retention and no run in progress. It becomes true again when a run
+    -- ends, so expiry is retried after a rerun that did not refresh the file.
+    is_expired: created_at + config.output_retention <= now and not run_in_progress
+}
+
+-- ID3 metadata written into the MP3 output.
+entity AudioTags {
+    output_name: String
+    title: String
+    artist: String
+    encoder: String
+    cover: KnownArtist?             -- front-cover picture, when available
+}
+
+-- Artists Minsi knows. Each one enforces an output-name prefix in the UI and
+-- may have a cover image (named after the prefix without the underscore).
+-- cover_available is decided at run time by whether the cover image file is
+-- present in the covers folder; the defaults below record the shipped set.
+entity KnownArtist {
+    name: String
+    prefix: String
+    cover_available: Boolean
+}
+
+-- Outcome of a dependency check.
+entity DependencyReport {
+    missing: Set<Dependency>
+
+    all_present: missing.count = 0
+}
+
+-- Outcome of an update check.
+entity UpdateReport {
+    current_version: String
+    latest_version: String          -- "unknown" when the registry is unreachable
+    update_available: Boolean
+}
+
+------------------------------------------------------------
+-- Config
+------------------------------------------------------------
+
+config {
+    current_version: String = "4.5"
+    min_range_gap_ms: Integer = 100
+    max_subtitle_chars: Integer = 30
+    max_output_name_length: Integer = 50
+    min_playback_speed: Decimal = 0.25
+    max_playback_speed: Decimal = 4.0
+    output_retention: Duration = 1.hour
+    cleanup_interval: Duration = 1.hour
+    -- Deliberate limits, tuned by trial and error.
+    mp3_extraction_time_limit: Duration = 5.seconds
+    gif_creation_time_limit: Duration = 60.seconds
+    unknown_version: String = "unknown"
+}
+
+------------------------------------------------------------
+-- Defaults
+------------------------------------------------------------
+
+default KnownArtist barbero = { name: "Alessandro Barbero", prefix: "abar_", cover_available: true }
+default KnownArtist orlando = { name: "Alessandro Orlando", prefix: "orl_", cover_available: true }
+default KnownArtist mosconi = { name: "Germano Mosconi", prefix: "mos_", cover_available: true }
+default KnownArtist palermo = { name: "Omar Palermo", prefix: "ytai_", cover_available: true }
+default KnownArtist scotto = { name: "Pino Scotto", prefix: "pino_", cover_available: true }
+default KnownArtist benson = { name: "Richard Philip Henry John Benson", prefix: "rphjb_", cover_available: true }
+default KnownArtist sgarbi = { name: "Vittorio Sgarbi", prefix: "sgar_", cover_available: true }
+default KnownArtist xah_lee = { name: "Xah Lee", prefix: "xah_", cover_available: true }
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+-- Local video upload -------------------------------------------------------
+
+-- known divergence: the service currently accepts an upload while the job
+-- for that output name is pending, overwriting its status.
+-- known divergence: non-mp4 uploads cannot be processed; the file is saved
+-- as "<base>_uploaded<ext>" while video extraction expects an .mp4 copy.
+rule UploadLocalVideo {
+    when: UploadLocalVideo(client, file_name)
+    requires: is_safe_file_name(file_name)
+    let output_name = base_name(file_name)
+    let job = Job{output_name: output_name}
+    requires: not exists job or job.is_finished
+
+    let existing_upload = OutputFile{output_name: output_name, kind: uploaded_source}
+    ensures:
+        if exists existing_upload:
+            existing_upload.created_at = now
+        else:
+            OutputFile.created(
+                output_name: output_name,
+                kind: uploaded_source,
+                created_at: now
+            )
+    ensures: UploadAccepted(client: client, output_name: output_name)
+    ensures:
+        if exists job:
+            job.status = local_file_uploaded
+            job.failure_reason = null
+            job.request = null
+            job.produced_request = null
+        else:
+            Job.created(output_name: output_name, status: local_file_uploaded)
+
+    @guidance
+        -- The UI names the uploaded file "<output name><original extension>",
+        -- so the base name (text before the first dot) is the output name.
+        -- An upload without a file is rejected. An upload for an output
+        -- name whose job is still pending is rejected with an error.
+        -- The uploaded copy is the new source for that output name, so the
+        -- next run re-extracts (the upload clears the job's request and the
+        -- record of what the files on disk were produced for).
+}
+
+-- known divergence: the service uses the client-supplied original file name
+-- unchecked to build the saved path (UploadController.purs, lines 50-61),
+-- which allows path traversal.
+rule UploadRejectedUnsafeFileName {
+    when: UploadLocalVideo(client, file_name)
+    requires: not is_safe_file_name(file_name)
+    ensures: UploadRejected(client: client, file_name: file_name)
+
+    @guidance
+        -- The upload file name need not equal the output name, but it must
+        -- be a plain safe file name: no path separators ("/" or "\"), no
+        -- ".." segments and no escape or control characters. Anything else
+        -- is rejected with an error and nothing is stored.
+}
+
+-- Clip request submission ----------------------------------------------------
+
+-- known divergence: the service currently checks only the output name
+-- length (not the prefix_Name pattern) and clamps playback speed into range
+-- instead of rejecting it.
+rule SubmitClipRequest {
+    when: SubmitClipRequest(client, request)
+
+    requires: is_valid_range(request.cut.start_ms, request.cut.end_ms)
+    requires: request.subtitles.all(s =>
+        is_valid_range(s.position.start_ms, s.position.end_ms)
+        and length(s.text) <= config.max_subtitle_chars)
+    requires: not (request.reverse_loop and request.subtitles.count > 0)
+    requires: is_valid_output_name(request.output_name)
+    requires: is_valid_playback_speed(request.playback_speed)
+    requires: request.source.kind = local_file or is_supported_video_url(request.source.url)
+    requires: trim(request.artist) != "" and is_printable_latin(request.artist)
+    requires: trim(request.title) != "" and is_printable_latin(request.title)
+
+    let job = Job{output_name: request.output_name}
+    requires: not exists job or job.is_finished
+
+    ensures:
+        if exists job:
+            ClipPipelineRequested(job: job, previous: job.produced_request, request: request)
+            job.status = pending
+            job.failure_reason = null
+            job.stage = starting
+            job.request = request
+        else:
+            let created = Job.created(
+                output_name: request.output_name,
+                status: pending,
+                stage: starting,
+                request: request
+            )
+            ClipPipelineRequested(job: created, previous: null, request: request)
+
+    @guidance
+        -- The service answers immediately; processing continues in the
+        -- background and is observed through the job status. A request for an
+        -- output name whose job is still pending is rejected as
+        -- "Pending Computation" (currently answered with a server-error
+        -- status, 500, rather than a conflict). Invalid requests are rejected
+        -- as a bad request.
+        -- Range, output name and playback speed checks are the
+        -- SharedClipValidation predicates.
+}
+
+-- Incremental planning: the plan combines the request diff with output file
+-- existence. On every run, even for an identical request, each stage the
+-- diff would skip is skipped only if its output file actually exists; an
+-- existing output is assumed correct (see the NoPartialStageOutput
+-- guarantee), a missing one is recomputed together with every stage after
+-- it. Skipping is an optimisation: the outputs must always equal a fresh
+-- computation from the source for the requested parameters. The request
+-- diff is taken against the request the files on disk were produced for
+-- (job.produced_request), never against a request that was accepted but did
+-- not complete, so media made for a different request is never reused.
+-- known divergence: the service plans from the request diff alone and never
+-- checks that skipped stages' outputs exist; it also diffs against the
+-- latest accepted request even when that run failed.
+-- known divergence: a speed-only change currently skips re-extraction, so
+-- normalisation, audio shift and speed are applied on top of the previous
+-- clip (speed and shift compound; speed back to 1 keeps the old speed).
+rule PlanClipPipeline {
+    when: ClipPipelineRequested(job, previous, request)
+
+    let name = job.output_name
+    let request_changed =
+        previous = null
+        or previous.source != request.source
+        or previous.cut != request.cut
+        or previous.audio_shift_ms != request.audio_shift_ms
+        or previous.reverse_loop != request.reverse_loop
+        or previous.playback_speed != request.playback_speed
+    let extract = request_changed or not stage_output_exists(name, video_extraction)
+    let normalize = extract or not stage_output_exists(name, audio_normalization)
+    let speed = request.playback_speed != 1
+        and (normalize or not stage_output_exists(name, playback_speed))
+    let reverse = request.reverse_loop
+        and (normalize or speed or not stage_output_exists(name, reverse_loop))
+
+    ensures: PipelinePlan.created(
+        job: job,
+        extract_video: extract,
+        normalize_audio: normalize,
+        change_speed: speed,
+        apply_reverse_loop: reverse
+    )
+
+    @guidance
+        -- previous is the request the existing files were produced for. It
+        -- is absent after a failed run (even one that failed at the very
+        -- first stage with earlier files still in place), after an upload
+        -- and after expiry, so the next run recomputes everything from
+        -- extraction; a retry therefore never mixes files made for
+        -- different requests.
+        -- Any change to a parameter that shapes the clip video (source, cut,
+        -- audio shift, reverse loop, playback speed) re-runs the pipeline
+        -- from video extraction, so speed and shift never compound and
+        -- speed 1 restores normal speed. A clip whose files have expired is
+        -- never reused: expiry forgets the job, so the next run is a first
+        -- run. An upload clears the job's request, so the run after an
+        -- upload always re-extracts from the newly uploaded file.
+        -- stage_output_exists(name, stage) holds when the file that stage
+        -- produces for that output name is present.
+        -- Stage order: video extraction, audio normalization (loudness
+        -- normalization plus audio shift), playback speed, reverse loop
+        -- (clip followed by its reversed copy), MP3 extraction, ID3 tagging,
+        -- GIF creation, transcript creation.
+        -- Video extraction downloads only the cut section of a web source
+        -- (mirror-host URLs are rewritten to the canonical YouTube watch URL),
+        -- or cuts the previously uploaded local video. Download tries a
+        -- configured cookie file (YTDLP_COOKIES_FILE, falling back to
+        -- YT_DLP_COOKIES_FILE), then no cookies, then each supported
+        -- browser's cookie store; when all fail the error explains how to
+        -- export cookies with the start-minsi.sh helper.
+}
+
+rule ClipPipelineEntersStage {
+    when: ClipPipelineEntersStage(engine, job, stage)
+    requires: job.status = pending
+    ensures: job.stage = stage
+}
+
+-- known divergence: transcript lines that start with an emphasis marker are
+-- currently not capitalised (the marker is treated as the first character).
+rule ClipPipelineSucceeds {
+    when: ClipPipelineCompleted(engine, job)
+    requires: job.status = pending
+
+    let request = job.request
+    let known_artist = KnownArtist{name: trim(request.artist)}
+
+    ensures:
+        job.status = succeeded
+        job.stage = null
+        job.produced_request = request
+    ensures:
+        for kind in { video, audio, gif, transcript }:
+            let published = OutputFile{output_name: job.output_name, kind: kind}
+            if exists published:
+                published.created_at = now
+            else:
+                OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
+    ensures: AudioTags.created(
+        output_name: job.output_name,
+        title: request.title,
+        artist: request.artist,
+        encoder: "Minsi-" + config.current_version,
+        cover: if exists known_artist and known_artist.cover_available: known_artist else: null
+    )
+
+    @guidance
+        -- The GIF output is a silent copy of the clip video; when the request
+        -- has subtitles they are burned in (Top or Bottom placement, chosen
+        -- font, size and colour; black text gets a white outline).
+        -- Transcript: sort subtitles by start; group runs of consecutive
+        -- subtitles sharing font, colour and screen position; each group
+        -- becomes one line: texts lower-cased, trimmed and joined by spaces,
+        -- wrapped in Markdown emphasis by style (Arial Black + yellow "_",
+        -- + light orange "*", + light green backtick, otherwise none). The
+        -- first letter of the line text is capitalised, also when the line
+        -- starts with an emphasis marker (e.g. "_Ciao a tutti_"); the rest
+        -- stays lower-case by design. Each non-blank line then goes through the
+        -- PunctuationRestoration contract.
+        -- Every media output carries "Minsi-<version>" as encoder metadata.
+}
+
+-- known divergence: exceptions thrown inside the GIF and transcript stages
+-- escape the failure handling and leave the job pending forever.
+-- known divergence: a failing stage does not remove its partial output.
+rule ClipPipelineFails {
+    when: ClipPipelineStageFailed(engine, job, stage, reason)
+    requires: job.status = pending
+    ensures:
+        job.status = failed
+        job.stage = null
+        job.failure_reason = reason
+        job.produced_request = null
+
+    @guidance
+        -- The first failing stage stops the run; later stages do not run.
+        -- Files left by earlier stages (or by a previous request, when the
+        -- run failed before producing anything) are not trusted afterwards:
+        -- clearing produced_request makes the next run start from scratch.
+        -- The failing stage removes any partial output it wrote to its own
+        -- file, so a half-processed clip is never assumed correct later.
+        -- MP3 extraction and GIF creation fail when they exceed
+        -- mp3_extraction_time_limit / gif_creation_time_limit (deliberate
+        -- limits).
+}
+
+
+-- Transcript retrieval ---------------------------------------------------------
+
+rule FetchTranscript {
+    when: FetchTranscript(client, output_name)
+    requires: is_valid_output_name(output_name)
+    let transcript = OutputFile{output_name: output_name, kind: transcript}
+    requires: exists transcript
+    ensures: TranscriptReturned(client: client, markdown: content_of(transcript))
+}
+
+-- Output download --------------------------------------------------------------
+
+-- known divergence: outputs are currently served as plain static files, so a
+-- missing output gets the generic not-found page rather than an error the UI
+-- can report.
+rule DownloadOutput {
+    when: DownloadOutput(client, output_name, kind)
+    let file = OutputFile{output_name: output_name, kind: kind}
+    requires: exists file
+    ensures: OutputDownloaded(client: client, file: file)
+
+    @guidance
+        -- Files are published as <name>.mp4, <name>.mp3, <name>Gif.mp4 and
+        -- <name>.md.
+}
+
+rule DownloadMissingOutputRejected {
+    when: DownloadOutput(client, output_name, kind)
+    requires: not exists OutputFile{output_name: output_name, kind: kind}
+    ensures: OutputDownloadRejected(client: client, output_name: output_name, kind: kind)
+
+    @guidance
+        -- The client receives an error saying which output does not exist
+        -- (never expired, never produced, or removed by reset).
+}
+
+-- Status ---------------------------------------------------------------------
+
+rule QueryJobStatus {
+    when: QueryJobStatus(client, output_name)
+    let job = Job{output_name: output_name}
+    requires: exists job
+    ensures: JobStatusReported(client: client, job: job)
+
+    @guidance
+        -- The description is the current stage label while pending, the
+        -- failure reason when failed, the uploaded file location when
+        -- local_file_uploaded, empty when succeeded. Unknown output names
+        -- are reported as not found.
+}
+
+-- Full source video ----------------------------------------------------------
+
+rule StreamFullVideo {
+    when: StreamFullVideo(client, video_id)
+    requires: is_supported_video_url(canonical_youtube_url(video_id))
+    ensures: FullVideoStreamed(client: client, video_id: video_id, file_name: video_id + ".mp4")
+
+    @guidance
+        -- The whole video is streamed straight to the client as an
+        -- attachment; nothing is stored and no job is created.
+}
+
+-- Dependency check -----------------------------------------------------------
+
+rule CheckDependencies {
+    when: CheckDependencies(client)
+    ensures: DependencyReport.created(missing: missing_dependencies())
+
+    @guidance
+        -- ffmpeg and fc-list must be on PATH; yt-dlp must be the bundled
+        -- executable the downloader actually uses; the Impact and Arial Black
+        -- fonts must be found via fc-list or in a known font folder.
+}
+
+-- Update check -----------------------------------------------------------------
+
+rule CheckForUpdate {
+    when: CheckForUpdate(client)
+    let latest_tag = latest_release_tag()
+    ensures:
+        if latest_tag = null:
+            UpdateReport.created(
+                current_version: config.current_version,
+                latest_version: config.unknown_version,
+                update_available: false
+            )
+        else:
+            UpdateReport.created(
+                current_version: config.current_version,
+                latest_version: latest_tag,
+                update_available: latest_tag != config.current_version
+            )
+
+    @guidance
+        -- latest_release_tag() is the first tag listed by the release
+        -- registry (GitHub), or null when it cannot be fetched or parsed.
+        -- Any difference from current_version counts as an update: what
+        -- matters is that publishing a release can force users to update,
+        -- not version ordering.
+}
+
+-- Reset ----------------------------------------------------------------------
+
+-- known limitation: a pipeline still running when reset happens re-creates
+-- its job when it finishes. Not fixed: the UI blocks interaction with a
+-- non-closable dialog while a run is in progress, so reset is assumed not to
+-- occur while a pipeline runs.
+rule ResetEverything {
+    when: ResetEverything(client)
+    ensures:
+        for job in Jobs:
+            not exists job
+        for file in OutputFiles:
+            not exists file
+
+    @guidance
+        -- Precondition (assumed, not enforced): no job is pending.
+}
+
+-- Retention --------------------------------------------------------------------
+
+-- known divergence: the sweep currently deletes files only and leaves the
+-- job (e.g. still reported succeeded, and reusable by incremental planning).
+-- known divergence: file age is measured from the file's creation (birth)
+-- time instead of its last modification time, so a file rewritten by a
+-- recent run can be deleted early.
+rule OutputFileExpires {
+    when: file: OutputFile.is_expired
+    let job = Job{output_name: file.output_name}
+    ensures: not exists file
+    ensures:
+        if exists job:
+            not exists job
+
+    @guidance
+        -- There is one current OutputFile per (output name, kind): a rerun
+        -- or a replacement upload refreshes the record's created_at instead
+        -- of adding a second one, so a lookup by name and kind always finds
+        -- at most one file and expiry follows the latest write.
+        -- While a job is pending (a run in progress) none of its files
+        -- expire: expiry is deferred to the first sweep after the run ends
+        -- (success refreshes created_at), so a rerun never loses a stage
+        -- output its plan skipped and its job is never forgotten mid-run.
+        -- A sweep runs at start-up and then every cleanup_interval, deleting
+        -- files older than output_retention, so a file survives between one
+        -- and two retention periods. Expiry forgets the job for that output
+        -- name, so status no longer reports success for deleted files and
+        -- the next request is planned as a first run.
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant OneJobPerOutputName {
+    for a in Jobs:
+        for b in Jobs:
+            a != b implies a.output_name != b.output_name
+}
+
+-- Not enforced by any test today.
+invariant UniqueArtistPrefix {
+    for a in KnownArtists:
+        for b in KnownArtists:
+            a != b implies a.prefix != b.prefix
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface ProcessingApi {
+    facing client: ApiClient
+
+    provides:
+        UploadLocalVideo(client, file_name)
+        SubmitClipRequest(client, request)
+        QueryJobStatus(client, output_name)
+        FetchTranscript(client, output_name)
+        DownloadOutput(client, output_name, kind)
+        StreamFullVideo(client, video_id)
+        CheckDependencies(client)
+        CheckForUpdate(client)
+        ResetEverything(client)
+
+    contracts:
+        demands SharedClipValidation
+
+    @guarantee SubmitIsAsynchronous
+        -- Accepting a clip request never waits for processing; progress and
+        -- the outcome are only observable through QueryJobStatus.
+
+    @guarantee OutputsAreAddressableByName
+        -- Outputs are published as <name>.mp4, <name>.mp3, <name>Gif.mp4 and
+        -- <name>.md and are downloadable until they expire; requesting one
+        -- that does not exist is answered with an error.
+}
+
+surface PipelineExecution {
+    facing engine: ProcessingEngine
+
+    provides:
+        ClipPipelineEntersStage(engine, job, stage)
+        ClipPipelineCompleted(engine, job)
+        ClipPipelineStageFailed(engine, job, stage, reason)
+
+    contracts:
+        demands PunctuationRestoration
+
+    @guarantee NoPartialStageOutput
+        -- A stage that fails leaves no partial output for its own file, so
+        -- an output file that exists is always a completed stage result.
+}
+
+surface JobStatusView {
+    facing client: ApiClient
+    context job: Job
+
+    exposes:
+        job.status
+        job.stage when job.status = pending
+        job.failure_reason when job.status = failed
+}
