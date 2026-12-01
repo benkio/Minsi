@@ -278,11 +278,17 @@ rule UploadLocalVideo {
     let job = Job{output_name: output_name}
     requires: not exists job or job.is_finished
 
-    ensures: OutputFile.created(
-        output_name: output_name,
-        kind: uploaded_source,
-        created_at: now
-    )
+    let existing_upload = OutputFile{output_name: output_name, kind: uploaded_source}
+    ensures:
+        if exists existing_upload:
+            existing_upload.created_at = now
+        else:
+            OutputFile.created(
+                output_name: output_name,
+                kind: uploaded_source,
+                created_at: now
+            )
+    ensures: UploadAccepted(client: client, output_name: output_name)
     ensures:
         if exists job:
             job.status = local_file_uploaded
@@ -456,7 +462,11 @@ rule ClipPipelineSucceeds {
         job.produced_request = request
     ensures:
         for kind in { video, audio, gif, transcript }:
-            OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
+            let published = OutputFile{output_name: job.output_name, kind: kind}
+            if exists published:
+                published.created_at = now
+            else:
+                OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
     ensures: AudioTags.created(
         output_name: job.output_name,
         title: request.title,
@@ -638,10 +648,17 @@ rule OutputFileExpires {
     let job = Job{output_name: file.output_name}
     ensures: not exists file
     ensures:
-        if exists job:
+        if exists job and job.status != pending:
             not exists job
 
     @guidance
+        -- There is one current OutputFile per (output name, kind): a rerun
+        -- or a replacement upload refreshes the record's created_at instead
+        -- of adding a second one, so a lookup by name and kind always finds
+        -- at most one file and expiry follows the latest write.
+        -- A job that is pending (a rerun in progress) is never forgotten by
+        -- the expiry of files from an earlier run; its run recomputes
+        -- whatever is missing.
         -- A sweep runs at start-up and then every cleanup_interval, deleting
         -- files older than output_retention, so a file survives between one
         -- and two retention periods. Expiry forgets the job for that output

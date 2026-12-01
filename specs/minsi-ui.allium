@@ -48,6 +48,7 @@ enum ErrorKind {
     | error_response
     | compute_failed
     | status_timeout
+    | upload_timeout
     | output_missing
     | transcript_copy_failed
     | transcript_unavailable
@@ -79,19 +80,21 @@ entity ClipForm {
     result_position_ms: Integer     -- playback position of the result preview
     result_duration_ms: Integer
     preview_position_ms: Integer    -- playback position of the source preview
+    result_cut: core/MediaRange     -- the cut the displayed result was rendered from
+    result_playback_speed: Decimal  -- the speed the displayed result was rendered with
 
     subtitle_rows: SubtitleRow with form = this
 
     -- Range, output name and playback speed checks are the shared
     -- core/SharedClipValidation predicates, the same ones the service uses.
-    output_name_valid: is_valid_output_name(output_name)
+    output_name_valid: core/is_valid_output_name(output_name)
     -- Reverse loop and subtitles cannot be combined (the service rejects
     -- such a request), so the form is invalid while both are present.
     reverse_loop_conflict: reverse_loop and subtitle_rows.count > 0
     is_valid: output_name_valid and not reverse_loop_conflict and form_is_valid(this)
     -- known divergence: the summary currently warns only when End <= Start,
     -- not with the same 100 ms gap the form validation requires.
-    cut_summary: if not is_valid_range(cut.start_ms, cut.end_ms): "End must be after Start" else: clock(cut.length_ms)
+    cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be after Start" else: clock(cut.length_ms)
 }
 
 -- One row of the subtitle table. rank 0 is the top row.
@@ -106,7 +109,7 @@ entity SubtitleRow {
     font_size: Integer
     screen_position: core/ScreenPosition
 
-    timing_valid: is_valid_range(start_ms, end_ms)
+    timing_valid: core/is_valid_range(start_ms, end_ms)
 }
 
 -- One press of Apply, from upload/submit to outcome.
@@ -138,13 +141,14 @@ entity RaisedError {
     message: String
 
     severity: if kind in { missing_dependencies, out_of_date }: fatal
-        else if kind in { element_not_found, clipboard_unavailable, json_parsing, error_response, compute_failed, status_timeout }: critical
+        else if kind in { element_not_found, clipboard_unavailable, json_parsing, error_response, compute_failed, status_timeout, upload_timeout }: critical
         else: standard
 }
 
 -- Modal dialog used for fatal problems (outdated version, missing tools).
--- It never auto-hides: it stays until dismissed (or, where not dismissible,
--- for the rest of the session).
+-- It never auto-hides and has no dismissal action: the fatal conditions
+-- (outdated version, missing tools) make the app unusable, so the dialog
+-- stays for the rest of the session.
 -- known divergence: the dialog currently auto-hides after 5 seconds.
 entity BlockingDialog {
     message: String
@@ -174,6 +178,7 @@ config {
     text_dialog_autohide: Duration = 5.seconds
     loading_dialog_linger: Duration = 1.second
     status_polling_timeout: Duration = 150.seconds   -- deliberately generous
+    upload_timeout: Duration = 150.seconds           -- same budget for sending the local file
     new_row_start_offset_ms: Integer = 100
     new_row_end_offset_ms: Integer = 201
     seek_step_ms: Integer = 500
@@ -303,9 +308,13 @@ rule LocalFileChosen {
 
 rule CutRangeEdited {
     when: CutRangeEdited(user, range)
+    let previous_end_ms = form.cut.end_ms
     ensures: form.cut = range
     ensures:
-        if is_valid_range(range.start_ms, range.end_ms):
+        if range.end_ms != previous_end_ms:
+            form.cut_end_is_automatic = false
+    ensures:
+        if core/is_valid_range(range.start_ms, range.end_ms):
             form.needs_upload = true
         else:
             RaisedError.created(kind: invalid_input, message: "start >= end - 100")
@@ -332,7 +341,7 @@ rule OutputNameEdited {
     when: OutputNameEdited(user, name)
     ensures: form.output_name = name
     ensures:
-        if is_valid_output_name(name):
+        if core/is_valid_output_name(name):
             form.needs_upload = true
         else:
             RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name")
@@ -364,7 +373,7 @@ rule PlaybackSpeedEdited {
     when: PlaybackSpeedEdited(user, speed)
     ensures: form.playback_speed = speed
     ensures:
-        if not is_valid_playback_speed(speed):
+        if not core/is_valid_playback_speed(speed):
             RaisedError.created(kind: invalid_input, message: "LoopbackSpeed value out of range")
         else:
             form.needs_upload = true
@@ -384,6 +393,7 @@ rule ReverseLoopToggled {
     ensures:
         form.reverse_loop = enabled
         form.needs_upload = true
+        form.subtitles_panel_visible = form.results_visible and not enabled
 }
 
 -- Apply ------------------------------------------------------------------------
@@ -431,8 +441,8 @@ rule ApplyStarted {
 }
 
 rule ApplyUploadConfirmed {
-    when: job: core/Job.status becomes local_file_uploaded
-    for run in ApplyRuns where output_name = job.output_name:
+    when: UploadAcknowledged(platform, name)
+    for run in ApplyRuns where output_name = name:
         requires: run.status = uploading
         ensures:
             run.status = computing
@@ -440,7 +450,10 @@ rule ApplyUploadConfirmed {
             form.needs_upload = false
 
     @guidance
-        -- Once uploaded, the clip request is submitted.
+        -- Once uploaded, the clip request is submitted. The service
+        -- acknowledges every accepted upload (first upload or replacement of
+        -- an earlier one) with an explicit event, not through a status
+        -- change, so a replacement upload is acknowledged too.
 }
 
 rule ApplySucceeded {
@@ -449,6 +462,9 @@ rule ApplySucceeded {
         requires: run.status = computing
         ensures:
             run.status = succeeded
+            run.polling_started_at = null
+            form.result_cut = form.cut
+            form.result_playback_speed = form.playback_speed
             form.results_visible = true
             form.subtitles_panel_visible = not form.reverse_loop
         ensures:
@@ -466,7 +482,9 @@ rule ApplyFailed {
     requires: job.status = failed
     for run in ApplyRuns where output_name = job.output_name:
         requires: run.status in { uploading, computing }
-        ensures: run.status = failed
+        ensures:
+            run.status = failed
+            run.polling_started_at = null
         ensures: RaisedError.created(kind: compute_failed, message: job.failure_reason)
 }
 
@@ -474,7 +492,9 @@ rule ApplyFailed {
 rule ApplyStatusPollingTimesOut {
     when: run: ApplyRun.polling_started_at + config.status_polling_timeout <= now
     requires: run.status = computing
-    ensures: run.status = failed
+    ensures:
+        run.status = failed
+        run.polling_started_at = null
     ensures: RaisedError.created(kind: status_timeout, message: "Processing did not finish in time")
 
     @guidance
@@ -482,10 +502,24 @@ rule ApplyStatusPollingTimesOut {
         -- failure, or until this timeout ends the run with an error.
 }
 
+rule ApplyUploadTimesOut {
+    when: run: ApplyRun.started_at + config.upload_timeout <= now
+    requires: run.status = uploading
+    ensures: run.status = failed
+    ensures: RaisedError.created(kind: upload_timeout, message: "Uploading the local file did not finish in time")
+
+    @guidance
+        -- A stalled upload ends the run: the loading dialog closes and the
+        -- selected file stays chosen with the upload flag still set, so the
+        -- user can simply press Apply again.
+}
+
 rule ApplyRejectedByService {
     when: ServiceRejected(platform, run, message)
     requires: run.status in { uploading, computing }
-    ensures: run.status = failed
+    ensures:
+        run.status = failed
+        run.polling_started_at = null
     ensures: RaisedError.created(kind: error_response, message: message)
 
     @guidance
@@ -576,11 +610,16 @@ rule SetTopSubtitleTime {
 
 -- Result preview helpers -----------------------------------------------------------
 
+-- The preview position is mapped back to source time through the cut and
+-- playback speed the displayed result was rendered with (result_cut,
+-- result_playback_speed), not through the possibly edited form values, so
+-- repeating a trim at the same frame gives the same value. Audio shift and
+-- reverse loop offsets are not part of the mapping.
 rule TrimStartFromResult {
     when: TrimStartFromResult(user)
-    let new_start = form.cut.start_ms + form.result_position_ms
+    let new_start = form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed
     ensures:
-        if is_valid_range(new_start, form.cut.end_ms):
+        if core/is_valid_range(new_start, form.cut.end_ms):
             form.cut.start_ms = new_start
             form.needs_upload = true
         else:
@@ -589,9 +628,9 @@ rule TrimStartFromResult {
 
 rule TrimEndFromResult {
     when: TrimEndFromResult(user)
-    let new_end = form.cut.end_ms - (form.result_duration_ms - form.result_position_ms)
+    let new_end = form.result_cut.end_ms - (form.result_duration_ms - form.result_position_ms) * form.result_playback_speed
     ensures:
-        if is_valid_range(form.cut.start_ms, new_end):
+        if core/is_valid_range(form.cut.start_ms, new_end):
             form.cut.end_ms = new_end
             form.needs_upload = true
         else:
@@ -625,13 +664,16 @@ rule ClipboardWriteFails {
 rule CopyTranscript {
     when: CopyTranscript(user)
     requires: form.is_valid
-    ensures: TranscriptRequested(user: user, output_name: form.output_name)
+    ensures: TranscriptRequested(user: user, output_name: normalize_output_name(form.output_name))
+
+    @guidance
+        -- Uses the same normalised name Apply publishes outputs under.
 }
 
 rule TranscriptArrived {
     when: TranscriptArrived(platform, requested_name, markdown)
     ensures:
-        if requested_name != form.output_name:
+        if requested_name != normalize_output_name(form.output_name):
             RaisedError.created(kind: invalid_input, message: "Selected transcript changed while copying. Please retry.")
         else:
             TranscriptClipboardWriteRequested(text: markdown)
@@ -712,7 +754,7 @@ rule DownloadAllOutputs {
     requires: form.is_valid
     ensures:
         for kind in { video, gif, audio, transcript }:
-            OutputDownloadStarted(output_name: form.output_name, kind: kind)
+            OutputDownloadStarted(output_name: normalize_output_name(form.output_name), kind: kind)
 
     @guidance
         -- Each download asks the service for the output (core
@@ -729,6 +771,12 @@ rule DownloadOutputMissing {
     @guidance
         -- Reported like other standard errors: auto-hiding error toast,
         -- MINSI log entry and complaint sound.
+}
+
+rule DownloadFullRejectedInvalidForm {
+    when: DownloadFullVideo(user)
+    requires: not form.is_valid
+    ensures: RaisedError.created(kind: invalid_input, message: validation_errors(form))
 }
 
 rule DownloadFullVideo {
@@ -757,11 +805,16 @@ rule ResetRequested {
 rule ResetConfirmed {
     when: ServiceResetConfirmed(platform)
     ensures: Toast.created(kind: success, message: "Reset completed", sticky: false, shown_at: now)
+    ensures:
+        if form.source_kind = local_file and form.local_file_chosen:
+            form.needs_upload = true
 
     @guidance
         -- Feedback may be a success toast or an entry in the MINSI log;
         -- either satisfies the requirement. The result panels are not
-        -- hidden by reset (intended).
+        -- hidden by reset (intended). Reset deletes the uploaded source on
+        -- the service, so a selected local file is marked for upload again
+        -- on the next Apply; web sources are submitted directly.
 }
 
 ------------------------------------------------------------
@@ -821,6 +874,13 @@ surface Workbench {
         -- by output name); the extra re-uploads on cut, speed and shift
         -- edits are redundant but accepted.
 
+    @guarantee FormLockedWhileRunning
+        -- While an ApplyRun is uploading or computing, the non-closable
+        -- loading dialog blocks every form edit, import, reset and download,
+        -- so nothing changes the form's upload inputs between the start of
+        -- an upload and its acknowledgement. When the run ends (success,
+        -- failure or timeout) the dialog closes and editing resumes.
+
     @guarantee LoadingSoundOnEveryModal
         -- Every modal (loading dialog, blocking error dialog, keyboard
         -- shortcuts, text dialogs) plays the loading sound when it opens.
@@ -841,6 +901,7 @@ surface PlatformCallbacks {
         ClipboardWriteFailed(platform, reason)
         TranscriptArrived(platform, requested_name, markdown)
         ServiceResetConfirmed(platform)
+        UploadAcknowledged(platform, name)
         OutputDownloadFailed(platform, output_name, message)
         TranscriptCopied(platform, markdown)
         TranscriptCopyFailed(platform, reason)
