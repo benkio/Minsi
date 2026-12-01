@@ -51,7 +51,6 @@ module Components.HtmlComponents.Lenses
   , _playbackPositionResultMedia
   , _loadingModal
   , _loadingModalExtraContent
-  , _minsiErrorModal
   , _clipboardOutputModal
   , _clipboardOutputModalContent
   , _clipboardOutputModalCopyClipboardButton
@@ -162,7 +161,6 @@ _HtmlOutputs
        , playbackPositionResultMedia :: HTMLParagraphElement
        , loadingModal :: HTMLDivElement
        , loadingModalExtraContent :: HTMLSpanElement
-       , minsiErrorModal :: HTMLDivElement
        , clipboardOutputModal :: ClipboardOutputModal
        , importStateModal :: ImportStateModal
        , resultVideo :: HTMLVideoElement
@@ -325,9 +323,6 @@ _loadingModal = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "load
 
 _loadingModalExtraContent :: Lens' HtmlComponents HTMLSpanElement
 _loadingModalExtraContent = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "loadingModalExtraContent")
-
-_minsiErrorModal :: Lens' HtmlComponents HTMLDivElement
-_minsiErrorModal = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "minsiErrorModal")
 
 _clipboardOutputModal :: Lens' HtmlComponents ClipboardOutputModal
 _clipboardOutputModal =

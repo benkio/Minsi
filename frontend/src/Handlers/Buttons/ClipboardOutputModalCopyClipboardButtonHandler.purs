@@ -3,6 +3,7 @@ module Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler where
 import Prelude
 
 import Components.HtmlComponents (loadComponents)
+import Components.Toast (showSuccessToast)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _clipboardOutputModalCopyClipboardButton)
 import Data.Either (either)
 import Data.Lens (view)
@@ -10,7 +11,7 @@ import Data.Maybe (Maybe(..), maybe)
 import Effect (Effect)
 import Effect.Aff (Aff, attempt, runAff_)
 import Effect.Class (liftEffect)
-import Effect.Exception (message)
+import Effect.Exception (message, try)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Promise.Aff (toAffE)
@@ -65,5 +66,6 @@ copyTextToClipboardAff cb body = do
         liftEffect $ throwMinsiError
           (ClipboardUnavailable ("Could not copy to clipboard: " <> message err))
     )
-    (const (pure unit))
+    -- The copy already succeeded: a failing toast must not be reported as a copy error.
+    (const (liftEffect (void (try (showSuccessToast "Copied to clipboard")))))
     eResult

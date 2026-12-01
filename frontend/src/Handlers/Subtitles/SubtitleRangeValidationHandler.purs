@@ -17,6 +17,9 @@ import Model.ValidationErrors (toMap)
 import Validations.DurationRangeValidation (durationRangeValidation)
 import Validations.Number (valueAsNumber)
 import Web.DOM.Element (toEventTarget)
+import Web.Event.Event (target)
+import Web.HTML.HTMLTextAreaElement as HTA
+import Data.Maybe (isJust)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
@@ -31,7 +34,12 @@ setSubtitleRangeValidationHandler = genericErrorsHandler do
   addEventListener E.change evl false (toEventTarget (HT.toElement subtitleTable))
 
 subtitleRangeValidationListener :: HT.HTMLTableElement -> Event -> Effect Unit
-subtitleRangeValidationListener subtitleTable _ = genericErrorsHandler do
+subtitleRangeValidationListener subtitleTable ev =
+  -- Typing subtitle content must not trigger the timing validation.
+  unless (isJust (target ev >>= HTA.fromEventTarget)) (validateAllRows subtitleTable)
+
+validateAllRows :: HT.HTMLTableElement -> Effect Unit
+validateAllRows subtitleTable = genericErrorsHandler do
   rows <- getRows subtitleTable
   void $ traverseWithIndex validateRow rows
   where

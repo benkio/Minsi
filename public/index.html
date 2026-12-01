@@ -843,60 +843,57 @@
       </div>
     </div>
 
-    <!-- Critical Error Dialog (non-blocking, close via X or click outside) -->
+    <!-- Toast stack for outcomes (success / error) -->
     <div
-      class="modal fade"
-      id="minsiErrorModal"
-      tabindex="-1"
-      aria-labelledby="minsiErrorModalLabel"
-      aria-hidden="true"
-    >
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-danger">
-          <div class="modal-header border-danger">
-            <div class="row align-items-center flex-nowrap g-2 w-100 m-0">
-              <div class="col-auto px-0">
-                <img
-                  src="imgs/MZ.png"
-                  class="rounded"
-                  alt="Error icon (left)"
-                />
-              </div>
+      id="minsiToasts"
+      class="toast-container position-fixed bottom-0 end-0 p-3"
+      aria-live="polite"
+      style="z-index: 1090"
+    ></div>
 
-              <div class="col text-center">
-                <h5
-                  class="modal-title text-danger mb-0 text-truncate"
-                  id="minsiErrorModalLabel"
-                >
-                  🚫 Critical Error 🚫
-                </h5>
-              </div>
-
-              <div class="col-auto px-0">
-                <div
-                  class="d-flex align-items-center justify-content-end gap-2"
-                >
-                  <img
-                    src="imgs/BM.png"
-                    class="rounded"
-                    alt="Error icon (right)"
-                  />
-                  <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                    aria-label="Close"
-                  ></button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="modal-body">
-            <div id="minsiErrorModalContent" class="font-monospace small"></div>
-          </div>
+    <!-- Toast templates (cloned by Components/Toast.js) -->
+    <template id="minsiToastTemplate">
+      <div class="toast align-items-center border-0" aria-atomic="true">
+        <div class="d-flex">
+          <div class="toast-body font-monospace small"></div>
+          <button
+            type="button"
+            class="btn-close btn-close-white me-2 m-auto"
+            data-bs-dismiss="toast"
+            aria-label="Close"
+          ></button>
         </div>
       </div>
-    </div>
+    </template>
+
+    <template id="minsiCriticalToastTemplate">
+      <div
+        class="toast border border-danger"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+        style="width: min(500px, calc(100vw - 2rem)); max-width: none"
+      >
+        <div
+          class="toast-header border-danger d-flex align-items-center flex-nowrap gap-2"
+        >
+          <img src="imgs/MZ.png" class="rounded" alt="Error icon (left)" />
+          <h5
+            class="modal-title text-danger mb-0 text-truncate flex-grow-1 text-center"
+          >
+            🚫 Critical Error 🚫
+          </h5>
+          <img src="imgs/BM.png" class="rounded" alt="Error icon (right)" />
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="toast"
+            aria-label="Close"
+          ></button>
+        </div>
+        <div class="toast-body font-monospace small"></div>
+      </div>
+    </template>
 
     <!-- Clipboard output (export JSON, copy transcript body, …) -->
     <div
