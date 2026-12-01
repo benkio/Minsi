@@ -2,7 +2,7 @@ module Test.Compute.PlanSpec where
 
 import Prelude
 
-import Compute.Plan (audioNormalizationRequired, cutDownloadRequired, loopRequired, loopbackSpeedChanged, loopbackSpeedRequired, reverseLoopChanged, shiftVideoSyncChanged, videoNormalizationRequired, planStages)
+import Compute.Plan (audioNormalizationRequired, cutDownloadRequired, loopRequired, loopbackSpeedChanged, loopbackSpeedRequired, planStagesWithOutputs, reverseLoopChanged, shiftVideoSyncChanged, videoNormalizationRequired, planStages)
 import Data.Maybe (Maybe(..), fromJust)
 import Data.Newtype (unwrap)
 import Data.Time.Duration (Milliseconds(..))
@@ -209,3 +209,38 @@ spec = do
     it "re-cuts and re-loops when the cut range changes with reverseLoop on" $
       planStages (Just base) (withState _ { cutVideo = cut2, reverseLoop = true })
         `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: false, loop: true }
+
+  describe "planStagesWithOutputs" do
+    let base = mkState source1 cut1
+    let withState f = State (f (unwrap base))
+    let looped = withState _ { reverseLoop = true, loopbackSpeed = 2.0 }
+    let present = { videoExtraction: true, audioNormalization: true, playbackSpeed: true, reverseLoop: true }
+    let missing = { videoExtraction: false, audioNormalization: false, playbackSpeed: false, reverseLoop: false }
+
+    it "matches planStages when every output exists" $
+      planStagesWithOutputs present (Just base) (withState _ { loopbackSpeed = 2.0 })
+        `shouldEqual` planStages (Just base) (withState _ { loopbackSpeed = 2.0 })
+
+    it "recomputes everything for an identical request when the output file is missing" $
+      planStagesWithOutputs missing (Just looped) looped
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: true, loop: true }
+
+    it "recomputes from extraction on a first run regardless of outputs" $
+      planStagesWithOutputs present Nothing base
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: false, loop: false }
+
+    it "recomputes a missing stage output and every later stage" $
+      planStagesWithOutputs (present { audioNormalization = false }) (Just looped) looped
+        `shouldEqual` { cutDownload: false, audioNormalization: true, loopbackSpeed: true, loop: true }
+
+    it "recomputes only the reverse loop when only its output is missing" $
+      planStagesWithOutputs (present { reverseLoop = false }) (Just looped) looped
+        `shouldEqual` { cutDownload: false, audioNormalization: false, loopbackSpeed: false, loop: true }
+
+    it "does not plan a stage that is switched off even if its output is missing" $
+      planStagesWithOutputs (present { playbackSpeed = false, reverseLoop = false }) (Just base) base
+        `shouldEqual` { cutDownload: false, audioNormalization: false, loopbackSpeed: false, loop: false }
+
+    it "re-extracts when there is no produced request (after a failed run or upload)" $
+      planStagesWithOutputs present Nothing (withState _ { loopbackSpeed = 2.0 })
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: true, loop: false }

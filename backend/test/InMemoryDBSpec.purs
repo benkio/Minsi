@@ -2,10 +2,10 @@ module Test.InMemoryDBSpec where
 
 import Prelude
 
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), isNothing)
 import Domain.ProcessStatus (ProcessStatus(..))
 import Effect.Class (liftEffect)
-import InMemoryDB (clearStore, initStore, insert, insertProcessStatus, lookupProcessStatus)
+import InMemoryDB (clearStore, finishCompute, initStore, insert, insertProcessStatus, lookupProcessStatus)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -61,3 +61,24 @@ spec = do
       b <- liftEffect $ lookupProcessStatus "b" store
       map _.processStatus a `shouldEqual` Nothing
       map _.processStatus b `shouldEqual` Nothing
+
+    it "finishCompute does not re-create a job that was removed (reset)" do
+      store <- liftEffect initStore
+      liftEffect $ insert "a" Nothing (Pending "run") store
+      liftEffect $ clearStore store
+      liftEffect $ finishCompute "a" Succeed Nothing store
+      result <- liftEffect $ lookupProcessStatus "a" store
+      map _.processStatus result `shouldEqual` Nothing
+
+    it "finishCompute updates the status of an existing job" do
+      store <- liftEffect initStore
+      liftEffect $ insert "a" Nothing (Pending "run") store
+      liftEffect $ finishCompute "a" (Failed "boom") Nothing store
+      result <- liftEffect $ lookupProcessStatus "a" store
+      map _.processStatus result `shouldEqual` Just (Failed "boom")
+
+    it "insert (upload) clears the produced request" do
+      store <- liftEffect initStore
+      liftEffect $ insert "a" Nothing Succeed store
+      result <- liftEffect $ lookupProcessStatus "a" store
+      map (isNothing <<< _.producedState) result `shouldEqual` Just true

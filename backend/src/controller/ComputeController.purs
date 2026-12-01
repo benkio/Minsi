@@ -4,16 +4,18 @@ import Prelude
 
 import Api.HttpLog (respondEmptyPost, respondJsonPost)
 import Compute.Pipeline (runComputePipeline)
+import Control.Monad.Error.Class (catchError)
 import Data.Array (fromFoldable)
 import Data.Bifunctor (lmap)
-import Data.Either (Either, either)
+import Data.Either (Either(..), either)
 import Data.Maybe (Maybe(..), maybe)
 import Domain.ProcessStatus (ProcessStatus(..), isFinished)
 import Effect (Effect)
 import Effect.Aff (launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert, lookupProcessStatus)
+import Effect.Exception (message)
+import InMemoryDB (Store, beginCompute, finishCompute, lookupProcessStatus)
 import Model.State.State (State(..), validateState)
 import Node.Express.Handler (Handler)
 import Node.Express.Request (getBody')
@@ -47,22 +49,26 @@ computeResponse store =
         m <- lookupProcessStatus filename store
         pure $ maybe
           (Success Nothing state)
-          (\rec -> if not (isFinished rec.processStatus) then PendingComputation else Success rec.state state)
+          (\rec -> if not (isFinished rec.processStatus) then PendingComputation else Success rec.producedState state)
           m
     )
 
 compute :: Maybe State -> State -> Store -> Effect Unit
 compute mayOldState state@(State { filename }) store = do
-  insert filename (Just state) (Pending "Starting Computing") store
+  beginCompute filename state store
   log "Starting video download in background..."
   launchAff_ $ do
+    -- Defensive: any error thrown out of the pipeline becomes a failed job.
     result <- runComputePipeline mayOldState state store
+      `catchError` (pure <<< Left <<< message)
     liftEffect $ saveComputeResult result
   log "Video download launched, returning HTTP response"
   where
   saveComputeResult result = do
-    processResult <- either
-      (\e -> log ("error during compute: " <> e) *> pure (Failed e))
-      (\_ -> pure Succeed)
+    either
+      ( \e -> do
+          log ("error during compute: " <> e)
+          finishCompute filename (Failed e) Nothing store
+      )
+      (\_ -> finishCompute filename Succeed (Just state) store)
       result
-    insert filename (Just state) processResult store

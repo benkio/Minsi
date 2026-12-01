@@ -3,13 +3,15 @@ module Command.Ffmpeg.AudioNormalization where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (inPlaceStage)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, tempVideo)
 import Conversion.Time (millisecondsToSecondsString)
 import Data.Maybe (Maybe(..))
 import Data.Number (abs)
 import Data.Time.Duration (Milliseconds(..))
-import Effect.Aff (Aff, finally)
+import Effect (Effect)
+import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import MinsiErrors (MinsiError(..))
@@ -22,7 +24,7 @@ audioNormalizationTimeout = Nothing
 
 normalizeAudio :: FilePath -> Milliseconds -> Aff ExecaResult
 normalizeAudio filename shiftVideoSync = do
-  finally (audioNormalizationCleanup filename) (makeNormalizeAudio filename shiftVideoSync)
+  inPlaceStage (audioNormalizationCleanup filename) (audioNormalizationDiscard filename) (makeNormalizeAudio filename shiftVideoSync)
 
 makeNormalizeAudio :: FilePath -> Milliseconds -> Aff ExecaResult
 makeNormalizeAudio filename shiftVideoSync = do
@@ -62,11 +64,22 @@ normalizeAudioArgs mp4 tempVideo (Milliseconds shiftVideoSync) =
 millisecondsToOffsetSeconds :: Number -> String
 millisecondsToOffsetSeconds ms = show (ms / 1000.0)
 
-audioNormalizationCleanup :: String -> Aff Unit
-audioNormalizationCleanup filename = liftEffect do
+audioNormalizationCleanup :: String -> Effect Unit
+audioNormalizationCleanup filename = do
   filepathMp4 <- mp4 filename
   filepathTempVideo <- tempVideo filename
   log $ "[AudioNormalization] delete source video: " <> show filepathMp4
   FSSync.rm filepathMp4
   log $ "[AudioNormalization] rename " <> show filepathTempVideo <> " into " <> show filepathMp4
   FSSync.rename filepathTempVideo filepathMp4
+
+-- | Remove the (partial) in-place output of a failed stage, and its temp file.
+audioNormalizationDiscard :: String -> Effect Unit
+audioNormalizationDiscard filename = do
+  filepathMp4 <- mp4 filename
+  filepathTempVideo <- tempVideo filename
+  log $ "[AudioNormalization] stage failed, delete partial output: " <> show filepathMp4
+  FSSync.rm' filepathMp4 rmForce
+  FSSync.rm' filepathTempVideo rmForce
+  where
+  rmForce = { force: true, recursive: false, maxRetries: 0, retryDelay: 100 }

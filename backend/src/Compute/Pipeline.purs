@@ -14,15 +14,17 @@ import Command.Ffmpeg.Transcription (makeTranscription)
 import Command.Ffmpeg.Video (FfmpegInput(..), cutVideo)
 import Command.Id3v2 (addId3Tags)
 import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), ytdlpDownload)
-import Compute.Plan (planStages)
-import Constants (uploaded)
+import Compute.Plan (StageOutputs, planStagesWithOutputs)
+import Constants (mp4, uploaded)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Data.Either (Either)
 import Data.Maybe (Maybe(..))
 import Domain.ProcessStatus (ProcessStatus(..))
+import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
+import Node.FS.Sync as FSSync
 import InMemoryDB (Store, insertProcessStatus)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..))
@@ -31,6 +33,8 @@ runComputePipeline :: Maybe State -> State -> Store -> Aff (Either String Unit)
 runComputePipeline mayOldState state@(State { source, filename, cutVideo: range, artist, title, shiftVideoSync, loopbackSpeed }) store =
   runExceptT do
     liftEffect $ log ("[Compute] Start pipeline for filename: " <> filename)
+    outputs <- liftEffect $ existingOutputs filename
+    let plan = planStagesWithOutputs outputs mayOldState state
 
     when plan.cutDownload
       $ stage "Video Download / Extraction"
@@ -55,8 +59,6 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
 
     liftEffect $ log ("[Compute] Pipeline completed for filename: " <> filename)
   where
-  plan = planStages mayOldState state
-
   -- Publish the stage as the current process status, then run it.
   stage :: String -> ExceptT String Aff Unit -> ExceptT String Aff Unit
   stage label action = do
@@ -74,3 +76,15 @@ videoDownloadExtraction (WebURL (WURL url)) filename (DurationRange { start, end
 videoDownloadExtraction (LocalFile _) filename (DurationRange { start, end }) = do
   fn <- liftEffect $ uploaded filename
   void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
+
+-- | Which stage outputs exist on disk. Every optional stage rewrites
+-- | `<name>.mp4` in place, so they share that one file.
+existingOutputs :: String -> Effect StageOutputs
+existingOutputs filename = do
+  present <- mp4 filename >>= FSSync.exists
+  pure
+    { videoExtraction: present
+    , audioNormalization: present
+    , playbackSpeed: present
+    , reverseLoop: present
+    }

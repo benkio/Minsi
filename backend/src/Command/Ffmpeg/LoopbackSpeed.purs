@@ -3,11 +3,13 @@ module Command.Ffmpeg.LoopbackSpeed where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (inPlaceStage)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, tempVideo)
 import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds)
-import Effect.Aff (Aff, finally)
+import Effect (Effect)
+import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import MinsiErrors (MinsiError(..))
@@ -20,7 +22,7 @@ loopbackSpeedTimeout = Nothing
 
 applyLoopbackSpeed :: FilePath -> Number -> Aff ExecaResult
 applyLoopbackSpeed filename loopbackSpeed = do
-  finally (loopbackSpeedCleanup filename) (makeLoopbackSpeed filename loopbackSpeed)
+  inPlaceStage (loopbackSpeedCleanup filename) (loopbackSpeedDiscard filename) (makeLoopbackSpeed filename loopbackSpeed)
 
 makeLoopbackSpeed :: FilePath -> Number -> Aff ExecaResult
 makeLoopbackSpeed filename loopbackSpeed = do
@@ -54,11 +56,22 @@ buildAtempoArg speed
   | speed <= 2.0 = "atempo=" <> show speed
   | otherwise = "atempo=2.0,atempo=" <> show (speed / 2.0)
 
-loopbackSpeedCleanup :: String -> Aff Unit
-loopbackSpeedCleanup filename = liftEffect do
+loopbackSpeedCleanup :: String -> Effect Unit
+loopbackSpeedCleanup filename = do
   filepathMp4 <- mp4 filename
   filepathTempVideo <- tempVideo filename
   log $ "[LoopbackSpeed] delete source video: " <> show filepathMp4
   FSSync.rm filepathMp4
   log $ "[LoopbackSpeed] rename " <> show filepathTempVideo <> " into " <> show filepathMp4
   FSSync.rename filepathTempVideo filepathMp4
+
+-- | Remove the (partial) in-place output of a failed stage, and its temp file.
+loopbackSpeedDiscard :: String -> Effect Unit
+loopbackSpeedDiscard filename = do
+  filepathMp4 <- mp4 filename
+  filepathTempVideo <- tempVideo filename
+  log $ "[LoopbackSpeed] stage failed, delete partial output: " <> show filepathMp4
+  FSSync.rm' filepathMp4 rmForce
+  FSSync.rm' filepathTempVideo rmForce
+  where
+  rmForce = { force: true, recursive: false, maxRetries: 0, retryDelay: 100 }
