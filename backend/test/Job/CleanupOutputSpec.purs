@@ -3,12 +3,14 @@ module Test.Job.CleanupOutputSpec where
 import Prelude
 
 import Data.DateTime.Instant (instant, toDateTime, unInstant)
-import Data.Maybe (fromJust)
 import Data.Time.Duration (Milliseconds(..))
 import Effect.Class (liftEffect)
 import Effect.Now (now)
 import Partial.Unsafe (unsafePartial)
-import Job.CleanupOutput (tryDeleteIfOld)
+import Data.Maybe (Maybe(..), fromJust, isNothing)
+import Domain.ProcessStatus (ProcessStatus(..))
+import InMemoryDB (initStore, insert, lookupProcessStatus)
+import Job.CleanupOutput (outputNamesFromFile, sweepFile, tryDeleteIfOld)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (exists, mkdtemp, mkdir, rm', utimes, writeTextFile)
 import Node.Path (concat)
@@ -64,3 +66,77 @@ spec = do
 
       it "ignores paths that do not exist" \dir ->
         tryDeleteIfOld 1.0e15 1000.0 (concat [ dir, "missing.mp4" ])
+
+  describe "outputNamesFromFile" do
+    it "strips the known output suffixes" do
+      outputNamesFromFile "abc_Foo.mp4" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo.mp3" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo.md" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo_temp.mp4" `shouldEqual` [ "abc_Foo", "abc_Foo_temp" ]
+      outputNamesFromFile "abc_Foo_reversed_full.mp4" `shouldEqual` [ "abc_Foo", "abc_Foo_reversed_full" ]
+
+    it "returns every candidate owner when the suffixes overlap" do
+      outputNamesFromFile "abc_FooGif.mp4" `shouldEqual` [ "abc_Foo", "abc_FooGif" ]
+
+    it "gives nothing for files that are not job outputs" do
+      outputNamesFromFile ".gitignore" `shouldEqual` []
+      outputNamesFromFile "notes.pdf" `shouldEqual` []
+      outputNamesFromFile ".mp4" `shouldEqual` []
+
+  describe "sweepFile" do
+    around withTempDir do
+      it "forgets the finished job of an expired file" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        let file = concat [ dir, "abc_Foo.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` false)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` true)
+
+      it "keeps the job when the file is not expired" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        let file = concat [ dir, "abc_Foo.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 0.0 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` true)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` false)
+
+      it "defers deleting files of a pending job and keeps the job" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing (Pending "running") store
+        let file = concat [ dir, "abc_FooGif.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` true)
+        liftEffect (map _.processStatus <$> lookupProcessStatus "abc_Foo" store)
+          >>= (_ `shouldEqual` Just (Pending "running"))
+
+      it "keeps a file whose other candidate owner has a pending job" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        liftEffect $ insert "abc_FooGif" Nothing (Pending "running") store
+        let file = concat [ dir, "abc_FooGif.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` true)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` false)
+
+      it "forgets the finished jobs of every candidate owner when deleting" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        liftEffect $ insert "abc_FooGif" Nothing Succeed store
+        let file = concat [ dir, "abc_FooGif.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` false)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` true)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_FooGif" store) >>= (_ `shouldEqual` true)
+
+      it "deletes an expired file that has no job" \dir -> do
+        store <- liftEffect initStore
+        let file = concat [ dir, "abc_Foo.md" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` false)

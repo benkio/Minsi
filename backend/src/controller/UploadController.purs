@@ -5,14 +5,14 @@ import Prelude
 import Api.HttpLog (respondJsonPost)
 import Constants (rawOutput)
 import Conversion.Filename (extractBaseName, buildUploadedFilename, isSafeFileName)
-import Domain.ProcessStatus (ProcessStatus(..))
+import Domain.ProcessStatus (ProcessStatus(..), isFinished)
 import Effect (Effect)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Tuple (Tuple(..))
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import InMemoryDB (Store, insert)
+import InMemoryDB (Store, insert, lookupProcessStatus)
 import Node.Buffer (Buffer)
 import Node.Express.Handler (Handler, HandlerM(..))
 import Node.Express.Types (Request)
@@ -42,11 +42,20 @@ noFileResponse = do
 handleUpload :: Store -> Tuple String Buffer -> Handler
 handleUpload store (Tuple fullFilename buffer) = do
   if isSafeFileName fullFilename then do
-    liftEffect $ saveUploadedFile store fullFilename buffer
-    respondJsonPost "/upload" 200 { received: true, message: "File uploaded" }
+    existing <- liftEffect $ lookupProcessStatus (extractBaseName fullFilename) store
+    if uploadAllowed (_.processStatus <$> existing) then do
+      liftEffect $ saveUploadedFile store fullFilename buffer
+      respondJsonPost "/upload" 200 { received: true, message: "File uploaded" }
+    else do
+      liftEffect $ log "[Upload Controller] rejected upload: Pending Computation"
+      respondJsonPost "/upload" 500 { received: false, error: "Pending Computation" }
   else do
     liftEffect $ log "[Upload Controller] rejected unsafe file name"
     respondJsonPost "/upload" 400 { received: false, error: "Unsafe file name" }
+
+-- | An upload is accepted unless the job for that output name is pending.
+uploadAllowed :: Maybe ProcessStatus -> Boolean
+uploadAllowed = maybe true isFinished
 
 saveUploadedFile :: Store -> String -> Buffer -> Effect Unit
 saveUploadedFile store fullFilename buffer = do

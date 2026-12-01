@@ -71,11 +71,11 @@ spec = do
         (State $ (unwrap $ mkState source1 cut1) { reverseLoop = true })
         `shouldEqual` true
 
-    it "returns false when only loopbackSpeed changes" $
+    it "returns true when only loopbackSpeed changes (speed never compounds)" $
       cutDownloadRequired
         (Just (mkState source1 cut1))
         (State $ (unwrap $ mkState source1 cut1) { loopbackSpeed = 2.0 })
-        `shouldEqual` false
+        `shouldEqual` true
 
   describe "shiftVideoSyncChanged" do
     it "returns false when there is no old state" $
@@ -202,9 +202,13 @@ spec = do
       planStages (Just base) base
         `shouldEqual` { cutDownload: false, audioNormalization: false, loopbackSpeed: false, loop: false }
 
-    it "only re-applies the loopback speed when just that changes" $
+    it "re-extracts and re-applies the loopback speed when just that changes" $
       planStages (Just base) (withState _ { loopbackSpeed = 2.0 })
-        `shouldEqual` { cutDownload: false, audioNormalization: true, loopbackSpeed: true, loop: false }
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: true, loop: false }
+
+    it "re-extracts without a speed stage when the speed goes back to 1" $
+      planStages (Just (withState _ { loopbackSpeed = 2.0 })) base
+        `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: false, loop: false }
 
     it "re-cuts and re-loops when the cut range changes with reverseLoop on" $
       planStages (Just base) (withState _ { cutVideo = cut2, reverseLoop = true })

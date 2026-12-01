@@ -14,7 +14,7 @@ import InMemoryDB (Store, initStore)
 main :: Effect Unit
 main = do
   store <- initStore
-  runCleanupJob
+  runCleanupJob store
   let
     port = Port 8080
     app = buildApp store

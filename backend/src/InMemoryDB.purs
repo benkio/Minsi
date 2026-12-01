@@ -4,7 +4,7 @@ import Prelude
 
 import Data.Map as Map
 import Data.Maybe (Maybe(..))
-import Domain.ProcessStatus (ProcessStatus(..))
+import Domain.ProcessStatus (ProcessStatus(..), isFinished)
 import Effect (Effect)
 import Effect.Ref as Ref
 import Model.State.State (State)
@@ -69,3 +69,11 @@ clearStore store = Ref.write Map.empty store
 lookupProcessStatus :: Filename -> Store -> Effect (Maybe StateProcessStatus)
 lookupProcessStatus filename store =
   Map.lookup filename <$> Ref.read store
+
+-- | Forget the job for an output name, unless it is pending: a pending job is
+-- | never removed. Does nothing when there is no job.
+deleteFinished :: Filename -> Store -> Effect Unit
+deleteFinished filename store =
+  Ref.modify_
+    (Map.update (\rec -> if isFinished rec.processStatus then Nothing else Just rec) filename)
+    store

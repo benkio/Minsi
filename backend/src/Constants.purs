@@ -63,3 +63,19 @@ files filename =
     , tempVideo
     , uploaded
     ]
+
+-- | Output-file suffixes, longest first so that e.g. "Gif.mp4" wins over ".mp4"
+-- | (see Constants).
+outputSuffixes :: Array String
+outputSuffixes =
+  [ "_reversed_full.mp4"
+  , "_reversed.mp4"
+  , "_uploaded.mp4"
+  , "_temp.mp4"
+  , "Gif.mp4"
+  , ".mp4"
+  , ".mp3"
+  , ".md"
+  , ".srt"
+  , ".txt"
+  ]
