@@ -10,6 +10,7 @@ import Data.Tuple (Tuple(..))
 import Data.Number (isNaN)
 import Dom.Window (getDocument)
 import Effect (Effect)
+import Validations.ClipValidation (isValidRange)
 import Web.DOM.Element (classList, toNode)
 import Web.DOM.DOMTokenList as DTL
 import Web.DOM.Node (setTextContent)
@@ -57,7 +58,7 @@ isComparable :: Number -> Number -> Boolean
 isComparable start end = not (isNaN start) && not (isNaN end)
 
 isInvalidRange :: Number -> Number -> Boolean
-isInvalidRange start end = isComparable start end && end <= start
+isInvalidRange start end = isComparable start end && not (isValidRange start end)
 
 summaryText :: Number -> Number -> String
 summaryText start end

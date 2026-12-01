@@ -19,6 +19,7 @@ import Data.Validation.Semigroup (isValid)
 import Foreign (ForeignError(..), fail)
 import Model.State.SubtitleConstraints (maxSubtitleCharsPerLine)
 import Node.Path (FilePath)
+import Validations.ClipValidation (isValidOutputName, isValidPlaybackSpeed, isValidRange, maxOutputNameLength)
 import Validations.VideoUrlValidation (videoUrlValidation)
 import Web.File.File (File)
 import Yoga.JSON (class ReadForeign, class WriteForeign, readImpl, writeImpl)
@@ -239,10 +240,11 @@ subtitlesToString subtitles mayTransformer = joinWith "\n" subtitleGroupsValues
   subtitleGroupsValues = groupToString <$> subtitleGroups
 
 validateState :: State -> Either (Array String) State
-validateState state@(State ({ source, filename, cutVideo: durationRange, subtitles, reverseLoop, artist, title })) = do
+validateState state@(State ({ source, filename, cutVideo: durationRange, subtitles, reverseLoop, loopbackSpeed, artist, title })) = do
   _ <- validateRange durationRange
   _ <- validateSubtitles subtitles reverseLoop
   _ <- validateFilename filename
+  _ <- validateLoopbackSpeed loopbackSpeed
   _ <- validateSource source
   _ <- validateArtist artist
   _ <- validateTitle title
@@ -255,7 +257,7 @@ validateSubtitles subtitles reverseLoop = do
 
 validateRange :: DurationRange -> Either (Array String) Unit
 validateRange (DurationRange { start: (Milliseconds start), end: (Milliseconds end) })
-  | start < end - 100.0 = Right unit
+  | isValidRange start end = Right unit
   | otherwise = Left [ "State Validation: range start >= end - 100" ]
 
 validateSubtitleValue :: String -> Either (Array String) Unit
@@ -263,9 +265,15 @@ validateSubtitleValue v =
   if length v > maxSubtitleCharsPerLine then Left [ "State Validation: subtitle too long. > " <> show maxSubtitleCharsPerLine <> " chars" ] else Right unit
 
 validateFilename :: String -> Either (Array String) Unit
-validateFilename v -- TODO: should check for the prefix
-  | length v > 50 = Left [ "State Validation: filename too long. > 50 chars" ]
+validateFilename v
+  | length v > maxOutputNameLength = Left [ "State Validation: filename too long. > " <> show maxOutputNameLength <> " chars" ]
+  | not (isValidOutputName v) = Left [ "State Validation: filename must match prefix_Name (1-5 lowercase letters, underscore, then capitalized letters/numbers)" ]
   | otherwise = Right unit
+
+validateLoopbackSpeed :: Number -> Either (Array String) Unit
+validateLoopbackSpeed v
+  | isValidPlaybackSpeed v = Right unit
+  | otherwise = Left [ "State Validation: playback speed out of range: " <> show v ]
 
 validateSource :: Source -> Either (Array String) Unit
 validateSource (LocalFile _) = Right unit
