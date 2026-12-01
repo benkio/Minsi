@@ -92,7 +92,7 @@ entity ClipForm {
     -- such a request), so the form is invalid while both are present.
     reverse_loop_conflict: reverse_loop and subtitle_rows.count > 0
     is_valid: output_name_valid and not reverse_loop_conflict and form_is_valid(this)
-    cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be after Start" else: clock(cut.length_ms)
+    cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be more than 100 ms after Start" else: clock(cut.length_ms)
 }
 
 -- One row of the subtitle table. rank 0 is the top row.
@@ -319,7 +319,7 @@ rule CutRangeEdited {
 
     @guidance
         -- The summary under the inputs (clip length, or an inline
-        -- "End must be after Start" warning) refreshes on every change.
+        -- "End must be more than 100 ms after Start" warning) refreshes on every change.
 }
 
 -- known divergence: the source-preview buttons set the cut inputs
