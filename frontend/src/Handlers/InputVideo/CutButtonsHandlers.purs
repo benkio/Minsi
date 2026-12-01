@@ -16,7 +16,7 @@ import Effect.Class (liftEffect)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.InputVideo.Foreign (getPlayerCurrentTime, getVideoDuration, isPlayerReady)
-import Web.DOM.Element (getAttribute, setAttribute)
+import Web.DOM.Element (getAttribute, removeAttribute, setAttribute)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.HTMLInputElement as HI
 
@@ -36,6 +36,8 @@ setCutEndInputButtonEvL _ = genericErrorsHandler $ do
   currentTimeSeconds <- getPlayerCurrentTime
   let currentTimeMs = currentTimeSeconds * 1000.0
   HI.setValue (show (floor currentTimeMs)) cutEnd
+  -- an explicitly selected End is no longer automatic, even if it equals the tracked value
+  removeAttribute autoEndAttribute (HI.toElement cutEnd)
   refreshCutRangeSummary
 
 initializeCutInputs :: Int -> Effect Unit
