@@ -75,6 +75,17 @@
   }
 }
 
+/* While the toast is open, pin the Tools toggle to the viewport so focus can
+   return to it (without scrolling) and it never covers the toast's close button. */
+@media (max-width: 991.98px) {
+  [aria-controls="headerToolsPanel"][aria-expanded="true"] {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
 @media (min-width: 992px) {
   #headerToolsPanel.collapse:not(.show) {
     display: flex !important;
@@ -93,10 +104,21 @@ body {
   background-color: rgba(255, 255, 255, 0.85);
 }
 
+/* Visible keyboard focus on the Tools toggle and panel controls */
+#headerToolsPanel :focus-visible,
+[aria-controls="headerToolsPanel"]:focus-visible {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+}
+
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .advanced-options-chevron {
     transition: none;
+  }
+  .modal.fade .modal-dialog,
+  .collapsing {
+    transition: none !important;
   }
   .spinner-border {
     animation-duration: 2s;
