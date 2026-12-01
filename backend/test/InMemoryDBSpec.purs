@@ -5,13 +5,31 @@ import Prelude
 import Data.Maybe (Maybe(..), isNothing)
 import Domain.ProcessStatus (ProcessStatus(..))
 import Effect.Class (liftEffect)
-import InMemoryDB (clearStore, finishCompute, initStore, insert, insertProcessStatus, lookupProcessStatus)
+import InMemoryDB (clearStore, deleteFinished, finishCompute, initStore, insert, insertProcessStatus, lookupProcessStatus)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
 spec :: Spec Unit
 spec = do
   describe "InMemoryDB" do
+    it "deleteFinished forgets a finished job" do
+      store <- liftEffect initStore
+      liftEffect $ insert "a" Nothing Succeed store
+      liftEffect $ deleteFinished "a" store
+      result <- liftEffect $ lookupProcessStatus "a" store
+      isNothing result `shouldEqual` true
+
+    it "deleteFinished never removes a pending job" do
+      store <- liftEffect initStore
+      liftEffect $ insert "a" Nothing (Pending "start") store
+      liftEffect $ deleteFinished "a" store
+      result <- liftEffect $ lookupProcessStatus "a" store
+      map _.processStatus result `shouldEqual` Just (Pending "start")
+
+    it "deleteFinished does nothing for an unknown job" do
+      store <- liftEffect initStore
+      liftEffect $ deleteFinished "nope" store
+
     it "returns Nothing for an unknown filename" do
       store <- liftEffect initStore
       result <- liftEffect $ lookupProcessStatus "unknown" store

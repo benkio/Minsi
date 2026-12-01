@@ -7,6 +7,7 @@ import Controller.CheckDependenciesController (checkDependenciesController)
 import Controller.ComputeController (computeController)
 import Controller.ErrorHandlers (generalErrorHandler)
 import Controller.DownloadController (downloadController)
+import Controller.OutputController (outputController)
 import Controller.ResetController (resetController)
 import Controller.StatusController (statusController)
 import Controller.TranscriptController (transcriptController)
@@ -25,6 +26,7 @@ router store = do
   post "/status" (controllerLogic "/status" (statusController store))
   post "/transcript" (controllerLogic "/transcript" (transcriptController store))
   get "/download/:videoId" (controllerLogic "/download" (downloadController store))
+  get "/output/:name/:kind" outputController
   post "/updateCheck" (controllerLogic "/updateCheck" (updateCheckController store))
   post "/reset" (controllerLogic "/reset" (resetController store))
   useAtExternal "/upload" multerUploadMiddleware

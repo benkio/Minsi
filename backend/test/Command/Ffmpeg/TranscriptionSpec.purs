@@ -83,7 +83,23 @@ spec = do
           ]
       subtitlesToString subtitles (Just subtitlesToMarkdown)
         `shouldEqual`
-          "C'è capito la gente che dice\n_ah rock e lento e quello e quell'altro_\nFate ridere"
+          "C'è capito la gente che dice\n_Ah rock e lento e quello e quell'altro_\nFate ridere"
+
+  describe "capitalisation with emphasis markers" do
+    let
+      transcript font color = subtitlesToString [ mkSubtitle "CIAO" font color, mkSubtitle "A TUTTI" font color ] (Just subtitlesToMarkdown)
+
+    it "capitalises after the underscore marker (ArialBlack + Yellow)" do
+      transcript ArialBlack Yellow `shouldEqual` "_Ciao a tutti_"
+
+    it "capitalises after the star marker (ArialBlack + LightOrange)" do
+      transcript ArialBlack LightOrange `shouldEqual` "*Ciao a tutti*"
+
+    it "capitalises after the backtick marker (ArialBlack + LightGreen)" do
+      transcript ArialBlack LightGreen `shouldEqual` "`Ciao a tutti`"
+
+    it "capitalises when there is no marker" do
+      transcript Impact White `shouldEqual` "Ciao a tutti"
 
   describe "transcription error wrapping" do
     it "preserves both exception type rendering and message" do

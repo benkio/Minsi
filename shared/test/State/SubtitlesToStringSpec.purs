@@ -101,3 +101,30 @@ spec = do
           ]
         transformer group = joinWith " " (map (\(Subtitle { value }) -> value) group)
       subtitlesToString subtitles (Just transformer) `shouldEqual` "Hello world"
+
+    it "capitalises the first letter after an emphasis marker added by a transformer" $ do
+      let
+        emphasis group = "_" <> joinWith " " (map (\(Subtitle { value }) -> value) group) <> "_"
+        subtitles =
+          [ mkSubtitle 10.0 "CIAO" ArialBlack Yellow Top
+          , mkSubtitle 20.0 "A TUTTI" ArialBlack Yellow Top
+          ]
+      subtitlesToString subtitles (Just emphasis) `shouldEqual` "_Ciao a tutti_"
+
+    it "capitalises after each emphasis marker, one per line" $ do
+      let
+        marker (Subtitle { color }) = case color of
+          Yellow -> "_"
+          LightOrange -> "*"
+          LightGreen -> "`"
+          _ -> ""
+        wrap group = case group of
+          [ s ] -> marker s <> (\(Subtitle { value }) -> value) s <> marker s
+          _ -> ""
+        subtitles =
+          [ mkSubtitle 10.0 "uno" ArialBlack Yellow Top
+          , mkSubtitle 20.0 "due" ArialBlack LightOrange Top
+          , mkSubtitle 30.0 "tre" ArialBlack LightGreen Top
+          , mkSubtitle 40.0 "quattro" Impact White Top
+          ]
+      subtitlesToString subtitles (Just wrap) `shouldEqual` "_Uno_\n*Due*\n`Tre`\nQuattro"

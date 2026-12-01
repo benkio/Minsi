@@ -3,7 +3,7 @@ module Model.State.State where
 import Prelude
 
 import Conversion.String (capitalizeFirst)
-import Data.Array (group, null, sort)
+import Data.Array (group, null, sort, uncons)
 import Data.Array.NonEmpty (NonEmptyArray, toArray)
 import Data.Either (Either(..))
 import Data.Maybe (maybe, Maybe)
@@ -231,7 +231,10 @@ subtitlesToString subtitles mayTransformer = joinWith "\n" subtitleGroupsValues
         (\transformer -> transformer normalizedSubtitleGroup)
         mayTransformer
     where
-    normalizedSubtitleGroup = (map normalizeSubtitle <<< toArray) group
+    -- The first letter of the line is capitalised on the first subtitle's text,
+    -- so it is still capitalised when a transformer prefixes an emphasis marker.
+    normalizedSubtitleGroup = capitalizeHead $ (map normalizeSubtitle <<< toArray) group
+    capitalizeHead xs = maybe xs (\{ head: Subtitle h, tail } -> [ Subtitle (h { value = capitalizeFirst h.value }) ] <> tail) (uncons xs)
     subtitleGroupValueConcat = joinWith " " <<< map (\(Subtitle { value }) -> value)
   subtitleGroupsValues = groupToString <$> subtitleGroups
 

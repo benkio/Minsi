@@ -68,6 +68,9 @@ reverseLoopChanged = changedBy \(State s) -> s.reverseLoop
 loopbackSpeedChanged :: Maybe State -> State -> Boolean
 loopbackSpeedChanged = changedBy \(State s) -> s.loopbackSpeed
 
+-- | Any change to source, cut, audio shift, reverse loop or playback speed
+-- | re-runs the pipeline from video extraction, so speed and shift never
+-- | compound on the previous clip.
 cutDownloadRequired :: Maybe State -> State -> Boolean
 cutDownloadRequired old new =
   maybe true (const sourceOrCutChanged) old
@@ -77,6 +80,7 @@ cutDownloadRequired old new =
       || changedBy (\(State s) -> s.cutVideo) old new
       || shiftVideoSyncChanged old new
       || reverseLoopChanged old new
+      || loopbackSpeedChanged old new
 
 videoNormalizationRequired :: Maybe State -> State -> Boolean
 videoNormalizationRequired old new =
