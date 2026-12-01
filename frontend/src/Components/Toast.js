@@ -43,15 +43,21 @@ export function showToast(kind) {
         }
         fillMessage(el.querySelector(".toast-body"), message);
         container.appendChild(el);
-        el.addEventListener("hidden.bs.toast", () => {
-          // Release Bootstrap's instance registration for auto-hidden and dismissed toasts.
-          bootstrap.Toast.getInstance(el)?.dispose();
+        try {
+          el.addEventListener("hidden.bs.toast", () => {
+            // Release Bootstrap's instance registration for auto-hidden and dismissed toasts.
+            bootstrap.Toast.getInstance(el)?.dispose();
+            el.remove();
+          });
+          bootstrap.Toast.getOrCreateInstance(el, {
+            autohide: !(sticky || critical),
+            delay: 5000,
+          }).show();
+        } catch (err) {
+          // Roll back so a failed initialisation doesn't leave an orphan node.
           el.remove();
-        });
-        bootstrap.Toast.getOrCreateInstance(el, {
-          autohide: !(sticky || critical),
-          delay: 5000,
-        }).show();
+          throw err;
+        }
       };
     };
   };
