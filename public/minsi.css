@@ -75,6 +75,17 @@
   }
 }
 
+/* While the toast is open, pin the Tools toggle to the viewport so focus can
+   return to it (without scrolling) and it never covers the toast's close button. */
+@media (max-width: 991.98px) {
+  [aria-controls="headerToolsPanel"][aria-expanded="true"] {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
 @media (min-width: 992px) {
   #headerToolsPanel.collapse:not(.show) {
     display: flex !important;
