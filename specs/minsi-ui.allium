@@ -49,6 +49,8 @@ enum ErrorKind {
     | compute_failed
     | status_timeout
     | output_missing
+    | transcript_copy_failed
+    | transcript_unavailable
 }
 
 enum ToastKind { success | error | critical }
@@ -248,6 +250,9 @@ rule OutdatedVersionReported {
     )
 }
 
+-- known divergence: the service answers a failed dependency check with a
+-- server error, which the page reports as a generic error, so the fatal
+-- missing-dependencies dialog is unreachable.
 rule MissingDependenciesReported {
     when: report: core/DependencyReport.created
     requires: not report.all_present
@@ -305,6 +310,8 @@ rule CutRangeEdited {
         -- "End must be after Start" warning) refreshes on every change.
 }
 
+-- known divergence: the source-preview buttons set the cut inputs
+-- programmatically, so the "upload local file" flag is not set.
 rule CutPointTakenFromPreview {
     when: CutPointTakenFromPreview(user, which)
     ensures:
@@ -313,6 +320,7 @@ rule CutPointTakenFromPreview {
         else:
             form.cut.end_ms = form.preview_position_ms
             form.cut_end_is_automatic = false
+    ensures: form.needs_upload = true
 }
 
 rule OutputNameEdited {
@@ -397,7 +405,7 @@ rule ApplyStarted {
         -- is trimmed and upper-cased.
         -- When uploading, the chosen file is sent named
         -- "<output name><original extension>"; otherwise the request is
-        -- submitted straight away. A loading dialog (with sound) is shown and
+        -- submitted straight away. A loading dialog is shown and
         -- the page title shows work in progress. The loading dialog is
         -- non-closable and has no timer of its own: it stays until the run
         -- reaches succeeded or failed (including the status polling timeout).
@@ -514,6 +522,8 @@ rule RemoveSubtitleRow {
     ensures: not exists row
 }
 
+-- known divergence: the top-row shortcuts ("-", "/", "\") throw an error
+-- on an empty subtitle table instead of doing nothing.
 rule RemoveTopSubtitleRow {
     when: RemoveTopSubtitleRow(user)
     let top = top_row(form.subtitle_rows)
@@ -608,8 +618,33 @@ rule TranscriptArrived {
         if requested_name != form.output_name:
             RaisedError.created(kind: invalid_input, message: "Selected transcript changed while copying. Please retry.")
         else:
-            ClipboardWriteRequested(text: markdown)
-            TextDialog.created(content: markdown, shown_at: now)
+            TranscriptClipboardWriteRequested(text: markdown)
+}
+
+-- The transcript dialog appears only after the clipboard write succeeded.
+rule TranscriptCopied {
+    when: TranscriptCopied(platform, markdown)
+    ensures: TextDialog.created(content: markdown, shown_at: now)
+    ensures: Toast.created(kind: success, message: "Copied to clipboard", sticky: false, shown_at: now)
+}
+
+rule TranscriptCopyFailed {
+    when: TranscriptCopyFailed(platform, reason)
+    ensures: RaisedError.created(kind: transcript_copy_failed, message: reason)
+
+    @guidance
+        -- No dialog is shown. Reported as a standard error: auto-hiding
+        -- error toast, MINSI log entry and complaint sound.
+}
+
+rule TranscriptFetchRejected {
+    when: TranscriptFetchRejected(platform, requested_name, message)
+    ensures: RaisedError.created(kind: transcript_unavailable, message: message)
+
+    @guidance
+        -- The service rejects the fetch when the output name is invalid
+        -- (bad request) or no transcript exists (not found). Reported as a
+        -- standard error.
 }
 
 -- Export / import -----------------------------------------------------------------
@@ -758,13 +793,19 @@ surface Workbench {
 
     @guarantee UploadFlagTracksExtractionInputs
         -- The "upload local file" flag is set by exactly these edits:
-        -- choosing a local file, cut start/end edits, the result-preview
-        -- set-cut buttons, output name changes, audio shift, playback speed
+        -- choosing a local file, cut start/end edits, cut points taken from
+        -- the source preview, the result-preview set-cut buttons, output
+        -- name changes, audio shift, playback speed
         -- and reverse-loop toggles. Artist, title, subtitle edits and URL
         -- source changes do not set it. Only an output name change strictly
         -- needs the file uploaded again (the service keeps the uploaded copy
         -- by output name); the extra re-uploads on cut, speed and shift
         -- edits are redundant but accepted.
+
+    @guarantee LoadingSoundOnEveryModal
+        -- Every modal (loading dialog, blocking error dialog, keyboard
+        -- shortcuts, text dialogs) plays the loading sound when it opens.
+        -- This is intended.
 
     @guarantee OutcomesAreAlwaysReported
         -- Every failure surfaces as a blocking dialog (fatal), a sticky
@@ -782,4 +823,7 @@ surface PlatformCallbacks {
         TranscriptArrived(platform, requested_name, markdown)
         ServiceResetConfirmed(platform)
         OutputDownloadFailed(platform, output_name, message)
+        TranscriptCopied(platform, markdown)
+        TranscriptCopyFailed(platform, reason)
+        TranscriptFetchRejected(platform, requested_name, message)
 }
