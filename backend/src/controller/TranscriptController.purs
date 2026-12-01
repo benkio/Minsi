@@ -6,8 +6,6 @@ import Api.HttpLog (respondJsonPost)
 import Constants (md)
 import Control.Monad.Except (runExcept)
 import Data.Either (Either(..), either)
-import Data.String.Regex (regex, test)
-import Data.String.Regex.Flags (noFlags)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
@@ -17,6 +15,7 @@ import Node.Encoding (Encoding(..))
 import Node.Express.Handler (Handler)
 import Node.Express.Request (getBody)
 import Node.FS.Sync (exists, readTextFile)
+import Validations.ClipValidation (isValidOutputName)
 
 data TranscriptReadError
   = InvalidTranscriptIdentifier
@@ -60,7 +59,4 @@ readTranscriptMarkdown filename
         pure $ either (Left <<< TranscriptReadFailure <<< message) Right readResult
 
 isValidTranscriptFilename :: String -> Boolean
-isValidTranscriptFilename filename =
-  case regex """^[a-z]{1,5}_[0-9]*[A-Z][a-zA-Z0-9]*$""" noFlags of
-    Left _ -> false
-    Right r -> test r filename
+isValidTranscriptFilename = isValidOutputName

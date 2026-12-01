@@ -83,8 +83,6 @@ value ClipRequest {
 -- One validation contract, defined once in the shared module and used by
 -- both the processing service and the web UI (see minsi-ui.allium). Neither
 -- side may loosen or tighten it on its own.
--- known divergence: the checks are not defined once yet; the service and the
--- UI each carry their own (and differing) copies of these rules.
 contract SharedClipValidation {
     is_valid_output_name: (name: String) -> Boolean
     is_valid_playback_speed: (speed: Decimal) -> Boolean
@@ -273,10 +271,6 @@ default KnownArtist xah_lee = { name: "Xah Lee", prefix: "xah_", cover_available
 
 -- Local video upload -------------------------------------------------------
 
--- known divergence: the service currently accepts an upload while the job
--- for that output name is pending, overwriting its status.
--- known divergence: non-mp4 uploads cannot be processed; the file is saved
--- as "<base>_uploaded<ext>" while video extraction expects an .mp4 copy.
 rule UploadLocalVideo {
     when: UploadLocalVideo(client, file_name)
     requires: is_safe_file_name(file_name)
@@ -314,9 +308,6 @@ rule UploadLocalVideo {
         -- record of what the files on disk were produced for).
 }
 
--- known divergence: the service uses the client-supplied original file name
--- unchecked to build the saved path (UploadController.purs, lines 50-61),
--- which allows path traversal.
 rule UploadRejectedUnsafeFileName {
     when: UploadLocalVideo(client, file_name)
     requires: not is_safe_file_name(file_name)
@@ -331,9 +322,6 @@ rule UploadRejectedUnsafeFileName {
 
 -- Clip request submission ----------------------------------------------------
 
--- known divergence: the service currently checks only the output name
--- length (not the prefix_Name pattern) and clamps playback speed into range
--- instead of rejecting it.
 rule SubmitClipRequest {
     when: SubmitClipRequest(client, request)
 
@@ -388,12 +376,6 @@ rule SubmitClipRequest {
 -- diff is taken against the request the files on disk were produced for
 -- (job.produced_request), never against a request that was accepted but did
 -- not complete, so media made for a different request is never reused.
--- known divergence: the service plans from the request diff alone and never
--- checks that skipped stages' outputs exist; it also diffs against the
--- latest accepted request even when that run failed.
--- known divergence: a speed-only change currently skips re-extraction, so
--- normalisation, audio shift and speed are applied on top of the previous
--- clip (speed and shift compound; speed back to 1 keeps the old speed).
 rule PlanClipPipeline {
     when: ClipPipelineRequested(job, previous, request)
 
@@ -455,8 +437,6 @@ rule ClipPipelineEntersStage {
     ensures: job.stage = stage
 }
 
--- known divergence: transcript lines that start with an emphasis marker are
--- currently not capitalised (the marker is treated as the first character).
 rule ClipPipelineSucceeds {
     when: ClipPipelineCompleted(engine, job)
     requires: job.status = pending
@@ -499,9 +479,6 @@ rule ClipPipelineSucceeds {
         -- Every media output carries "Minsi-<version>" as encoder metadata.
 }
 
--- known divergence: exceptions thrown inside the GIF and transcript stages
--- escape the failure handling and leave the job pending forever.
--- known divergence: a failing stage does not remove its partial output.
 rule ClipPipelineFails {
     when: ClipPipelineStageFailed(engine, job, stage, reason)
     requires: job.status = pending
@@ -536,9 +513,6 @@ rule FetchTranscript {
 
 -- Output download --------------------------------------------------------------
 
--- known divergence: outputs are currently served as plain static files, so a
--- missing output gets the generic not-found page rather than an error the UI
--- can report.
 rule DownloadOutput {
     when: DownloadOutput(client, output_name, kind)
     let file = OutputFile{output_name: output_name, kind: kind}
@@ -628,9 +602,6 @@ rule CheckForUpdate {
 
 -- Reset ----------------------------------------------------------------------
 
--- known divergence: a pipeline still running when reset happens re-creates
--- its job when it finishes (the final status write inserts instead of
--- updating), so reset does not start completely fresh.
 rule ResetEverything {
     when: ResetEverything(client)
     ensures:
@@ -657,11 +628,6 @@ rule ResetEverything {
 
 -- Retention --------------------------------------------------------------------
 
--- known divergence: the sweep currently deletes files only and leaves the
--- job (e.g. still reported succeeded, and reusable by incremental planning).
--- known divergence: file age is measured from the file's creation (birth)
--- time instead of its last modification time, so a file rewritten by a
--- recent run can be deleted early.
 rule OutputFileExpires {
     when: file: OutputFile.is_expired
     let job = Job{output_name: file.output_name}

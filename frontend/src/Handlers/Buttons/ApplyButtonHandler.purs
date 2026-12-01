@@ -10,7 +10,7 @@ import Prelude
 import Dom.HTMLTitle (setNormalTitle, setWIPTitle)
 import Components.HtmlComponents (HtmlComponents, loadComponents)
 import Components.HtmlComponents.Lenses (_applyButton, _pageTitle, _resultAudio, _resultVideo, _subtitleRowTemplate, _subtitleTable, _uploadLocalFile, _videoSource)
-import Components.HtmlIdAndClasses (loadingModalId, videoSourceId)
+import Components.HtmlIdAndClasses (applyId, loadingModalId, videoSourceId)
 import Components.HtmlVisualElements (showHiddenElements)
 import Components.LoadingModal (loadingModalExtraContentRotation)
 import Components.Modal (hideModal, showModal)
@@ -19,6 +19,7 @@ import Data.Array (dropWhile)
 import Data.Either (either)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
+import Data.String (joinWith)
 import Data.String.CodeUnits (fromCharArray, toCharArray)
 import Data.Tuple (fst, snd)
 import Domain.ProcessStatus (ProcessStatus(..))
@@ -33,7 +34,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorHandlerL
 import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
 import Handlers.Subtitles.SubtitleMaxValues (setSubtitleTableMaxValues)
 import MinsiErrors (MinsiError(..), throwMinsiError)
-import Model.State.State (Source(..), State(..), isLocalFile)
+import Model.State.State (Source(..), State(..), isLocalFile, validateState)
 import Model.State.StateFromHtml (getCurrentState)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
@@ -55,6 +56,8 @@ applyButtonEventListener :: Event -> Effect Unit
 applyButtonEventListener _ = genericErrorsHandler $ do
   stateComponents <- getCurrentState
   let state = fst stateComponents
+  -- Same shared validation the service runs, so its rejections surface as a standard error here.
+  either (throwMinsiError <<< InvalidInput applyId <<< joinWith "; ") (const (pure unit)) (validateState state)
   let components = snd stateComponents
   let uploadLocalFileInput = view _uploadLocalFile components
   let pageTitle = view _pageTitle components

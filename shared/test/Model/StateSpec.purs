@@ -51,6 +51,21 @@ spec = do
     it "rejects empty artist" $ liftEffect $ do
       let state = mkValidState { artist: "", title: "Valid title" }
       isLeft (validateState state) `shouldEqual` true
+    it "rejects a filename without the prefix_Name pattern" $ liftEffect $ do
+      isLeft (validateState (withState _ { filename = "nopattern" })) `shouldEqual` true
+    it "rejects playback speed out of range instead of clamping" $ liftEffect $ do
+      isLeft (validateState (withState _ { loopbackSpeed = 0.1 })) `shouldEqual` true
+      isLeft (validateState (withState _ { loopbackSpeed = 4.1 })) `shouldEqual` true
+    it "accepts playback speed at the boundaries" $ liftEffect $ do
+      isRight (validateState (withState _ { loopbackSpeed = 0.25 })) `shouldEqual` true
+      isRight (validateState (withState _ { loopbackSpeed = 4.0 })) `shouldEqual` true
+    it "rejects reverse loop together with subtitles" $ liftEffect $ do
+      let subs = buildSubtitle [ DurationRange { start: Milliseconds 0.0, end: Milliseconds 500.0 } ]
+      isLeft (validateState (withState _ { reverseLoop = true, subtitles = subs })) `shouldEqual` true
+
+withState :: ({ cutVideo :: DurationRange, source :: Source, filename :: String, reverseLoop :: Boolean, loopbackSpeed :: Number, uploadLocalFile :: Boolean, artist :: String, title :: String, subtitles :: Array Subtitle, shiftVideoSync :: Milliseconds } -> { cutVideo :: DurationRange, source :: Source, filename :: String, reverseLoop :: Boolean, loopbackSpeed :: Number, uploadLocalFile :: Boolean, artist :: String, title :: String, subtitles :: Array Subtitle, shiftVideoSync :: Milliseconds }) -> State
+withState f = case mkValidState { artist: "Xah Lee", title: "Valid title" } of
+  State r -> State (f r)
 
 buildSubtitle :: Array DurationRange -> Array Subtitle
 buildSubtitle ranges =

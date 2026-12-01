@@ -5,11 +5,13 @@ import Prelude
 import Components.HtmlIdAndClasses (cutEndClockId, cutEndId, cutRangeSummaryId, cutStartClockId, cutStartId)
 import Conversion.Time (formatClock)
 import Data.Foldable (traverse_)
+import Data.Int (floor)
 import Data.Maybe (Maybe)
 import Data.Tuple (Tuple(..))
 import Data.Number (isNaN)
 import Dom.Window (getDocument)
 import Effect (Effect)
+import Validations.ClipValidation (isValidRange, minRangeGapMs)
 import Web.DOM.Element (classList, toNode)
 import Web.DOM.DOMTokenList as DTL
 import Web.DOM.Node (setTextContent)
@@ -57,12 +59,12 @@ isComparable :: Number -> Number -> Boolean
 isComparable start end = not (isNaN start) && not (isNaN end)
 
 isInvalidRange :: Number -> Number -> Boolean
-isInvalidRange start end = isComparable start end && end <= start
+isInvalidRange start end = isComparable start end && not (isValidRange start end)
 
 summaryText :: Number -> Number -> String
 summaryText start end
   | not (isComparable start end) = ""
-  | isInvalidRange start end = "⚠ End must be after Start"
+  | isInvalidRange start end = "⚠ End must be more than " <> show (floor minRangeGapMs) <> " ms after Start"
   | otherwise = "Clip length: " <> formatClock (end - start)
 
 setEndInvalid :: Boolean -> NonElementParentNode -> Effect Unit

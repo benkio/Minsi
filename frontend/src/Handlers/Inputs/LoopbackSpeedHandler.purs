@@ -10,18 +10,13 @@ import Effect (Effect)
 import Effect.Console (log)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import MinsiErrors (MinsiError(..), throwMinsiError)
+import Validations.ClipValidation (isValidPlaybackSpeed, maxPlaybackSpeed, minPlaybackSpeed)
 import Validations.Number (valueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
 import Web.HTML.HTMLInputElement as HI
-
-loopbackMaxValue :: Number
-loopbackMaxValue = 4.0
-
-loopbackMinValue :: Number
-loopbackMinValue = 0.25
 
 setLoopbackSpeedHandler :: Effect Unit
 setLoopbackSpeedHandler = genericErrorsHandler $ do
@@ -38,11 +33,11 @@ loopbackSpeedListener :: HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> 
 loopbackSpeedListener loopbackSpeed uploadLocalFile _ = genericErrorsHandler do
   loopbackValue <- valueAsNumber loopbackSpeedId loopbackSpeed
   when
-    (loopbackValue > loopbackMaxValue || loopbackValue < 0.0)
+    (not (isValidPlaybackSpeed loopbackValue))
     ( throwMinsiError
         ( InvalidInput
             loopbackSpeedId
-            ("[LoopbackSpeedHandler] LoopbackSpeed value out of range (" <> show loopbackMinValue <> " - " <> show loopbackMaxValue <> "): " <> show loopbackValue)
+            ("[LoopbackSpeedHandler] LoopbackSpeed value out of range (" <> show minPlaybackSpeed <> " - " <> show maxPlaybackSpeed <> "): " <> show loopbackValue)
         )
     )
   log "[LoopbackSpeedHandler] set the uploadLocalFile to true"
