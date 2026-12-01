@@ -1,0 +1,785 @@
+-- allium: 3
+-- minsi-ui.allium
+--
+-- Scope: user-visible behaviour of the Minsi web UI (single page).
+-- Includes: the clip form and its live validation, the Apply flow (upload,
+--   submit, progress, results), subtitle table editing, result preview
+--   helpers, export/import of the form, downloads, transcript copy, reset,
+--   start-up checks, and outcome reporting (toasts, blocking dialog, log).
+-- Excludes:
+--   - Layout, styling, Bootstrap widgets, accessibility markup details
+--   - The YouTube embed player mechanics
+--   - The rotating "historical event" trivia shown in the loading dialog
+--   - Processing semantics (see minsi.allium)
+
+use "./minsi.allium" as core
+
+------------------------------------------------------------
+-- Given
+------------------------------------------------------------
+
+given {
+    form: ClipForm
+}
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+-- The person using the page. There is no authentication.
+external entity User {}
+
+-- The browser and the processing service as seen from the page: they
+-- answer asynchronous requests (clipboard writes, transcript fetches,
+-- rejected requests).
+external entity Platform {}
+
+------------------------------------------------------------
+-- Enumerations
+------------------------------------------------------------
+
+enum ErrorKind {
+    element_not_found
+    | clipboard_unavailable
+    | missing_dependencies
+    | out_of_date
+    | invalid_input
+    | json_parsing
+    | error_response
+    | compute_failed
+    | status_timeout
+    | output_missing
+}
+
+enum ToastKind { success | error | critical }
+
+
+------------------------------------------------------------
+-- Entities and Variants
+------------------------------------------------------------
+
+-- The single editing form on the page.
+entity ClipForm {
+    output_name: String
+    source_kind: core/SourceKind
+    video_url: String
+    local_file_chosen: Boolean
+    cut: core/MediaRange
+    cut_end_is_automatic: Boolean   -- End was filled from the video length, not by the user
+    reverse_loop: Boolean
+    playback_speed: Decimal
+    audio_shift_ms: Integer
+    artist: String
+    title: String
+    needs_upload: Boolean           -- "upload local file" flag sent with the request
+    results_visible: Boolean
+    subtitles_panel_visible: Boolean
+    result_position_ms: Integer     -- playback position of the result preview
+    result_duration_ms: Integer
+    preview_position_ms: Integer    -- playback position of the source preview
+
+    subtitle_rows: SubtitleRow with form = this
+
+    -- Range, output name and playback speed checks are the shared
+    -- core/SharedClipValidation predicates, the same ones the service uses.
+    output_name_valid: is_valid_output_name(output_name)
+    is_valid: output_name_valid and form_is_valid(this)
+    -- known divergence: the summary currently warns only when End <= Start,
+    -- not with the same 100 ms gap the form validation requires.
+    cut_summary: if not is_valid_range(cut.start_ms, cut.end_ms): "End must be after Start" else: clock(cut.length_ms)
+}
+
+-- One row of the subtitle table. rank 0 is the top row.
+entity SubtitleRow {
+    form: ClipForm
+    rank: Integer
+    start_ms: Integer
+    end_ms: Integer
+    text: String
+    font: core/Font
+    color: core/SubtitleColor
+    font_size: Integer
+    screen_position: core/ScreenPosition
+
+    timing_valid: is_valid_range(start_ms, end_ms)
+}
+
+-- One press of Apply, from upload/submit to outcome.
+entity ApplyRun {
+    output_name: String
+    status: uploading | computing | succeeded | failed
+    started_at: Timestamp
+    polling_started_at: Timestamp when status = computing   -- when status polling began
+
+    transitions status {
+        uploading -> computing
+        uploading -> failed
+        computing -> succeeded
+        computing -> failed
+        terminal: succeeded, failed
+    }
+}
+
+entity Toast {
+    kind: ToastKind
+    message: String
+    sticky: Boolean
+    shown_at: Timestamp
+}
+
+-- A problem detected by the page or reported by the service.
+entity RaisedError {
+    kind: ErrorKind
+    message: String
+
+    severity: if kind in { missing_dependencies, out_of_date }: fatal
+        else if kind in { element_not_found, clipboard_unavailable, json_parsing, error_response, compute_failed, status_timeout }: critical
+        else: standard
+}
+
+-- Modal dialog used for fatal problems (outdated version, missing tools).
+-- It never auto-hides: it stays until dismissed (or, where not dismissible,
+-- for the rest of the session).
+-- known divergence: the dialog currently auto-hides after 5 seconds.
+entity BlockingDialog {
+    message: String
+    shown_at: Timestamp
+}
+
+-- Transient entry in the on-page "MINSI LOG" box; while present the box is
+-- highlighted as an error and a complaint sound plays.
+entity LogEntry {
+    message: String
+    shown_at: Timestamp
+}
+
+-- Read-only text dialog used for exported state and copied transcripts.
+entity TextDialog {
+    content: String
+    shown_at: Timestamp
+}
+
+------------------------------------------------------------
+-- Config
+------------------------------------------------------------
+
+config {
+    toast_autohide: Duration = 5.seconds
+    log_entry_lifetime: Duration = 5.seconds
+    text_dialog_autohide: Duration = 5.seconds
+    loading_dialog_linger: Duration = 1.second
+    status_polling_timeout: Duration = 150.seconds   -- deliberately generous
+    new_row_start_offset_ms: Integer = 100
+    new_row_end_offset_ms: Integer = 201
+    seek_step_ms: Integer = 500
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+-- Outcome reporting ------------------------------------------------------------
+
+rule ReportError {
+    when: error: RaisedError.created
+    ensures:
+        if error.severity = fatal:
+            BlockingDialog.created(message: error.message, shown_at: now)
+        else if error.severity = critical:
+            Toast.created(kind: critical, message: error.message, sticky: true, shown_at: now)
+            LogEntry.created(message: error.message, shown_at: now)
+        else:
+            Toast.created(kind: error, message: error.message, sticky: false, shown_at: now)
+            LogEntry.created(message: error.message, shown_at: now)
+
+    @guidance
+        -- Messages may contain several lines; lines that are http(s) URLs are
+        -- rendered as links. If a toast cannot be shown the log entry is still
+        -- written. Error toasts are announced assertively, success toasts
+        -- politely.
+}
+
+rule ToastAutoHides {
+    when: toast: Toast.shown_at + config.toast_autohide <= now
+    requires: not toast.sticky
+    ensures: not exists toast
+}
+
+rule DismissToast {
+    when: DismissToast(user, toast)
+    ensures: not exists toast
+}
+
+rule LogEntryFades {
+    when: entry: LogEntry.shown_at + config.log_entry_lifetime <= now
+    ensures: not exists entry
+}
+
+rule TextDialogAutoHides {
+    when: dialog: TextDialog.shown_at + config.text_dialog_autohide <= now
+    ensures: not exists dialog
+}
+
+-- Start-up ---------------------------------------------------------------------
+
+rule PageOpened {
+    when: PageOpened(user)
+    ensures:
+        form.source_kind = web_url
+        form.video_url = ""
+    ensures: StartupChecksRequested(user: user)
+
+    @guidance
+        -- Both start-up checks always run: the update check first, then the
+        -- dependency check. An outdated version does not stop the dependency
+        -- check, and both problems are reported when both occur.
+        -- known divergence: the checks are currently chained so that an
+        -- outdated-version error skips the dependency check.
+        -- Leaving the page asks the browser for a "close the window?"
+        -- confirmation.
+}
+
+rule OutdatedVersionReported {
+    when: report: core/UpdateReport.created
+    requires: report.update_available
+    ensures: RaisedError.created(
+        kind: out_of_date,
+        message: outdated_message(report.current_version, report.latest_version)
+    )
+}
+
+rule MissingDependenciesReported {
+    when: report: core/DependencyReport.created
+    requires: not report.all_present
+    ensures: RaisedError.created(kind: missing_dependencies, message: list_of(report.missing))
+}
+
+-- Source selection -------------------------------------------------------------
+
+rule VideoUrlEntered {
+    when: VideoUrlEntered(user, url)
+    requires: is_supported_video_url(url)
+    let start_ms = url_start_time_ms(url)
+    ensures:
+        form.video_url = url
+        form.cut.start_ms = start_ms
+    ensures:
+        if form.cut_end_is_automatic:
+            form.cut.end_ms = video_length_ms(url)
+    ensures: SourcePreviewShown(user: user, url: url, from_ms: start_ms)
+
+    @guidance
+        -- The preview embeds the video starting at the URL's t= offset.
+        -- End is replaced by the real video length only while it still holds
+        -- the page default or a previously auto-filled length; a value the
+        -- user picked is kept.
+}
+
+rule InvalidVideoUrlEntered {
+    when: VideoUrlEntered(user, url)
+    requires: not is_supported_video_url(url)
+    ensures: RaisedError.created(kind: invalid_input, message: url)
+}
+
+rule LocalFileChosen {
+    when: LocalFileChosen(user)
+    ensures:
+        form.local_file_chosen = true
+        form.needs_upload = true
+    ensures: SourcePreviewShown(user: user, url: "", from_ms: 0)
+}
+
+-- Field edits ------------------------------------------------------------------
+
+rule CutRangeEdited {
+    when: CutRangeEdited(user, range)
+    ensures: form.cut = range
+    ensures:
+        if is_valid_range(range.start_ms, range.end_ms):
+            form.needs_upload = true
+        else:
+            RaisedError.created(kind: invalid_input, message: "start >= end - 100")
+
+    @guidance
+        -- The summary under the inputs (clip length, or an inline
+        -- "End must be after Start" warning) refreshes on every change.
+}
+
+rule CutPointTakenFromPreview {
+    when: CutPointTakenFromPreview(user, which)
+    ensures:
+        if which = start:
+            form.cut.start_ms = form.preview_position_ms
+        else:
+            form.cut.end_ms = form.preview_position_ms
+            form.cut_end_is_automatic = false
+}
+
+rule OutputNameEdited {
+    when: OutputNameEdited(user, name)
+    ensures: form.output_name = name
+    ensures:
+        if is_valid_output_name(name):
+            form.needs_upload = true
+        else:
+            RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name")
+}
+
+rule ArtistEdited {
+    when: ArtistEdited(user, artist)
+    let known = core/KnownArtist{name: trim(artist)}
+    ensures: form.artist = artist
+    ensures:
+        if exists known:
+            form.output_name = known.prefix
+    ensures:
+        if trim(artist) = "" or not is_printable_latin(artist):
+            RaisedError.created(kind: invalid_input, message: "artist")
+}
+
+rule TitleEdited {
+    when: TitleEdited(user, title)
+    ensures: form.title = title
+    ensures:
+        if trim(title) = "" or not is_printable_latin(title):
+            RaisedError.created(kind: invalid_input, message: "title")
+}
+
+-- known divergence: the UI currently accepts speeds from 0 up to 4 (values
+-- below 0.25 are not rejected).
+rule PlaybackSpeedEdited {
+    when: PlaybackSpeedEdited(user, speed)
+    ensures: form.playback_speed = speed
+    ensures:
+        if not is_valid_playback_speed(speed):
+            RaisedError.created(kind: invalid_input, message: "LoopbackSpeed value out of range")
+        else:
+            form.needs_upload = true
+}
+
+rule AudioShiftEdited {
+    when: AudioShiftEdited(user, shift_ms)
+    ensures:
+        form.audio_shift_ms = shift_ms
+        form.needs_upload = true
+}
+
+-- known divergence: toggling reverse loop currently does not set the
+-- "upload local file" flag.
+rule ReverseLoopToggled {
+    when: ReverseLoopToggled(user, enabled)
+    ensures:
+        form.reverse_loop = enabled
+        form.needs_upload = true
+}
+
+-- Apply ------------------------------------------------------------------------
+
+rule ApplyRejectedInvalidForm {
+    when: Apply(user)
+    requires: not form.is_valid
+    ensures: RaisedError.created(kind: invalid_input, message: validation_errors(form))
+}
+
+rule ApplyStarted {
+    when: Apply(user)
+    requires: form.is_valid
+    let name = normalize_output_name(form.output_name)
+    ensures:
+        if form.needs_upload and form.source_kind = local_file:
+            ApplyRun.created(output_name: name, status: uploading, started_at: now)
+        else:
+            ApplyRun.created(output_name: name, status: computing, started_at: now, polling_started_at: now)
+
+    @guidance
+        -- Normalisation capitalises the part after a known prefix (or the
+        -- first character); artist and title are capitalised; subtitle text
+        -- is trimmed and upper-cased.
+        -- When uploading, the chosen file is sent named
+        -- "<output name><original extension>"; otherwise the request is
+        -- submitted straight away. A loading dialog (with sound) is shown and
+        -- the page title shows work in progress. The loading dialog is
+        -- non-closable and has no timer of its own: it stays until the run
+        -- reaches succeeded or failed (including the status polling timeout).
+        -- known divergence: the loading dialog currently auto-hides after
+        -- about 15 seconds while processing continues.
+        -- Ctrl/Cmd+Enter triggers Apply from anywhere on the page.
+}
+
+rule ApplyUploadConfirmed {
+    when: job: core/Job.status becomes local_file_uploaded
+    for run in ApplyRuns where output_name = job.output_name:
+        requires: run.status = uploading
+        ensures:
+            run.status = computing
+            run.polling_started_at = now
+            form.needs_upload = false
+
+    @guidance
+        -- Once uploaded, the clip request is submitted.
+}
+
+rule ApplySucceeded {
+    when: job: core/Job.status transitions_to succeeded
+    for run in ApplyRuns where output_name = job.output_name:
+        requires: run.status = computing
+        ensures:
+            run.status = succeeded
+            form.results_visible = true
+            form.subtitles_panel_visible = not form.reverse_loop
+        ensures:
+            for row in form.subtitle_rows:
+                SubtitleTimingCapped(row: row, max_ms: form.cut.length_ms)
+
+    @guidance
+        -- The result preview reloads the selected output (video, GIF or MP3)
+        -- bypassing the browser cache and the page scrolls to it. The
+        -- loading dialog closes loading_dialog_linger after the outcome.
+}
+
+rule ApplyFailed {
+    when: job: core/Job.status transitions_to failed
+    requires: job.status = failed
+    for run in ApplyRuns where output_name = job.output_name:
+        requires: run.status in { uploading, computing }
+        ensures: run.status = failed
+        ensures: RaisedError.created(kind: compute_failed, message: job.failure_reason)
+}
+
+-- known divergence: status polling currently has no overall timeout.
+rule ApplyStatusPollingTimesOut {
+    when: run: ApplyRun.polling_started_at + config.status_polling_timeout <= now
+    requires: run.status = computing
+    ensures: run.status = failed
+    ensures: RaisedError.created(kind: status_timeout, message: "Processing did not finish in time")
+
+    @guidance
+        -- Polling runs every 600 ms until the service reports success or
+        -- failure, or until this timeout ends the run with an error.
+}
+
+rule ApplyRejectedByService {
+    when: ServiceRejected(platform, run, message)
+    requires: run.status in { uploading, computing }
+    ensures: run.status = failed
+    ensures: RaisedError.created(kind: error_response, message: message)
+
+    @guidance
+        -- E.g. "Pending Computation" when the same output name is still
+        -- processing, or a bad request.
+}
+
+-- Subtitle table -----------------------------------------------------------------
+
+rule SubtitleTableEdited {
+    when: SubtitleTableEdited(user, edited_text_field)
+    requires: not edited_text_field
+    ensures:
+        if form.subtitle_rows.any(r => not r.timing_valid):
+            RaisedError.created(kind: invalid_input, message: "Subtitle row start >= end - 100")
+
+    @guidance
+        -- Typing subtitle text never triggers timing validation; timing and
+        -- style edits re-validate every row and report the first bad row.
+}
+
+rule AddSubtitleRow {
+    when: AddSubtitleRow(user)
+    let top = top_row(form.subtitle_rows)
+    ensures:
+        if exists top:
+            top.end_ms = form.result_position_ms
+            for r in form.subtitle_rows:
+                r.rank = r.rank + 1
+            SubtitleRow.created(
+                form: form,
+                rank: 0,
+                start_ms: form.result_position_ms + config.new_row_start_offset_ms,
+                end_ms: form.result_position_ms + config.new_row_end_offset_ms,
+                text: "",
+                font: top.font,
+                color: top.color,
+                font_size: top.font_size,
+                screen_position: top.screen_position
+            )
+        else:
+            BlankSubtitleRowAdded(form: form)
+
+    @guidance
+        -- Shortcut "=" (also inside the subtitle table).
+}
+
+rule RemoveSubtitleRow {
+    when: RemoveSubtitleRow(user, row)
+    ensures: not exists row
+}
+
+rule RemoveTopSubtitleRow {
+    when: RemoveTopSubtitleRow(user)
+    let top = top_row(form.subtitle_rows)
+    requires: exists top
+    ensures: not exists top
+
+    @guidance
+        -- Shortcut "-".
+}
+
+rule SortSubtitleRows {
+    when: SortSubtitleRows(user)
+    ensures:
+        for r in form.subtitle_rows:
+            r.rank = rank_by_start_descending(form.subtitle_rows, r)
+
+    @guidance
+        -- Latest start ends up at the top, matching where new rows are added.
+}
+
+rule SetTopSubtitleTime {
+    when: SetTopSubtitleTime(user, which)
+    let top = top_row(form.subtitle_rows)
+    requires: exists top
+    ensures:
+        if which = start:
+            top.start_ms = form.result_position_ms
+        else:
+            top.end_ms = form.result_position_ms
+
+    @guidance
+        -- Shortcuts "/" (start) and "\" (end).
+}
+
+-- Result preview helpers -----------------------------------------------------------
+
+rule TrimStartFromResult {
+    when: TrimStartFromResult(user)
+    let new_start = form.cut.start_ms + form.result_position_ms
+    ensures:
+        if is_valid_range(new_start, form.cut.end_ms):
+            form.cut.start_ms = new_start
+            form.needs_upload = true
+        else:
+            RaisedError.created(kind: invalid_input, message: "start >= end - 100")
+}
+
+rule TrimEndFromResult {
+    when: TrimEndFromResult(user)
+    let new_end = form.cut.end_ms - (form.result_duration_ms - form.result_position_ms)
+    ensures:
+        if is_valid_range(form.cut.start_ms, new_end):
+            form.cut.end_ms = new_end
+            form.needs_upload = true
+        else:
+            RaisedError.created(kind: invalid_input, message: "start >= end - 100")
+}
+
+rule CopyPlaybackPosition {
+    when: CopyPlaybackPosition(user)
+    ensures: ClipboardWriteRequested(text: position_text(form.result_position_ms))
+
+    @guidance
+        -- Shortcut "c". Space toggles playback; arrow keys seek by
+        -- seek_step_ms. These shortcuts are ignored while typing in a field.
+}
+
+-- Clipboard ------------------------------------------------------------------------
+
+rule ClipboardWriteSucceeds {
+    when: ClipboardWriteSucceeded(platform, text)
+    ensures: Toast.created(kind: success, message: "Copied to clipboard", sticky: false, shown_at: now)
+
+    @guidance
+        -- A failure to show this toast is not reported as a copy failure.
+}
+
+rule ClipboardWriteFails {
+    when: ClipboardWriteFailed(platform, reason)
+    ensures: RaisedError.created(kind: clipboard_unavailable, message: reason)
+}
+
+rule CopyTranscript {
+    when: CopyTranscript(user)
+    requires: form.is_valid
+    ensures: TranscriptRequested(user: user, output_name: form.output_name)
+}
+
+rule TranscriptArrived {
+    when: TranscriptArrived(platform, requested_name, markdown)
+    ensures:
+        if requested_name != form.output_name:
+            RaisedError.created(kind: invalid_input, message: "Selected transcript changed while copying. Please retry.")
+        else:
+            ClipboardWriteRequested(text: markdown)
+            TextDialog.created(content: markdown, shown_at: now)
+}
+
+-- Export / import -----------------------------------------------------------------
+
+rule ExportState {
+    when: ExportState(user)
+    requires: form.is_valid
+    ensures: TextDialog.created(content: request_json(form), shown_at: now)
+}
+
+rule ImportStateMalformed {
+    when: ImportState(user, json)
+    requires: not is_clip_request_json(json)
+    ensures: RaisedError.created(kind: json_parsing, message: json)
+}
+
+rule ImportState {
+    when: ImportState(user, json)
+    requires: is_clip_request_json(json)
+    requires: user_confirms("Importing replaces the current form values. Continue?")
+    ensures: FormReplacedFrom(form: form, json: json)
+    ensures:
+        form.results_visible = true
+        form.subtitles_panel_visible = not form.reverse_loop
+
+    @guidance
+        -- The result panels are revealed even when no outputs exist for the
+        -- imported output name; by design the user sees them empty and runs
+        -- Apply.
+        -- A local-file source cannot re-select the file: the form switches
+        -- to local-file mode with no file chosen.
+}
+
+-- Downloads ------------------------------------------------------------------------
+
+-- known divergence: the Download All handler is not wrapped by the global
+-- error handler, so an invalid form is currently not reported.
+rule DownloadAllRejectedInvalidForm {
+    when: DownloadAllOutputs(user)
+    requires: not form.is_valid
+    ensures: RaisedError.created(kind: invalid_input, message: validation_errors(form))
+}
+
+rule DownloadAllOutputs {
+    when: DownloadAllOutputs(user)
+    requires: form.is_valid
+    ensures:
+        for kind in { video, gif, audio, transcript }:
+            OutputDownloadStarted(output_name: form.output_name, kind: kind)
+
+    @guidance
+        -- Each download asks the service for the output (core
+        -- DownloadOutput), which rejects outputs that do not exist. All
+        -- Download All errors go through the global error handler.
+}
+
+-- known divergence: Download All currently triggers plain download links
+-- and cannot observe a missing output, so nothing is reported.
+rule DownloadOutputMissing {
+    when: OutputDownloadFailed(platform, output_name, message)
+    ensures: RaisedError.created(kind: output_missing, message: message)
+
+    @guidance
+        -- Reported like other standard errors: auto-hiding error toast,
+        -- MINSI log entry and complaint sound.
+}
+
+rule DownloadFullVideo {
+    when: DownloadFullVideo(user)
+    requires: form.is_valid
+    ensures:
+        if form.source_kind = web_url:
+            FullVideoDownloadStarted(video_id: video_id_of(form.video_url))
+        else:
+            RaisedError.created(kind: invalid_input, message: "Download Full supports URL sources only. Use Download All for local file results.")
+}
+
+-- Reset ----------------------------------------------------------------------------
+
+rule ResetRequested {
+    when: ResetRequested(user)
+    requires: user_confirms("Reset clears all in-memory jobs and status. Continue?")
+    ensures: ServiceResetRequested(user: user)
+
+    @guidance
+        -- The form is left as it is, and the result panels stay visible
+        -- even though their outputs were deleted; this is accepted.
+}
+
+-- known divergence: reset currently gives no feedback.
+rule ResetConfirmed {
+    when: ServiceResetConfirmed(platform)
+    ensures: Toast.created(kind: success, message: "Reset completed", sticky: false, shown_at: now)
+
+    @guidance
+        -- Feedback may be a success toast or an entry in the MINSI log;
+        -- either satisfies the requirement. The result panels are not
+        -- hidden by reset (intended).
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface Workbench {
+    facing user: User
+
+    exposes:
+        form.output_name
+        form.cut
+        form.cut_summary
+        form.needs_upload
+        form.results_visible
+        form.subtitles_panel_visible
+        form.subtitle_rows
+
+    provides:
+        PageOpened(user)
+        VideoUrlEntered(user, url)
+        LocalFileChosen(user)
+        CutRangeEdited(user, range)
+        CutPointTakenFromPreview(user, which)
+        OutputNameEdited(user, name)
+        ArtistEdited(user, artist)
+        TitleEdited(user, title)
+        PlaybackSpeedEdited(user, speed)
+        AudioShiftEdited(user, shift_ms)
+        ReverseLoopToggled(user, enabled)
+        Apply(user)
+        SubtitleTableEdited(user, edited_text_field)
+        AddSubtitleRow(user)
+        RemoveSubtitleRow(user, row)
+        RemoveTopSubtitleRow(user)
+        SortSubtitleRows(user)
+        SetTopSubtitleTime(user, which)
+        TrimStartFromResult(user) when form.results_visible
+        TrimEndFromResult(user) when form.results_visible
+        CopyPlaybackPosition(user)
+        CopyTranscript(user)
+        ExportState(user)
+        ImportState(user, json)
+        DownloadAllOutputs(user)
+        DownloadFullVideo(user)
+        ResetRequested(user)
+        DismissToast(user, toast)
+
+    @guarantee UploadFlagTracksExtractionInputs
+        -- The "upload local file" flag is set by exactly these edits:
+        -- choosing a local file, cut start/end edits, the result-preview
+        -- set-cut buttons, output name changes, audio shift, playback speed
+        -- and reverse-loop toggles. Artist, title, subtitle edits and URL
+        -- source changes do not set it. Only an output name change strictly
+        -- needs the file uploaded again (the service keeps the uploaded copy
+        -- by output name); the extra re-uploads on cut, speed and shift
+        -- edits are redundant but accepted.
+
+    @guarantee OutcomesAreAlwaysReported
+        -- Every failure surfaces as a blocking dialog (fatal), a sticky
+        -- critical toast plus log entry (critical) or an auto-hiding error
+        -- toast plus log entry (standard).
+}
+
+surface PlatformCallbacks {
+    facing platform: Platform
+
+    provides:
+        ServiceRejected(platform, run, message)
+        ClipboardWriteSucceeded(platform, text)
+        ClipboardWriteFailed(platform, reason)
+        TranscriptArrived(platform, requested_name, markdown)
+        ServiceResetConfirmed(platform)
+        OutputDownloadFailed(platform, output_name, message)
+}
