@@ -85,7 +85,10 @@ entity ClipForm {
     -- Range, output name and playback speed checks are the shared
     -- core/SharedClipValidation predicates, the same ones the service uses.
     output_name_valid: is_valid_output_name(output_name)
-    is_valid: output_name_valid and form_is_valid(this)
+    -- Reverse loop and subtitles cannot be combined (the service rejects
+    -- such a request), so the form is invalid while both are present.
+    reverse_loop_conflict: reverse_loop and subtitle_rows.count > 0
+    is_valid: output_name_valid and not reverse_loop_conflict and form_is_valid(this)
     -- known divergence: the summary currently warns only when End <= Start,
     -- not with the same 100 ms gap the form validation requires.
     cut_summary: if not is_valid_range(cut.start_ms, cut.end_ms): "End must be after Start" else: clock(cut.length_ms)
@@ -266,6 +269,7 @@ rule VideoUrlEntered {
     requires: is_supported_video_url(url)
     let start_ms = url_start_time_ms(url)
     ensures:
+        form.source_kind = web_url
         form.video_url = url
         form.cut.start_ms = start_ms
     ensures:
@@ -289,6 +293,7 @@ rule InvalidVideoUrlEntered {
 rule LocalFileChosen {
     when: LocalFileChosen(user)
     ensures:
+        form.source_kind = local_file
         form.local_file_chosen = true
         form.needs_upload = true
     ensures: SourcePreviewShown(user: user, url: "", from_ms: 0)
@@ -383,10 +388,21 @@ rule ReverseLoopToggled {
 
 -- Apply ------------------------------------------------------------------------
 
+-- known divergence: the UI does not run the shared reverse-loop/subtitles
+-- check, so the request reaches the service, which answers a bad request
+-- shown as a critical error_response instead of this standard error.
 rule ApplyRejectedInvalidForm {
     when: Apply(user)
     requires: not form.is_valid
     ensures: RaisedError.created(kind: invalid_input, message: validation_errors(form))
+
+    @guidance
+        -- A form with reverse loop enabled and at least one subtitle row is
+        -- invalid ("Reverse loop cannot be combined with subtitles"), so a
+        -- request carrying both is never submitted. Apply sends the subtitle
+        -- rows as they are; it never silently drops them. The subtitles panel
+        -- is hidden while reverse loop is on, but existing rows stay and must
+        -- be removed (or reverse loop switched off) before Apply is accepted.
 }
 
 rule ApplyStarted {
@@ -667,6 +683,9 @@ rule ImportState {
     requires: user_confirms("Importing replaces the current form values. Continue?")
     ensures: FormReplacedFrom(form: form, json: json)
     ensures:
+        form.source_kind = source_kind_of(json)
+        form.local_file_chosen = false
+    ensures:
         form.results_visible = true
         form.subtitles_panel_visible = not form.reverse_loop
 
@@ -675,7 +694,7 @@ rule ImportState {
         -- imported output name; by design the user sees them empty and runs
         -- Apply.
         -- A local-file source cannot re-select the file: the form switches
-        -- to local-file mode with no file chosen.
+        -- to local-file mode with no file chosen (the effect above).
 }
 
 -- Downloads ------------------------------------------------------------------------

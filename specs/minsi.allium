@@ -155,7 +155,12 @@ enum Dependency { ffmpeg | yt_dlp | fc_list | impact_font | arial_black_font }
 entity Job {
     output_name: String
     status: pending | succeeded | local_file_uploaded | failed
-    request: ClipRequest?           -- absent when only a local file was uploaded
+    request: ClipRequest?           -- latest accepted request; absent when only a local file was uploaded
+    -- The request the files currently on disk were produced for. Set only when
+    -- a run succeeds; cleared when a run fails, when a file is uploaded and
+    -- when the job is forgotten, because the files may then be a mix of
+    -- different requests or belong to an older source.
+    produced_request: ClipRequest?
     stage: PipelineStage when status = pending
     failure_reason: String when status = failed
 
@@ -282,6 +287,7 @@ rule UploadLocalVideo {
         if exists job:
             job.status = local_file_uploaded
             job.request = null
+            job.produced_request = null
         else:
             Job.created(output_name: output_name, status: local_file_uploaded)
 
@@ -291,7 +297,8 @@ rule UploadLocalVideo {
         -- An upload without a file is rejected. An upload for an output
         -- name whose job is still pending is rejected with an error.
         -- The uploaded copy is the new source for that output name, so the
-        -- next run re-extracts (the upload clears the job's request).
+        -- next run re-extracts (the upload clears the job's request and the
+        -- record of what the files on disk were produced for).
 }
 
 -- known divergence: the service uses the client-supplied original file name
@@ -333,7 +340,7 @@ rule SubmitClipRequest {
 
     ensures:
         if exists job:
-            ClipPipelineRequested(job: job, previous: job.request, request: request)
+            ClipPipelineRequested(job: job, previous: job.produced_request, request: request)
             job.status = pending
             job.stage = starting
             job.request = request
@@ -363,9 +370,13 @@ rule SubmitClipRequest {
 -- existing output is assumed correct (see the NoPartialStageOutput
 -- guarantee), a missing one is recomputed together with every stage after
 -- it. Skipping is an optimisation: the outputs must always equal a fresh
--- computation from the source for the requested parameters.
+-- computation from the source for the requested parameters. The request
+-- diff is taken against the request the files on disk were produced for
+-- (job.produced_request), never against a request that was accepted but did
+-- not complete, so media made for a different request is never reused.
 -- known divergence: the service plans from the request diff alone and never
--- checks that skipped stages' outputs exist.
+-- checks that skipped stages' outputs exist; it also diffs against the
+-- latest accepted request even when that run failed.
 -- known divergence: a speed-only change currently skips re-extraction, so
 -- normalisation, audio shift and speed are applied on top of the previous
 -- clip (speed and shift compound; speed back to 1 keeps the old speed).
@@ -396,9 +407,12 @@ rule PlanClipPipeline {
     )
 
     @guidance
-        -- previous is the job's last request whatever that run's outcome
-        -- was; a failed run needs no special handling because its failing
-        -- stage left no output and is therefore recomputed.
+        -- previous is the request the existing files were produced for. It
+        -- is absent after a failed run (even one that failed at the very
+        -- first stage with earlier files still in place), after an upload
+        -- and after expiry, so the next run recomputes everything from
+        -- extraction; a retry therefore never mixes files made for
+        -- different requests.
         -- Any change to a parameter that shapes the clip video (source, cut,
         -- audio shift, reverse loop, playback speed) re-runs the pipeline
         -- from video extraction, so speed and shift never compound and
@@ -439,6 +453,7 @@ rule ClipPipelineSucceeds {
     ensures:
         job.status = succeeded
         job.stage = null
+        job.produced_request = request
     ensures:
         for kind in { video, audio, gif, transcript }:
             OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
@@ -476,9 +491,13 @@ rule ClipPipelineFails {
         job.status = failed
         job.stage = null
         job.failure_reason = reason
+        job.produced_request = null
 
     @guidance
         -- The first failing stage stops the run; later stages do not run.
+        -- Files left by earlier stages (or by a previous request, when the
+        -- run failed before producing anything) are not trusted afterwards:
+        -- clearing produced_request makes the next run start from scratch.
         -- The failing stage removes any partial output it wrote to its own
         -- file, so a half-processed clip is never assumed correct later.
         -- MP3 extraction and GIF creation fail when they exceed
