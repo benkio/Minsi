@@ -9,7 +9,7 @@ import Data.Traversable (traverse_)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
-import Effect.Exception (message)
+import Effect.Exception (Error, message)
 import Node.ChildProcess.Types (Exit(..))
 import Node.Library.Execa (ExecaResult)
 
@@ -46,10 +46,17 @@ exceptTMultiple label affs = do
   traverse_ (checkExecaResult label) steps
 
 -- | Run a stage that rewrites its output in place. On success (zero exit) run
--- | `commit`; on a failed exit or a thrown error run `discard`, so a failing
--- | stage never leaves partial output behind, and rethrow.
+-- | `commit`; on a failed exit, a thrown error, or an error thrown by `commit`
+-- | itself run `discard`, so a failing stage never leaves partial output
+-- | behind, and rethrow.
 inPlaceStage :: Effect Unit -> Effect Unit -> Aff ExecaResult -> Aff ExecaResult
 inPlaceStage onSuccess onFailure run = do
-  result <- run `catchError` (\e -> liftEffect onFailure *> throwError e)
-  liftEffect $ if isSuccessExit result.exit then onSuccess else onFailure
+  result <- run `catchError` discardAndRethrow
+  if isSuccessExit result.exit then
+    liftEffect onSuccess `catchError` discardAndRethrow
+  else
+    liftEffect onFailure
   pure result
+  where
+  discardAndRethrow :: forall a. Error -> Aff a
+  discardAndRethrow e = liftEffect onFailure *> throwError e

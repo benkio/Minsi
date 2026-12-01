@@ -222,7 +222,7 @@ spec = do
         `shouldEqual` planStages (Just base) (withState _ { loopbackSpeed = 2.0 })
 
     it "recomputes everything for an identical request when the output file is missing" $
-      planStagesWithOutputs missing (Just base) (withState _ { reverseLoop = true, loopbackSpeed = 2.0 })
+      planStagesWithOutputs missing (Just looped) looped
         `shouldEqual` { cutDownload: true, audioNormalization: true, loopbackSpeed: true, loop: true }
 
     it "recomputes from extraction on a first run regardless of outputs" $
