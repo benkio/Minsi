@@ -10,6 +10,7 @@ import Data.Int (floor)
 import Data.Validation.Semigroup (validation)
 import Effect (Effect)
 import Effect.Console (log)
+import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import MinsiErrors (MinsiError(..), throwMinsiError)
@@ -48,7 +49,7 @@ setResultCutStartButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErro
   let newStart = start + (currentTime * 1000.0)
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
-    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newStart)) cutStart)
+    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newStart)) cutStart *> refreshCutRangeSummary)
     (durationRangeValidation cutStartId newStart end)
 
 setResultCutEndButtonEvL :: HTMLMediaElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
@@ -63,5 +64,5 @@ setResultCutEndButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErrors
     newEnd = end - (remainingTime * 1000.0)
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
-    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newEnd)) cutEnd)
+    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newEnd)) cutEnd *> refreshCutRangeSummary)
     (durationRangeValidation cutEndId start newEnd)

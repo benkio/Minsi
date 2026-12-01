@@ -2,7 +2,7 @@ module Test.Conversion.TimeSpec where
 
 import Prelude
 
-import Conversion.Time (formatToMaxSixDigits, millisToString, millisecondsToSecondsString, secondsToMillisText, secondsToString)
+import Conversion.Time (formatClock, formatToMaxSixDigits, millisToString, millisecondsToSecondsString, secondsToMillisText, secondsToString)
 import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds(..))
 import Test.Spec (Spec, describe, it)
@@ -95,3 +95,12 @@ spec = do
 
     it "does not emit a negative position" do
       secondsToMillisText (-1.0) `shouldEqual` "0"
+
+  describe "formatClock" do
+    it "formats milliseconds as mm:ss.mmm" do
+      formatClock 0.0 `shouldEqual` "00:00.000"
+      formatClock 100000.0 `shouldEqual` "01:40.000"
+      formatClock 83500.0 `shouldEqual` "01:23.500"
+
+    it "does not emit a negative time" do
+      formatClock (-5.0) `shouldEqual` "00:00.000"

@@ -1,6 +1,7 @@
 module Model.State.StateToHtml where
 
 import Prelude
+import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 
 import Components.HTMLTableElement (setRows)
 import Dom.HTMLTableRowElement (setTableCellValue)
@@ -50,6 +51,7 @@ applyCutVideoToHtml :: DurationRange -> HtmlInputs -> Effect Unit
 applyCutVideoToHtml (DurationRange { start: startMs, end: endMs }) (HtmlInputs { cutStart, cutEnd }) = do
   HI.setValue (millisecondsInputString startMs) cutStart
   HI.setValue (millisecondsInputString endMs) cutEnd
+  refreshCutRangeSummary
 
 applySourceToHtml :: Source -> HtmlInputs -> Effect Unit
 applySourceToHtml source inputs@(HtmlInputs { youtubeUrl }) =
