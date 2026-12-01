@@ -2,12 +2,16 @@ module Handlers.Global.ErrorHandlers where
 
 import Prelude
 
+import Components.Toast (showCriticalToast, showErrorToast)
 import Dom.HTMLCollection (swapClasses)
 import Dom.HTMLComponentsLoader (loadHtmlElementClass)
 import Components.HtmlComponents (loadDiv)
-import Components.HtmlIdAndClasses (minsiBlockingModalId, minsiErrorModalContentId, minsiErrorModalId, minsiLogBoxClass, minsiLogId, minsiLogTitleId)
+import Dom.Window (getDocument)
+import Web.HTML.HTMLDivElement (toElement, toNode)
+import Web.HTML.HTMLLIElement as LIH
+import Web.HTML.HTMLUListElement as ULH
+import Components.HtmlIdAndClasses (minsiBlockingModalId, minsiLogBoxClass, minsiLogId, minsiLogTitleId)
 import Components.Modal (setBlockingModalBody, showModal)
-import Dom.Window (getDocument, raiseErrorAlert)
 import Control.Monad.Error.Class (catchError, class MonadError)
 import Data.Either (Either, either)
 import Data.Maybe (Maybe(..), isJust, maybe)
@@ -27,14 +31,11 @@ import Web.DOM.Node (Node, appendChild, removeChild, setTextContent)
 import Web.HTML (window)
 import Web.HTML.HTMLAnchorElement as HA
 import Web.HTML.HTMLAudioElement as HAE
-import Web.HTML.HTMLDivElement (toElement, toNode)
 import Web.HTML.HTMLDivElement as HD
 import Web.HTML.HTMLDocument (toDocument)
 import Web.HTML.HTMLHyperlinkElementUtils (setHref)
-import Web.HTML.HTMLLIElement as LIH
 import Web.HTML.HTMLMediaElement as HME
 import Web.HTML.HTMLParagraphElement as HP
-import Web.HTML.HTMLUListElement as ULH
 import Web.HTML.Window (document)
 
 minsiComplains :: String
@@ -59,10 +60,10 @@ genericErrorHandlerLogic e =
     handleError =
       case getErrorSeverity e of
         Fatal -> liftEffect (showMinsiBlockingErrorDialog errorMessage)
-        Critical -> liftEffect (showMinsiErrorDialog errorMessage)
-        Standard -> liftEffect (writeToMinsiLog errorMessage)
+        Critical -> liftEffect (showCriticalToast errorMessage *> writeToMinsiLog errorMessage)
+        Standard -> liftEffect (showErrorToast false errorMessage *> writeToMinsiLog errorMessage)
   in
-    liftEffect (log errorMessage) *> catchError handleError (const (liftEffect (raiseErrorAlert errorMessage)))
+    liftEffect (log errorMessage) *> catchError handleError (const (liftEffect (log ("Could not display error: " <> errorMessage))))
 
 writeToMinsiLog :: String -> Effect Unit
 writeToMinsiLog errorMessage = do
@@ -91,15 +92,6 @@ writeToMinsiLog errorMessage = do
     setTextContent "\x1F63A MINSI LOG \x1F63A" minsiLogTitleNode
     HME.pause minsiComplainsMediaEl
 
-showMinsiErrorDialog :: String -> Effect Unit
-showMinsiErrorDialog errorMessage = do
-  doc <- getDocument
-  minsiErrorModalContent <- loadDiv minsiErrorModalContentId doc
-  errorList <- createErrorList errorMessage
-  let minsiErrorModalContentNode = toNode minsiErrorModalContent
-  let errorListNode = E.toNode (ULH.toElement errorList)
-  appendChild errorListNode minsiErrorModalContentNode
-  showModal minsiErrorModalId (Just 5000)
 
 createErrorList :: String -> Effect ULH.HTMLUListElement
 createErrorList errorMessage = do

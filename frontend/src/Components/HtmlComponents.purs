@@ -4,7 +4,7 @@ import Prelude
 
 import Dom.HTMLComponentsLoader (loadHtmlElementClass, loadHtmlElementId)
 import Dom.HTMLElement (addClassToElement, removeClassFromElement)
-import Components.HtmlIdAndClasses (addSubtitleId, advancedOptionsToggleId, advancedOptionsToggleLabelId, applyId, artistId, clipboardOutputModalContentId, clipboardOutputModalCopyClipboardButtonId, clipboardOutputModalId, clipboardOutputModalTitleId, collapseAdvancedOptionsId, copyResultPositionButtonId, copyTranscriptButtonId, cutEndId, cutStartId, downloadAllButtonId, downloadFullButtonId, exportStateButtonId, importStateButtonId, importStateModalId, importStateModalImportButtonId, importStateModalTextareaId, importStateModalTitleId, inputSourceId, keyboardShortcutsButtonId, loadingModalExtraConentId, loadingModalId, localFileId, loopbackSpeedId, minsiErrorModalId, minsiLogBoxClass, minsiLogId, minsiLogTitleId, outputFilenameId, pageTitleId, playbackPositionResultMediaId, playbackPositionResultRowId, playbackPositionYoutubeId, resetButtonId, resultAudioId, resultPreviewId, resultVideoId, reverseLoopId, setCutEndButton, setCutStartButton, setResultCutEndButton, setResultCutStartButton, setSubtitleEndButtonId, setSubtitleStartButtonId, shiftVideoSyncId, sortSubtitlesId, subtitleRow, subtitleTableId, subtitlesRowId, titleId, uploadLocalFileId, videoRowId, videoSourceId, videoSourceRowId, youtubeUrlId)
+import Components.HtmlIdAndClasses (addSubtitleId, advancedOptionsToggleId, advancedOptionsToggleLabelId, applyId, artistId, clipboardOutputModalContentId, clipboardOutputModalCopyClipboardButtonId, clipboardOutputModalId, clipboardOutputModalTitleId, collapseAdvancedOptionsId, copyResultPositionButtonId, copyTranscriptButtonId, cutEndId, cutStartId, downloadAllButtonId, downloadFullButtonId, exportStateButtonId, importStateButtonId, importStateModalId, importStateModalImportButtonId, importStateModalTextareaId, importStateModalTitleId, inputSourceId, keyboardShortcutsButtonId, loadingModalExtraConentId, loadingModalId, localFileId, loopbackSpeedId, minsiLogBoxClass, minsiLogId, minsiLogTitleId, outputFilenameId, pageTitleId, playbackPositionResultMediaId, playbackPositionResultRowId, playbackPositionYoutubeId, resetButtonId, resultAudioId, resultPreviewId, resultVideoId, reverseLoopId, setCutEndButton, setCutStartButton, setResultCutEndButton, setResultCutStartButton, setSubtitleEndButtonId, setSubtitleStartButtonId, shiftVideoSyncId, sortSubtitlesId, subtitleRow, subtitleTableId, subtitlesRowId, titleId, uploadLocalFileId, videoRowId, videoSourceId, videoSourceRowId, youtubeUrlId)
 import Dom.Window (getDocument)
 import Control.Monad.Error.Class (catchError)
 import Data.Maybe (Maybe(..))
@@ -120,7 +120,6 @@ newtype HtmlOutputs = HtmlOutputs
   , playbackPositionResultMedia :: HTMLParagraphElement
   , loadingModal :: HTMLDivElement
   , loadingModalExtraContent :: HTMLSpanElement
-  , minsiErrorModal :: HTMLDivElement
   , clipboardOutputModal :: ClipboardOutputModal
   , importStateModal :: ImportStateModal
   , resultVideo :: HTMLVideoElement
@@ -241,7 +240,6 @@ loadHtmlOutputs doc = do
   playbackPositionResultMedia <- loadParagraph playbackPositionResultMediaId doc
   loadingModal <- loadDiv loadingModalId doc
   loadingModalExtraContent <- loadSpan loadingModalExtraConentId doc
-  minsiErrorModal <- loadDiv minsiErrorModalId doc
   clipboardOutputModal <- loadClipboardOutputModal doc
   importStateModal <- loadImportStateModal doc
   resultVideo <- loadVideo resultVideoId doc
@@ -256,7 +254,6 @@ loadHtmlOutputs doc = do
         , playbackPositionResultMedia: playbackPositionResultMedia
         , loadingModal: loadingModal
         , loadingModalExtraContent: loadingModalExtraContent
-        , minsiErrorModal: minsiErrorModal
         , clipboardOutputModal: clipboardOutputModal
         , importStateModal: importStateModal
         , resultVideo: resultVideo
