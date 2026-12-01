@@ -324,7 +324,6 @@ _loadingModal = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "load
 _loadingModalExtraContent :: Lens' HtmlComponents HTMLSpanElement
 _loadingModalExtraContent = _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "loadingModalExtraContent")
 
-
 _clipboardOutputModal :: Lens' HtmlComponents ClipboardOutputModal
 _clipboardOutputModal =
   _htmlOutputs <<< unto HtmlOutputs <<< prop (Proxy :: Proxy "clipboardOutputModal")

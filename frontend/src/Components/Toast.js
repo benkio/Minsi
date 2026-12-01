@@ -43,7 +43,11 @@ export function showToast(kind) {
         }
         fillMessage(el.querySelector(".toast-body"), message);
         container.appendChild(el);
-        el.addEventListener("hidden.bs.toast", () => el.remove());
+        el.addEventListener("hidden.bs.toast", () => {
+          // Release Bootstrap's instance registration for auto-hidden and dismissed toasts.
+          bootstrap.Toast.getInstance(el)?.dispose();
+          el.remove();
+        });
         bootstrap.Toast.getOrCreateInstance(el, {
           autohide: !(sticky || critical),
           delay: 5000,

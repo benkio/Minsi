@@ -22,7 +22,7 @@ import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Class (liftEffect, class MonadEffect)
 import Effect.Console (log)
-import Effect.Exception (Error, message)
+import Effect.Exception (Error, message, try)
 import Effect.Timer (setTimeout)
 import MinsiErrors (ErrorSeverity(..), MinsiError(..), getErrorSeverity, throwMinsiError)
 import Web.DOM.Document (Document, createElement)
@@ -60,10 +60,14 @@ genericErrorHandlerLogic e =
     handleError =
       case getErrorSeverity e of
         Fatal -> liftEffect (showMinsiBlockingErrorDialog errorMessage)
-        Critical -> liftEffect (showCriticalToast errorMessage *> writeToMinsiLog errorMessage)
-        Standard -> liftEffect (showErrorToast false errorMessage *> writeToMinsiLog errorMessage)
+        Critical -> liftEffect (safely (showCriticalToast errorMessage) *> writeToMinsiLog errorMessage)
+        Standard -> liftEffect (safely (showErrorToast false errorMessage) *> writeToMinsiLog errorMessage)
   in
     liftEffect (log errorMessage) *> catchError handleError (const (liftEffect (log ("Could not display error: " <> errorMessage))))
+
+-- | A failing toast must not prevent the error from reaching the log.
+safely :: Effect Unit -> Effect Unit
+safely action = void (try action)
 
 writeToMinsiLog :: String -> Effect Unit
 writeToMinsiLog errorMessage = do
@@ -91,7 +95,6 @@ writeToMinsiLog errorMessage = do
     swapClasses "border-danger" "border-success" logBoxElements
     setTextContent "\x1F63A MINSI LOG \x1F63A" minsiLogTitleNode
     HME.pause minsiComplainsMediaEl
-
 
 createErrorList :: String -> Effect ULH.HTMLUListElement
 createErrorList errorMessage = do
