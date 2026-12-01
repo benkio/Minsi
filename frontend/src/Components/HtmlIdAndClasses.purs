@@ -27,6 +27,9 @@ cutStartClockId = "cutStartClock"
 cutEndClockId :: String
 cutEndClockId = "cutEndClock"
 
+autoEndAttribute :: String
+autoEndAttribute = "data-auto-end"
+
 cutRangeSummaryId :: String
 cutRangeSummaryId = "cutRangeSummary"
 
