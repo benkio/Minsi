@@ -21,6 +21,18 @@ loopbackSpeedId = "loopbackSpeed"
 cutStartId :: String
 cutStartId = "cutStart"
 
+cutStartClockId :: String
+cutStartClockId = "cutStartClock"
+
+cutEndClockId :: String
+cutEndClockId = "cutEndClock"
+
+autoEndAttribute :: String
+autoEndAttribute = "data-auto-end"
+
+cutRangeSummaryId :: String
+cutRangeSummaryId = "cutRangeSummary"
+
 cutEndId :: String
 cutEndId = "cutEnd"
 

@@ -4,15 +4,19 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart)
+import Components.HtmlIdAndClasses (autoEndAttribute)
 import Data.Lens (view)
 import Control.Monad.Loops (whileM_)
 import Data.Int (floor, toNumber)
 import Data.Time.Duration (Milliseconds(..))
+import Data.Maybe (Maybe(..))
 import Effect (Effect)
 import Effect.Aff (delay, launchAff_)
 import Effect.Class (liftEffect)
+import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.InputVideo.Foreign (getPlayerCurrentTime, getVideoDuration, isPlayerReady)
+import Web.DOM.Element (getAttribute, removeAttribute, setAttribute)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.HTMLInputElement as HI
 
@@ -23,6 +27,7 @@ setCutStartInputButtonEvL _ = genericErrorsHandler $ do
   currentTimeSeconds <- getPlayerCurrentTime
   let currentTimeMs = currentTimeSeconds * 1000.0
   HI.setValue (show (floor currentTimeMs)) cutStart
+  refreshCutRangeSummary
 
 setCutEndInputButtonEvL :: Event -> Effect Unit
 setCutEndInputButtonEvL _ = genericErrorsHandler $ do
@@ -31,6 +36,9 @@ setCutEndInputButtonEvL _ = genericErrorsHandler $ do
   currentTimeSeconds <- getPlayerCurrentTime
   let currentTimeMs = currentTimeSeconds * 1000.0
   HI.setValue (show (floor currentTimeMs)) cutEnd
+  -- an explicitly selected End is no longer automatic, even if it equals the tracked value
+  removeAttribute autoEndAttribute (HI.toElement cutEnd)
+  refreshCutRangeSummary
 
 initializeCutInputs :: Int -> Effect Unit
 initializeCutInputs startTime = launchAff_ $ do
@@ -48,3 +56,21 @@ initializeCutInputs startTime = launchAff_ $ do
     HI.setMax (show (floor durationMs)) cutStart
     HI.setValue (show (floor startTimeMs)) cutStart
     HI.setMax (show (floor durationMs)) cutEnd
+    replaceDefaultEnd durationMs cutEnd
+    refreshCutRangeSummary
+
+-- | The End default is arbitrary: use the real video length instead. The value set here is remembered
+-- | so it can be replaced when another video is loaded, while a value edited by the user is kept.
+replaceDefaultEnd :: Number -> HI.HTMLInputElement -> Effect Unit
+replaceDefaultEnd durationMs cutEnd = do
+  currentEnd <- HI.value cutEnd
+  autoEnd <- getAttribute autoEndAttribute endElement
+  when (currentEnd == defaultCutEnd || Just currentEnd == autoEnd) do
+    HI.setValue newEnd cutEnd
+    setAttribute autoEndAttribute newEnd endElement
+  where
+  endElement = HI.toElement cutEnd
+  newEnd = show (floor durationMs)
+
+defaultCutEnd :: String
+defaultCutEnd = "100000"

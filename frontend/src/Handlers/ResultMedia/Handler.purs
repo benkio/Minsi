@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_playbackPositionResultMedia)
-import Conversion.Time (formatToMaxSixDigits)
+import Conversion.Time (formatClock)
 import Data.Lens (view)
 import Effect (Effect)
 import Effect.Timer (setInterval)
@@ -32,6 +32,6 @@ updatePlaybackPosition = do
   duration <- duration media
   let
     remainingTime = duration - currentTime
-    newValue = formatToMaxSixDigits currentTime <> "/" <> formatToMaxSixDigits remainingTime
+    newValue = formatClock (currentTime * 1000.0) <> " / " <> formatClock (remainingTime * 1000.0)
   oldValue <- textContent node
   when (oldValue /= newValue) $ setTextContent newValue node

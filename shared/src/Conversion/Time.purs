@@ -41,3 +41,13 @@ formatToMaxSixDigits n =
 -- | Plain integer milliseconds for inputs such as subtitle times and cut ranges.
 secondsToMillisText :: Number -> String
 secondsToMillisText seconds = show (floor (max 0.0 (seconds * 1000.0)))
+
+-- | Human readable clock `mm:ss.mmm` from milliseconds (minutes are not wrapped into hours).
+formatClock :: Number -> String
+formatClock ms =
+  formatInt "02" minutes <> ":" <> formatInt "02" seconds <> "." <> formatInt "03" millis
+  where
+  total = floor (max 0.0 ms)
+  minutes = total `div` 60000
+  seconds = (total `mod` 60000) `div` 1000
+  millis = total `mod` 1000

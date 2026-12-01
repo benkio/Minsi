@@ -11,6 +11,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.ValidationErrors (toMap)
 import Prelude
+import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Validations.DurationRangeValidation (durationRangeValidation)
 import Validations.Number (valueAsNumber)
 import Web.DOM.Element (toEventTarget)
@@ -32,11 +33,13 @@ setCutRangeHandlers = genericErrorsHandler $ do
   addEventListener E.change cutStartEvL false (toEventTarget (HI.toElement cutStart))
   addEventListener E.input cutEndEvL false (toEventTarget (HI.toElement cutEnd))
   addEventListener E.change cutEndEvL false (toEventTarget (HI.toElement cutEnd))
+  refreshCutRangeSummary
   pure unit
 
 -- When start range changes, update start number input if durationRangeValidation is satisfied
 rangeToNumberListenerStart :: HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 rangeToNumberListenerStart cutStart cutEnd uploadLocalFile _ = genericErrorsHandler $ do
+  refreshCutRangeSummary
   start <- valueAsNumber cutStartId cutStart
   end <- valueAsNumber cutEndId cutEnd
   validation
@@ -47,6 +50,7 @@ rangeToNumberListenerStart cutStart cutEnd uploadLocalFile _ = genericErrorsHand
 -- When end range changes, update end number input if durationRangeValidation is satisfied
 rangeToNumberListenerEnd :: HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 rangeToNumberListenerEnd cutStart cutEnd uploadLocalFile _ = genericErrorsHandler $ do
+  refreshCutRangeSummary
   start <- valueAsNumber cutStartId cutStart
   end <- valueAsNumber cutEndId cutEnd
   validation
