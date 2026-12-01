@@ -36,12 +36,26 @@ export function showModal(id) {
     return function () {
       const el = document.getElementById(id);
       const modal = bootstrap.Modal.getOrCreateInstance(el);
+      // Remember the opener so focus can return to it when the modal closes.
+      const opener = document.activeElement;
       modal.show();
       startAudio(getBackgroundSound());
-      el.addEventListener("hidden.bs.modal", () => {
-        console.log("[Modal.js] Modal closed " + id);
-        stopBackground(getBackgroundSound());
-      });
+      el.addEventListener(
+        "hidden.bs.modal",
+        () => {
+          console.log("[Modal.js] Modal closed " + id);
+          stopBackground(getBackgroundSound());
+          if (
+            opener &&
+            opener !== document.body &&
+            document.contains(opener) &&
+            typeof opener.focus === "function"
+          ) {
+            opener.focus();
+          }
+        },
+        { once: true },
+      );
       console.log(
         `[Modal.js] Setting Timeout: ${JSON.stringify(maybeTimeout)}`,
       );
