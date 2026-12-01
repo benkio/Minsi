@@ -51,7 +51,14 @@ initializeCutInputs startTime = launchAff_ $ do
     HI.setMax (show (floor durationMs)) cutStart
     HI.setValue (show (floor startTimeMs)) cutStart
     HI.setMax (show (floor durationMs)) cutEnd
-    -- the 100000 ms placeholder default is arbitrary: use the real video length
-    currentEnd <- HI.value cutEnd
-    when (currentEnd == "100000") $ HI.setValue (show (floor durationMs)) cutEnd
+    replaceDefaultEnd durationMs cutEnd
     refreshCutRangeSummary
+
+-- | The 100000 ms placeholder default is arbitrary: use the real video length instead.
+replaceDefaultEnd :: Number -> HI.HTMLInputElement -> Effect Unit
+replaceDefaultEnd durationMs cutEnd = do
+  currentEnd <- HI.value cutEnd
+  when (currentEnd == defaultCutEnd) $ HI.setValue (show (floor durationMs)) cutEnd
+
+defaultCutEnd :: String
+defaultCutEnd = "100000"

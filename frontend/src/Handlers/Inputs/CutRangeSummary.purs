@@ -4,14 +4,16 @@ import Prelude
 
 import Components.HtmlIdAndClasses (cutEndClockId, cutEndId, cutRangeSummaryId, cutStartClockId, cutStartId)
 import Conversion.Time (formatClock)
-import Data.Maybe (Maybe(..))
+import Data.Foldable (traverse_)
+import Data.Maybe (Maybe)
+import Data.Tuple (Tuple(..))
 import Data.Number (isNaN)
 import Dom.Window (getDocument)
 import Effect (Effect)
-import Web.DOM.Element (Element, classList, toNode)
+import Web.DOM.Element (classList, toNode)
 import Web.DOM.DOMTokenList as DTL
 import Web.DOM.Node (setTextContent)
-import Web.DOM.NonElementParentNode (getElementById)
+import Web.DOM.NonElementParentNode (NonElementParentNode, getElementById)
 import Web.HTML.HTMLInputElement as HI
 
 -- | Refreshes the `mm:ss.mmm` hints, the clip length and the inline Start < End warning
@@ -19,36 +21,53 @@ import Web.HTML.HTMLInputElement as HI
 refreshCutRangeSummary :: Effect Unit
 refreshCutRangeSummary = do
   doc <- getDocument
+  loadInputs doc >>= traverse_ (renderInputs doc)
+
+renderInputs :: NonElementParentNode -> Tuple HI.HTMLInputElement HI.HTMLInputElement -> Effect Unit
+renderInputs doc (Tuple startInput endInput) = do
+  start <- HI.valueAsNumber startInput
+  end <- HI.valueAsNumber endInput
+  renderClocks doc start end
+  renderSummary doc start end
+
+loadInputs :: NonElementParentNode -> Effect (Maybe (Tuple HI.HTMLInputElement HI.HTMLInputElement))
+loadInputs doc = do
   mStart <- getElementById cutStartId doc
   mEnd <- getElementById cutEndId doc
-  mStartClock <- getElementById cutStartClockId doc
-  mEndClock <- getElementById cutEndClockId doc
-  mSummary <- getElementById cutRangeSummaryId doc
-  case mStart >>= HI.fromElement, mEnd >>= HI.fromElement of
-    Just startInput, Just endInput -> do
-      start <- HI.valueAsNumber startInput
-      end <- HI.valueAsNumber endInput
-      setText mStartClock (clock start)
-      setText mEndClock (clock end)
-      let
-        valid = not (isNaN start) && not (isNaN end) && end > start
-        invalid = not (isNaN start) && not (isNaN end) && end <= start
-        summary
-          | valid = "Clip length: " <> formatClock (end - start)
-          | invalid = "⚠ End must be after Start"
-          | otherwise = ""
-      setText mSummary summary
-      setInvalid mEnd invalid
-    _, _ -> pure unit
+  pure $ Tuple <$> (mStart >>= HI.fromElement) <*> (mEnd >>= HI.fromElement)
+
+renderClocks :: NonElementParentNode -> Number -> Number -> Effect Unit
+renderClocks doc start end = do
+  setText cutStartClockId (clock start)
+  setText cutEndClockId (clock end)
   where
-  clock n = if isNaN n then "--:--.---" else formatClock n
+  setText id text = getElementById id doc >>= traverse_ (setTextContent text <<< toNode)
 
-setText :: Maybe Element -> String -> Effect Unit
-setText Nothing _ = pure unit
-setText (Just el) t = setTextContent t (toNode el)
+renderSummary :: NonElementParentNode -> Number -> Number -> Effect Unit
+renderSummary doc start end = do
+  setText cutRangeSummaryId (summaryText start end)
+  setEndInvalid (isInvalidRange start end) doc
+  where
+  setText id text = getElementById id doc >>= traverse_ (setTextContent text <<< toNode)
 
-setInvalid :: Maybe Element -> Boolean -> Effect Unit
-setInvalid Nothing _ = pure unit
-setInvalid (Just el) bad = do
-  cl <- classList el
-  if bad then DTL.add cl "is-invalid" else DTL.remove cl "is-invalid"
+clock :: Number -> String
+clock n = if isNaN n then "--:--.---" else formatClock n
+
+isComparable :: Number -> Number -> Boolean
+isComparable start end = not (isNaN start) && not (isNaN end)
+
+isInvalidRange :: Number -> Number -> Boolean
+isInvalidRange start end = isComparable start end && end <= start
+
+summaryText :: Number -> Number -> String
+summaryText start end
+  | not (isComparable start end) = ""
+  | isInvalidRange start end = "⚠ End must be after Start"
+  | otherwise = "Clip length: " <> formatClock (end - start)
+
+setEndInvalid :: Boolean -> NonElementParentNode -> Effect Unit
+setEndInvalid bad doc = getElementById cutEndId doc >>= traverse_ (classList >=> toggleInvalid bad)
+
+toggleInvalid :: Boolean -> DTL.DOMTokenList -> Effect Unit
+toggleInvalid true cl = DTL.add cl "is-invalid"
+toggleInvalid false cl = DTL.remove cl "is-invalid"
