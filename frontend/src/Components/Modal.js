@@ -51,7 +51,7 @@ export function showModal(id) {
             document.contains(opener) &&
             typeof opener.focus === "function"
           ) {
-            opener.focus();
+            opener.focus({ preventScroll: true });
           }
         },
         { once: true },

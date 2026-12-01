@@ -4,9 +4,19 @@ document.addEventListener("keydown", (ev) => {
   const panel = document.getElementById("headerToolsPanel");
   if (!panel || !panel.classList.contains("show")) return;
   if (document.querySelector(".modal.show")) return;
+  if (ev.target instanceof Element && ev.target.closest(".modal")) return;
   // Only the mobile toast is closable; on large screens the panel is always shown.
   const toggle = document.querySelector('[aria-controls="headerToolsPanel"]');
   if (!toggle || toggle.offsetParent === null) return;
   bootstrap.Collapse.getOrCreateInstance(panel).hide();
   toggle.focus();
+});
+
+// The panel's own close button also returns focus to the Tools toggle.
+document.addEventListener("click", (ev) => {
+  if (!(ev.target instanceof Element)) return;
+  const closeBtn = ev.target.closest("#headerToolsPanel .btn-close");
+  if (!closeBtn) return;
+  const toggle = document.querySelector('[aria-controls="headerToolsPanel"]');
+  if (toggle && toggle.offsetParent !== null) toggle.focus();
 });
