@@ -13,11 +13,12 @@ import Effect.Aff (Aff, delay, launchAff_, apathize, catchError)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Now (now)
-import Node.FS.Stats (birthtimeMs, isFile)
+import Node.FS.Stats (isFile, modifiedTimeMs)
 import Node.FS.Sync (readdir, stat, rm)
 import Node.Path (FilePath, resolve)
 
--- | Delete files in public/output older than the given number of milliseconds.
+-- | Delete files in public/output older than the given number of milliseconds,
+-- | measured from their last modification time.
 -- | No-op if the directory does not exist.
 cleanupOutputFolder :: Milliseconds -> Aff Unit
 cleanupOutputFolder maxAge =
@@ -39,7 +40,7 @@ tryDeleteIfOld :: Number -> Number -> FilePath -> Aff Unit
 tryDeleteIfOld currentMs maxAgeMs filePath =
   apathize $ liftEffect do
     s <- stat filePath
-    let (Milliseconds fileMs) = birthtimeMs s
+    let (Milliseconds fileMs) = modifiedTimeMs s
     if isFile s && (currentMs - fileMs) > maxAgeMs && not (endsWith ".gitignore" filePath) then log ("[CleanupOutput] Delete (older than 1h): " <> filePath) *> rm filePath
     else pure unit
 

@@ -628,10 +628,9 @@ rule CheckForUpdate {
 
 -- Reset ----------------------------------------------------------------------
 
--- known limitation: a pipeline still running when reset happens re-creates
--- its job when it finishes. Not fixed: the UI blocks interaction with a
--- non-closable dialog while a run is in progress, so reset is assumed not to
--- occur while a pipeline runs.
+-- known divergence: a pipeline still running when reset happens re-creates
+-- its job when it finishes (the final status write inserts instead of
+-- updating), so reset does not start completely fresh.
 rule ResetEverything {
     when: ResetEverything(client)
     ensures:
@@ -641,7 +640,12 @@ rule ResetEverything {
             not exists file
 
     @guidance
-        -- Precondition (assumed, not enforced): no job is pending.
+        -- Reset is unconditional: it wipes every job, pending ones included,
+        -- and every output file, and the service starts fresh. It is never
+        -- rejected because a job is pending. A run still in flight when reset
+        -- happens finds no job afterwards, so its outcome is discarded (the
+        -- completion and failure rules require a pending job) and it does not
+        -- bring the job back.
 }
 
 -- Retention --------------------------------------------------------------------

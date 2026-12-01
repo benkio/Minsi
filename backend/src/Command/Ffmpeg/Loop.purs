@@ -3,13 +3,15 @@ module Command.Ffmpeg.Loop where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (inPlaceStage)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, reversed, reversedFull, tempVideo, txt)
-import Data.Foldable (intercalate)
+import Data.Foldable (intercalate, traverse_)
+import Data.Traversable (sequence)
 import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds)
 import Effect (Effect)
-import Effect.Aff (Aff, finally)
+import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import MinsiErrors (MinsiError(..))
@@ -24,7 +26,7 @@ loopTimeout = Nothing
 
 applyReverseLoop :: FilePath -> Aff ExecaResult
 applyReverseLoop filename = do
-  finally (loopCleanup filename) do
+  inPlaceStage (loopCleanup filename) (loopDiscard filename) do
     _ <- makeReverseVideo filename
     makeConcatVideo filename
 
@@ -100,8 +102,8 @@ concatListContent :: Array FilePath -> String
 concatListContent files =
   intercalate "\n" (files <#> \f -> "file '" <> f <> "'")
 
-loopCleanup :: String -> Aff Unit
-loopCleanup filename = liftEffect do
+loopCleanup :: String -> Effect Unit
+loopCleanup filename = do
   filepathMp4 <- mp4 filename
   filepathTempVideo <- tempVideo filename
   filepathReversed <- reversed filename
@@ -127,3 +129,13 @@ loopCleanup filename = liftEffect do
   when reversedFullExists do
     log $ "[Loop] rename " <> show filepathReversedFull <> " into " <> show filepathMp4
     FSSync.rename filepathReversedFull filepathMp4
+
+-- | Remove the in-place output of a failed loop stage and every intermediate
+-- | file (including a partial concatenated video), so none is left behind.
+loopDiscard :: String -> Effect Unit
+loopDiscard filename = do
+  log $ "[Loop] stage failed, delete partial output for: " <> filename
+  paths <- sequence [ mp4 filename, tempVideo filename, reversed filename, txt filename, reversedFull filename ]
+  traverse_ (\p -> FSSync.rm' p rmForce) paths
+  where
+  rmForce = { force: true, recursive: false, maxRetries: 0, retryDelay: 100 }

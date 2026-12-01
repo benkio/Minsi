@@ -2,11 +2,13 @@ module Command.ExecaHelpers where
 
 import Prelude
 
-import Control.Monad.Error.Class (catchError)
-import Control.Monad.Except (ExceptT(..), lift)
+import Control.Monad.Error.Class (catchError, throwError)
+import Control.Monad.Except (ExceptT(..))
 import Data.Either (Either(..))
 import Data.Traversable (traverse_)
+import Effect (Effect)
 import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
 import Effect.Exception (message)
 import Node.ChildProcess.Types (Exit(..))
 import Node.Library.Execa (ExecaResult)
@@ -38,5 +40,16 @@ exceptTAff label aff =
 
 exceptTMultiple :: String -> Aff (Array ExecaResult) -> ExceptT String Aff Unit
 exceptTMultiple label affs = do
-  steps <- lift affs
+  steps <- ExceptT $
+    (Right <$> affs)
+      `catchError` (\e -> pure $ Left (label <> ": " <> message e))
   traverse_ (checkExecaResult label) steps
+
+-- | Run a stage that rewrites its output in place. On success (zero exit) run
+-- | `commit`; on a failed exit or a thrown error run `discard`, so a failing
+-- | stage never leaves partial output behind, and rethrow.
+inPlaceStage :: Effect Unit -> Effect Unit -> Aff ExecaResult -> Aff ExecaResult
+inPlaceStage onSuccess onFailure run = do
+  result <- run `catchError` (\e -> liftEffect onFailure *> throwError e)
+  liftEffect $ if isSuccessExit result.exit then onSuccess else onFailure
+  pure result

@@ -4,12 +4,12 @@ import Prelude
 
 import Api.HttpLog (respondJsonPost)
 import Constants (rawOutput)
-import Conversion.Filename (extractBaseName, extractFileExt, buildUploadedFilename)
+import Conversion.Filename (extractBaseName, buildUploadedFilename, isSafeFileName)
 import Domain.ProcessStatus (ProcessStatus(..))
 import Effect (Effect)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Nullable (Nullable, toMaybe)
-import Data.Tuple (Tuple(..), fst, snd)
+import Data.Tuple (Tuple(..))
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import InMemoryDB (Store, insert)
@@ -40,19 +40,21 @@ noFileResponse = do
   respondJsonPost "/upload" 400 { received: false, error: "No file in request" }
 
 handleUpload :: Store -> Tuple String Buffer -> Handler
-handleUpload store fileAndBuffer = do
-  liftEffect $ saveUploadedFile store fullFilename buffer
-  respondJsonPost "/upload" 200 { received: true, message: "File uploaded" }
-  where
-  fullFilename = fst fileAndBuffer
-  buffer = snd fileAndBuffer
+handleUpload store (Tuple fullFilename buffer) = do
+  if isSafeFileName fullFilename then do
+    liftEffect $ saveUploadedFile store fullFilename buffer
+    respondJsonPost "/upload" 200 { received: true, message: "File uploaded" }
+  else do
+    liftEffect $ log "[Upload Controller] rejected unsafe file name"
+    respondJsonPost "/upload" 400 { received: false, error: "Unsafe file name" }
 
 saveUploadedFile :: Store -> String -> Buffer -> Effect Unit
 saveUploadedFile store fullFilename buffer = do
   let
-    fileExt = extractFileExt fullFilename
     filename = extractBaseName fullFilename
-    uploadedFilename = buildUploadedFilename filename fileExt
+    -- Always saved as .mp4: extraction expects that name and ffmpeg probes
+    -- the real container, whatever the original extension was.
+    uploadedFilename = buildUploadedFilename filename ".mp4"
   log $ "[Upload Controller] uploaded file " <> fullFilename
   outputFilename <- rawOutput uploadedFilename
   log $ "[Upload Controller] Write file to " <> outputFilename

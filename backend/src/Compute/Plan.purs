@@ -16,13 +16,43 @@ type StagePlan =
   , loop :: Boolean
   }
 
-planStages :: Maybe State -> State -> StagePlan
-planStages old new =
-  { cutDownload: cutDownloadRequired old new
-  , audioNormalization: audioNormalizationRequired old new
-  , loopbackSpeed: loopbackSpeedRequired old new
-  , loop: loopRequired old new
+-- | Which stages' output files currently exist on disk (spec:
+-- | stage_output_exists).
+type StageOutputs =
+  { videoExtraction :: Boolean
+  , audioNormalization :: Boolean
+  , playbackSpeed :: Boolean
+  , reverseLoop :: Boolean
   }
+
+-- | Every stage output present.
+allOutputsExist :: StageOutputs
+allOutputsExist =
+  { videoExtraction: true
+  , audioNormalization: true
+  , playbackSpeed: true
+  , reverseLoop: true
+  }
+
+-- | Plan from the request diff alone, assuming every stage output exists.
+planStages :: Maybe State -> State -> StagePlan
+planStages = planStagesWithOutputs allOutputsExist
+
+-- | Plan from the request diff against `old` (the request the files on disk
+-- | were produced for) and the existing stage outputs: a stage the diff would
+-- | skip still runs when its output is missing, and so does every later stage.
+planStagesWithOutputs :: StageOutputs -> Maybe State -> State -> StagePlan
+planStagesWithOutputs outputs old new@(State { loopbackSpeed, reverseLoop }) =
+  { cutDownload: extract
+  , audioNormalization: normalize
+  , loopbackSpeed: speed
+  , loop: loop
+  }
+  where
+  extract = cutDownloadRequired old new || not outputs.videoExtraction
+  normalize = extract || audioNormalizationRequired old new || not outputs.audioNormalization
+  speed = loopbackSpeed /= 1.0 && (normalize || not outputs.playbackSpeed)
+  loop = reverseLoop && (normalize || speed || not outputs.reverseLoop)
 
 -- | Has the field selected by `field` changed with respect to the old state?
 -- | Without an old state nothing is considered changed.

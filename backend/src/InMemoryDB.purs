@@ -4,13 +4,20 @@ import Prelude
 
 import Data.Map as Map
 import Data.Maybe (Maybe(..))
-import Domain.ProcessStatus (ProcessStatus)
+import Domain.ProcessStatus (ProcessStatus(..))
 import Effect (Effect)
 import Effect.Ref as Ref
 import Model.State.State (State)
 
 type Filename = String
-type StateProcessStatus = { state :: Maybe State, processStatus :: ProcessStatus }
+-- | `state` is the latest accepted request; `producedState` is the request the
+-- | files on disk were produced for (set on success, cleared on failure and
+-- | upload), which incremental planning diffs against.
+type StateProcessStatus =
+  { state :: Maybe State
+  , processStatus :: ProcessStatus
+  , producedState :: Maybe State
+  }
 
 type Store = Ref.Ref (Map.Map Filename StateProcessStatus)
 
@@ -19,14 +26,38 @@ initStore = Ref.new Map.empty
 
 insert :: Filename -> Maybe State -> ProcessStatus -> Store -> Effect Unit
 insert file state processStatus store =
-  Ref.modify_ (Map.insert file { state, processStatus }) store
+  Ref.modify_ (Map.insert file { state, processStatus, producedState: Nothing }) store
+
+-- | Record an accepted compute request as pending, keeping what the files on
+-- | disk were produced for.
+beginCompute :: Filename -> State -> Store -> Effect Unit
+beginCompute file state store =
+  Ref.modify_
+    ( Map.alter
+        ( \existing -> Just
+            { state: Just state
+            , processStatus: Pending "Starting Computing"
+            , producedState: existing >>= _.producedState
+            }
+        )
+        file
+    )
+    store
+
+-- | Record the end of a compute run. Does nothing if the job is gone (e.g. the
+-- | store was reset while the pipeline was running).
+finishCompute :: Filename -> ProcessStatus -> Maybe State -> Store -> Effect Unit
+finishCompute file processStatus producedState store =
+  Ref.modify_
+    (Map.update (\rec -> Just rec { processStatus = processStatus, producedState = producedState }) file)
+    store
 
 insertProcessStatus :: Filename -> ProcessStatus -> Store -> Effect Unit
 insertProcessStatus file processStatus store =
   Ref.modify_
     ( Map.update
         ( \stateProcessStatus ->
-            Just { state: stateProcessStatus.state, processStatus: processStatus }
+            Just stateProcessStatus { processStatus = processStatus }
         )
         file
     )

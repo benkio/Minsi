@@ -2,7 +2,7 @@ module Test.Conversion.FilenameSpec where
 
 import Prelude
 
-import Conversion.Filename (buildUploadedFilename, extractBaseName, extractFileExt)
+import Conversion.Filename (buildUploadedFilename, extractBaseName, extractFileExt, isSafeFileName)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -37,3 +37,28 @@ spec = do
 
     it "builds uploaded filename without extension" $
       buildUploadedFilename "file" "" `shouldEqual` "file_uploaded"
+
+  describe "isSafeFileName" do
+    it "accepts plain file names" do
+      isSafeFileName "video.mp4" `shouldEqual` true
+      isSafeFileName "my.file.tar.gz" `shouldEqual` true
+      isSafeFileName "noext" `shouldEqual` true
+      isSafeFileName "a..b.mp4" `shouldEqual` true
+
+    it "rejects empty and dot-only names" do
+      isSafeFileName "" `shouldEqual` false
+      isSafeFileName "." `shouldEqual` false
+      isSafeFileName ".." `shouldEqual` false
+
+    it "rejects path separators" do
+      isSafeFileName "../evil.mp4" `shouldEqual` false
+      isSafeFileName "dir/evil.mp4" `shouldEqual` false
+      isSafeFileName "/etc/passwd" `shouldEqual` false
+      isSafeFileName "..\\evil.mp4" `shouldEqual` false
+      isSafeFileName "dir\\evil.mp4" `shouldEqual` false
+
+    it "rejects control and escape characters" do
+      isSafeFileName "bad\x00name.mp4" `shouldEqual` false
+      isSafeFileName "bad\x1bname.mp4" `shouldEqual` false
+      isSafeFileName "bad\nname.mp4" `shouldEqual` false
+      isSafeFileName "bad\x7fname.mp4" `shouldEqual` false
