@@ -614,10 +614,12 @@ rule SetTopSubtitleTime {
 -- playback speed the displayed result was rendered with (result_cut,
 -- result_playback_speed), not through the possibly edited form values, so
 -- repeating a trim at the same frame gives the same value. Audio shift and
--- reverse loop offsets are not part of the mapping.
+-- reverse loop offsets are not part of the mapping. The mapped position is
+-- rounded to the nearest whole millisecond (round_to_ms) before it is
+-- validated and assigned, because cut endpoints are integers.
 rule TrimStartFromResult {
     when: TrimStartFromResult(user)
-    let new_start = form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed
+    let new_start = round_to_ms(form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed)
     ensures:
         if core/is_valid_range(new_start, form.cut.end_ms):
             form.cut.start_ms = new_start
@@ -628,7 +630,7 @@ rule TrimStartFromResult {
 
 rule TrimEndFromResult {
     when: TrimEndFromResult(user)
-    let new_end = form.result_cut.end_ms - (form.result_duration_ms - form.result_position_ms) * form.result_playback_speed
+    let new_end = round_to_ms(form.result_cut.end_ms - (form.result_duration_ms - form.result_position_ms) * form.result_playback_speed)
     ensures:
         if core/is_valid_range(form.cut.start_ms, new_end):
             form.cut.end_ms = new_end
@@ -727,6 +729,8 @@ rule ImportState {
     ensures:
         form.source_kind = source_kind_of(json)
         form.local_file_chosen = false
+        form.result_cut = form.cut
+        form.result_playback_speed = form.playback_speed
     ensures:
         form.results_visible = true
         form.subtitles_panel_visible = not form.reverse_loop
@@ -734,7 +738,9 @@ rule ImportState {
     @guidance
         -- The result panels are revealed even when no outputs exist for the
         -- imported output name; by design the user sees them empty and runs
-        -- Apply.
+        -- Apply. The revealed results are assumed to have been rendered
+        -- from the imported cut and speed, so the trim helpers map through
+        -- those values (result_cut and result_playback_speed are replaced).
         -- A local-file source cannot re-select the file: the form switches
         -- to local-file mode with no file chosen (the effect above).
 }

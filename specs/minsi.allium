@@ -646,9 +646,10 @@ rule ResetEverything {
 rule OutputFileExpires {
     when: file: OutputFile.created_at + config.output_retention <= now
     let job = Job{output_name: file.output_name}
+    requires: not exists job or job.status != pending
     ensures: not exists file
     ensures:
-        if exists job and job.status != pending:
+        if exists job:
             not exists job
 
     @guidance
@@ -656,9 +657,10 @@ rule OutputFileExpires {
         -- or a replacement upload refreshes the record's created_at instead
         -- of adding a second one, so a lookup by name and kind always finds
         -- at most one file and expiry follows the latest write.
-        -- A job that is pending (a rerun in progress) is never forgotten by
-        -- the expiry of files from an earlier run; its run recomputes
-        -- whatever is missing.
+        -- While a job is pending (a run in progress) none of its files
+        -- expire: expiry is deferred to the first sweep after the run ends
+        -- (success refreshes created_at), so a rerun never loses a stage
+        -- output its plan skipped and its job is never forgotten mid-run.
         -- A sweep runs at start-up and then every cleanup_interval, deleting
         -- files older than output_retention, so a file survives between one
         -- and two retention periods. Expiry forgets the job for that output
