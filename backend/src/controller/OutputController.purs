@@ -14,7 +14,7 @@ import Effect.Console (log)
 import Effect.Exception (Error, message)
 import Node.Express.Handler (Handler, HandlerM(..))
 import Node.Express.Request (getRouteParam)
-import Node.Express.Response (end, headersSent, sendFile)
+import Node.Express.Response (end, headersSent, sendFile, setContentType)
 import Node.FS.Sync (exists)
 import Node.Path (FilePath)
 
@@ -102,9 +102,13 @@ onSendError finishWith name kind e = do
   finishWith do
     sent <- headersSent
     if sent then end
-    else if isMissingFileError e then respondMissing name kind
-    else respondJsonPost "/output" 500
-      { error: "Failed to send output: " <> outputFileName kind name }
+    else do
+      -- sendFile may already have set the media Content-Type, which res.json
+      -- would keep; reset it so the error body is labelled as JSON.
+      setContentType "application/json"
+      if isMissingFileError e then respondMissing name kind
+      else respondJsonPost "/output" 500
+        { error: "Failed to send output: " <> outputFileName kind name }
 
 respondMissing :: String -> OutputKind -> Handler
 respondMissing name kind = do
