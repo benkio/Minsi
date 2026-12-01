@@ -2,11 +2,11 @@ module Job.CleanupOutput where
 
 import Prelude
 
-import Data.Array (findMap)
+import Data.Array (mapMaybe, nub)
 
 import Constants (outputPath, outputSuffixes)
 import Data.DateTime.Instant (unInstant)
-import Data.Foldable (for_, traverse_)
+import Data.Foldable (any, for_, traverse_)
 import Data.Maybe (Maybe(..), maybe)
 import Data.String (stripSuffix)
 import Data.String.Pattern (Pattern(..))
@@ -43,26 +43,28 @@ cleanupOutputFolder store maxAge =
     filePaths <- traverse (\name -> resolve [ dir ] name) entries
     pure { currentMs, maxAgeMs, filePaths }
 
--- | The output name a file in public/output belongs to, derived by stripping
--- | its known suffix. Nothing for files that are not outputs of a job.
-outputNameFromFile :: String -> Maybe String
-outputNameFromFile fileName =
-  findMap (\suffix -> stripSuffix (Pattern suffix) fileName >>= nonEmpty) outputSuffixes
+-- | The output names a file in public/output may belong to, one per known
+-- | suffix it ends with. A file can have several owners: "abc_FooGif.mp4" is
+-- | the video of "abc_FooGif" and the GIF of "abc_Foo". Empty for files that
+-- | are not outputs of a job.
+outputNamesFromFile :: String -> Array String
+outputNamesFromFile fileName =
+  nub $ mapMaybe (\suffix -> stripSuffix (Pattern suffix) fileName >>= nonEmpty) outputSuffixes
   where
   nonEmpty n = if n == "" then Nothing else Just n
 
--- | Expire one file: leave it if the job for its output name is pending (it
--- | expires on a later sweep); otherwise delete it when old enough and, if it
--- | was deleted, forget the job of that output name.
+-- | Expire one file: leave it if the job of any output name it may belong to
+-- | is pending (it expires on a later sweep); otherwise delete it when old
+-- | enough and, if it was deleted, forget the finished jobs of all those names.
 sweepFile :: Store -> Number -> Number -> FilePath -> Aff Unit
 sweepFile store currentMs maxAgeMs filePath =
   apathize do
-    let outputName = outputNameFromFile (basename filePath)
-    job <- liftEffect $ maybe (pure Nothing) (\n -> lookupProcessStatus n store) outputName
-    if maybe false (not <<< isFinished <<< _.processStatus) job then pure unit
+    let outputNames = outputNamesFromFile (basename filePath)
+    jobs <- liftEffect $ traverse (\n -> lookupProcessStatus n store) outputNames
+    if any (maybe false (not <<< isFinished <<< _.processStatus)) jobs then pure unit
     else do
       deleted <- deleteIfOld currentMs maxAgeMs filePath
-      when deleted $ liftEffect $ for_ outputName (\n -> deleteFinished n store)
+      when deleted $ liftEffect $ for_ outputNames (\n -> deleteFinished n store)
 
 tryDeleteIfOld :: Number -> Number -> FilePath -> Aff Unit
 tryDeleteIfOld currentMs maxAgeMs filePath = apathize $ void $ deleteIfOld currentMs maxAgeMs filePath

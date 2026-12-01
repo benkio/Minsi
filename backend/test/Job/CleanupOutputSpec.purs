@@ -10,7 +10,7 @@ import Partial.Unsafe (unsafePartial)
 import Data.Maybe (Maybe(..), fromJust, isNothing)
 import Domain.ProcessStatus (ProcessStatus(..))
 import InMemoryDB (initStore, insert, lookupProcessStatus)
-import Job.CleanupOutput (outputNameFromFile, sweepFile, tryDeleteIfOld)
+import Job.CleanupOutput (outputNamesFromFile, sweepFile, tryDeleteIfOld)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync (exists, mkdtemp, mkdir, rm', utimes, writeTextFile)
 import Node.Path (concat)
@@ -67,20 +67,21 @@ spec = do
       it "ignores paths that do not exist" \dir ->
         tryDeleteIfOld 1.0e15 1000.0 (concat [ dir, "missing.mp4" ])
 
-  describe "outputNameFromFile" do
+  describe "outputNamesFromFile" do
     it "strips the known output suffixes" do
-      outputNameFromFile "abc_Foo.mp4" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_FooGif.mp4" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_Foo.mp3" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_Foo.md" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_Foo_uploaded.mp4" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_Foo_reversed_full.mp4" `shouldEqual` Just "abc_Foo"
-      outputNameFromFile "abc_Foo_temp.mp4" `shouldEqual` Just "abc_Foo"
+      outputNamesFromFile "abc_Foo.mp4" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo.mp3" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo.md" `shouldEqual` [ "abc_Foo" ]
+      outputNamesFromFile "abc_Foo_temp.mp4" `shouldEqual` [ "abc_Foo", "abc_Foo_temp" ]
+      outputNamesFromFile "abc_Foo_reversed_full.mp4" `shouldEqual` [ "abc_Foo", "abc_Foo_reversed_full" ]
 
-    it "gives Nothing for files that are not job outputs" do
-      outputNameFromFile ".gitignore" `shouldEqual` Nothing
-      outputNameFromFile "notes.pdf" `shouldEqual` Nothing
-      outputNameFromFile ".mp4" `shouldEqual` Nothing
+    it "returns every candidate owner when the suffixes overlap" do
+      outputNamesFromFile "abc_FooGif.mp4" `shouldEqual` [ "abc_Foo", "abc_FooGif" ]
+
+    it "gives nothing for files that are not job outputs" do
+      outputNamesFromFile ".gitignore" `shouldEqual` []
+      outputNamesFromFile "notes.pdf" `shouldEqual` []
+      outputNamesFromFile ".mp4" `shouldEqual` []
 
   describe "sweepFile" do
     around withTempDir do
@@ -111,6 +112,27 @@ spec = do
         liftEffect (exists file) >>= (_ `shouldEqual` true)
         liftEffect (map _.processStatus <$> lookupProcessStatus "abc_Foo" store)
           >>= (_ `shouldEqual` Just (Pending "running"))
+
+      it "keeps a file whose other candidate owner has a pending job" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        liftEffect $ insert "abc_FooGif" Nothing (Pending "running") store
+        let file = concat [ dir, "abc_FooGif.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` true)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` false)
+
+      it "forgets the finished jobs of every candidate owner when deleting" \dir -> do
+        store <- liftEffect initStore
+        liftEffect $ insert "abc_Foo" Nothing Succeed store
+        liftEffect $ insert "abc_FooGif" Nothing Succeed store
+        let file = concat [ dir, "abc_FooGif.mp4" ]
+        liftEffect $ writeTextFile UTF8 file "x"
+        sweepFile store 1.0e15 1000.0 file
+        liftEffect (exists file) >>= (_ `shouldEqual` false)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_Foo" store) >>= (_ `shouldEqual` true)
+        liftEffect (isNothing <$> lookupProcessStatus "abc_FooGif" store) >>= (_ `shouldEqual` true)
 
       it "deletes an expired file that has no job" \dir -> do
         store <- liftEffect initStore

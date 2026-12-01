@@ -6,12 +6,15 @@ import Api.HttpLog (respondJsonPost)
 import Constants (gif, md, mp3, mp4)
 import Controller.TranscriptController (isValidTranscriptFilename)
 import Data.Maybe (Maybe(..))
+import Data.String (Pattern(..), contains)
 import Effect (Effect)
+import Effect.Aff (launchAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import Node.Express.Handler (Handler)
+import Effect.Exception (Error, message)
+import Node.Express.Handler (Handler, HandlerM(..))
 import Node.Express.Request (getRouteParam)
-import Node.Express.Response (sendFile)
+import Node.Express.Response (end, headersSent, sendFile)
 import Node.FS.Sync (exists)
 import Node.Path (FilePath)
 
@@ -67,13 +70,44 @@ outputController = do
     _, _ ->
       respondJsonPost "/output" 400 { error: "Bad Request: invalid output name" }
 
+-- | True when a transfer error means the file is gone (it can vanish between
+-- | the existence check and the transfer, e.g. when the retention sweep runs).
+isMissingFileError :: Error -> Boolean
+isMissingFileError e = contains (Pattern "ENOENT") (message e)
+
 sendOutput :: String -> OutputKind -> Handler
-sendOutput name kind = do
+sendOutput name kind = HandlerM \req resp nxt ->
+  let
+    -- Lets the (Effect) transfer callback finish the response with a handler.
+    finishWith (HandlerM h) = launchAff_ (h req resp nxt)
+    (HandlerM run) = sendOutputWith finishWith name kind
+  in
+    run req resp nxt
+
+sendOutputWith :: (Handler -> Effect Unit) -> String -> OutputKind -> Handler
+sendOutputWith finishWith name kind = do
   filepath <- liftEffect $ outputFilePath kind name
   present <- liftEffect $ exists filepath
   if present then
-    sendFile filepath (\e -> log ("[Output Controller] send failed: " <> show e))
-  else do
-    liftEffect $ log ("[Output Controller] missing output " <> outputFileName kind name)
-    respondJsonPost "/output" 404
-      { error: "Output not found: " <> outputFileName kind name <> " (" <> show kind <> " of " <> name <> ")" }
+    sendFile filepath (onSendError finishWith name kind)
+  else
+    respondMissing name kind
+
+-- | A failed transfer must still complete the response: the named JSON 404 when
+-- | the file vanished, a JSON 500 for other failures before headers were sent,
+-- | and termination of the connection when the response already started.
+onSendError :: (Handler -> Effect Unit) -> String -> OutputKind -> Error -> Effect Unit
+onSendError finishWith name kind e = do
+  log ("[Output Controller] send failed: " <> show e)
+  finishWith do
+    sent <- headersSent
+    if sent then end
+    else if isMissingFileError e then respondMissing name kind
+    else respondJsonPost "/output" 500
+      { error: "Failed to send output: " <> outputFileName kind name }
+
+respondMissing :: String -> OutputKind -> Handler
+respondMissing name kind = do
+  liftEffect $ log ("[Output Controller] missing output " <> outputFileName kind name)
+  respondJsonPost "/output" 404
+    { error: "Output not found: " <> outputFileName kind name <> " (" <> show kind <> " of " <> name <> ")" }
