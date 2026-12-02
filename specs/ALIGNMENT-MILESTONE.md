@@ -1,5 +1,53 @@
 # Allium alignment milestone: handoff
 
+## RESUME HERE (state at the end of the session of 2026-12-02)
+
+Issues #146 to #153 are implemented, each in its own PR, **stacked** (each PR's
+base is the previous PR's branch). Nothing of the stack is merged yet except
+what the owner merges by hand. The witness (#153) returned **PASS** at commit
+`54f0502` (record: `specs/witness/minsi-alignment.witness.json`, ledger:
+`specs/witness/minsi-alignment.ledger.json`).
+
+| Issue | PR | Branch | Base |
+| --- | --- | --- | --- |
+| #146 dialogs, timeouts, upload acknowledgement | #155 | `fix/frontend-dialogs-timeouts` | `main` (automerge enabled by the owner, who also pushed Docker/CI commits here) |
+| #147 start-up checks, dependency error | #156 | `fix/frontend-startup-checks` | `fix/frontend-dialogs-timeouts` |
+| #148 form state, upload flag, reset, keyboard lock | #157 | `fix/frontend-form-state` | `fix/frontend-startup-checks` |
+| #149 Download All, transcript errors (+ backend output-route fix) | #158 | `fix/frontend-downloads` | `fix/frontend-form-state` |
+| #150 result trimming, empty-subtitle shortcuts | #159 | `fix/frontend-result-trimming` | `fix/frontend-downloads` |
+| #151 second weed pass and fixes | #160 | `fix/allium-second-weed` | `fix/frontend-result-trimming` |
+| #152 tests from the specs (+ InMemoryDB fix) | #161 | `fix/allium-propagate-tests` | `fix/allium-second-weed` |
+| #153 witness (+ three more weed fix rounds, this file) | #162 | `fix/allium-witness` | `fix/allium-propagate-tests` |
+| #154 small follow-ups | not started | | branch from `fix/allium-witness` |
+
+What a new session should do, in order:
+
+1. `gh pr list --repo benkio/Minsi` and check which PRs of the table were
+   merged. GitHub retargets a stacked PR to `main` when its base branch is
+   merged and deleted. If the owner changed a base branch, rebase the later
+   branches bottom-up with `git rebase --onto <new base> <old base tip> <branch>`
+   and `git push --force-with-lease` (a rebase was done once already; the
+   owner asked for it). Never force-push without that ask.
+2. **CodeRabbit has only been monitored on #155.** #156 to #162 have not been
+   watched: for each open PR run the monitoring loop of section 4 (fix valid
+   comments with minimal edits, push, repeat until CodeRabbit reports no
+   further findings and only the Docker jobs are left; say when done). Do the
+   PRs bottom-up: a fix on a lower branch needs the branches above it to be
+   merged or rebased, so prefer merging the owner's way first.
+3. Every PR body starts with `Close #<issue>`. GitHub closes the issue only
+   when the PR reaches the default branch.
+4. Then do **#154 (section 5.I)**, branching from the top of the stack (or
+   from `main` once the stack is merged).
+5. Re-run `allium:weed` (full, check mode) once the stack is merged: the
+   witness passed on compositional evidence (full passes 8, 4, 3 divergences,
+   then scoped passes 1 and 0) and **a full fresh weed that returns 0
+   divergences has never been done**. Then re-run `allium:witness` (the ledger
+   is `specs/witness/minsi-alignment.ledger.json`; copy it to
+   `.allium-loop/minsi-alignment.json`, which is git-ignored, to resume).
+6. Behaviour was **never checked in a running browser**: before the stack is
+   called done, open the app and check the items listed in section 5.
+
+
 Context file for an agent (or person) picking up the remaining work to align the
 Minsi code with its Allium specs. Written after PRs #140 to #143 were merged and
 while PR #144 was green except Docker. **Assumes #144 is merged. Verify first:**
@@ -44,9 +92,10 @@ allium analyse specs/minsi.allium specs/minsi-ui.allium
 | #142 | Backend group 1: unsafe upload names rejected, stage exceptions become failed jobs, in-place stages discard partial output, planning from `producedState` plus output-file existence, mtime retention, reset no longer re-creates a job |
 | #143 | Backend group 3: speed-only change re-extracts, upload rejected while pending, transcript capitalisation after emphasis markers, expiry forgets the job (and skips pending ones), `GET /output/:name/:kind` route, `outputSuffixes` in `Constants` |
 | #144 | Shared validation group: `ClipValidation` (name, speed, range) defined once and used by `validateState`, the backend and the frontend validators; Apply runs `validateState`; cut-summary warning text |
+| #155 to #162 | The frontend groups A to E, the second weed pass, the propagated tests and the witness, stacked (see "Resume here") |
 
-All backend known-divergence notes are gone. Eleven remain in
-`specs/minsi-ui.allium` (the frontend work below).
+No `known divergence` comment is left in either spec (the eleven frontend ones
+were removed by PRs #155 to #159).
 
 ## 3. Product decisions already taken (do not re-ask)
 
@@ -84,6 +133,32 @@ All backend known-divergence notes are gone. Eleven remain in
 - Transcript dialog shows only after a successful clipboard write; clipboard or
   fetch failures are standard errors and show no dialog.
 
+Decisions taken in the session of 2026-12-02:
+
+- Output names with an unknown prefix are valid: the UI normaliser keeps the
+  prefix and capitalises the part after the first underscore (`foo_bar`
+  becomes `foo_Bar`); known prefixes work as before.
+- Download All, Copy Transcript, Export State and Download Full all run the
+  shared `validateState` (`ValidatedState`), so the reverse-loop-with-subtitles
+  conflict is an `invalid_input` everywhere, not only on Apply.
+- Import leaves the "upload local file" flag alone.
+- The clip video (`<name>.mp4`) is refreshed on success only when the run's own
+  plan wrote it; a rerun that skips every optional stage can see the video
+  expire while the other outputs are fresh (accepted; Download All then
+  reports it missing). The uploaded source (`<name>_uploaded.mp4`) expires 1 to
+  2 h after the upload and the job is forgotten while the upload flag stays
+  false, so a later Apply can fail with `compute_failed` (accepted; the user
+  chooses the file again).
+- Reset is a last-resort wipe of the in-memory state. There is deliberately no
+  run identity: an earlier in-flight run that finishes after a reset and a new
+  run for the same name lands on the new pending job and records its own
+  request and plan (accepted). **Owner idea, not decided, not built:** let
+  reset also stop server-side computation (e.g. kill the running processes).
+- The shortcuts `=`, `-`, `/` and `\` stay active inside subtitle text cells
+  (typing them there triggers the shortcut).
+- The upload/polling timeouts live in `frontend/src/Endpoints/Timeout.purs`
+  (`withTimeout` races `try action` against the timer).
+
 ## 4. Workflow that worked (keep it)
 
 1. `git checkout main && git pull`, branch `fix/<topic>` from main.
@@ -108,73 +183,84 @@ Gotchas: `Node.FS.Stats` has `modifiedTimeMs` (no `mtimeMs`); the express
 binding's `sendFile` callback only fires on error; CodeRabbit may report
 "skipping" for a push (re-review later); Docker CI jobs are slow.
 
-## 5. Remaining work (also one GitHub issue each)
+Gotchas learned in the session of 2026-12-02:
 
-Code locations come from an earlier weed pass and may have moved: re-check them.
+- Git tracks some directories in lowercase (`backend/src/controller`,
+  `frontend/src/model`, `frontend/src/model/state`) while the macOS filesystem
+  is case-insensitive: a new file under `Controller/` or `Model/` shows up as
+  untracked under the wrong case and breaks Linux CI. Stage new files under the
+  path git already tracks (`git ls-files | grep -i <name>`).
+- After switching branches, stale gitignored `frontend/output` / `backend/output`
+  modules can crash `spago test`: `rm -rf output` in that project.
+- Subagents work in the one shared working tree: never switch branches or
+  rebase while one runs.
+- `Control.Parallel.parOneOf` (ParAff `<|>`) takes the first **success** and
+  ignores a failing branch: wrap the action in `try` and make the timer branch
+  succeed (see `Endpoints.Timeout`).
+- The frontend test discovery pattern in `frontend/test/Main.purs` now covers
+  `Components|Conversion|Endpoints|Handlers|Model|Validations`.
+- The generated tests name their obligation ids (`rule-failure.X.1`,
+  `transition-edge.Job.a.b`...); `allium plan` ids must not change under the
+  generated tests: diff `allium plan` before/after every spec edit.
+- Stacked PRs: create the branch from the previous branch, `gh pr create --base
+  <previous branch>`; verify the whole stack builds on the top branch.
 
-### A. Frontend: dialogs and timeouts
-- Blocking (fatal) dialog must not auto-hide: `frontend/src/Handlers/Global/ErrorHandlers.purs` (~line 160, `showModal minsiBlockingModalId (Just 5000)` becomes `Nothing`).
-- Loading dialog must not auto-hide after ~15 s: `Handlers/Buttons/ApplyButtonHandler.purs` (~line 61, `Just 15240` becomes `Nothing`); it already closes 1 s after the outcome.
-- Status polling timeout of 150 s: `Endpoints/StatusPolling.purs` loops every 600 ms forever; add a `StatusTimeout` error (critical) in `MinsiErrors.purs`.
-- Upload deadline of 150 s: new `UploadTimeout` error (critical); on expiry the run fails, the dialog closes, the file stays chosen and the upload flag stays set.
-- Upload acknowledgement: the UI currently waits for the job status to become `local_file_uploaded`, which does not change when an earlier upload is replaced. Spec: the service acknowledges every accepted upload explicitly (`UploadAccepted`), the UI continues on that. Check what the upload response already returns (`received`) and use it.
-- Spec rules: `BlockingDialog`, `ApplyStarted` guidance, `ApplyStatusPollingTimesOut`, `ApplyUploadTimesOut`, `ApplyUploadConfirmed`.
+## 5. Remaining work
 
-### B. Frontend: start-up checks and dependency error
-- `Main.purs` chains `checkUpdates *> checkDependecies`; an outdated version skips the dependency check. Run both, update check first, report both problems.
-- Missing dependencies: the backend answers 500 with the list; `Endpoints/CheckDependencies.purs` goes through `decodeJsonResponse`/`validateResponse` (`Endpoints/ResponseParser.purs`), which throws a generic error, so `MissingDependenciesError` is unreachable. Parse the body directly (or make the backend answer 200 with the list). Fatal dialog expected.
-- Spec rules: `PageOpened`, `MissingDependenciesReported`.
+### Done (see "Resume here"): A to H
 
-### C. Frontend: form state and the upload flag
-- Reverse loop toggle sets the upload flag (no listener today): add `Handlers/Inputs/ReverseLoopHandler.purs`, register in `Handlers/Handlers.purs`; it also updates `subtitles_panel_visible = results_visible and not enabled`.
-- Cut points taken from the source preview (`Handlers/InputVideo/CutButtonsHandlers.purs`) must set the flag (inputs are set programmatically, no input event fires).
-- Source mode as an effect: `LocalFileChosen` sets `source_kind = local_file`, `VideoUrlEntered` sets `web_url`; `ImportState` sets `source_kind` from the JSON and clears `local_file_chosen`, and sets `result_cut`/`result_playback_speed` from the imported form.
-- Editing the cut End by hand clears `cut_end_is_automatic` (so a later URL does not overwrite it).
-- Form is locked while a run is uploading/computing (non-closable loading dialog blocks edits, import, reset, downloads): verify this is true in the UI.
-- Reset (`Handlers/Buttons/ResetButtonHandler.purs`): success feedback (toast or MINSI log entry) and mark a selected local file for re-upload on the next Apply.
-- Spec rules: `ReverseLoopToggled`, `CutPointTakenFromPreview`, `LocalFileChosen`, `VideoUrlEntered`, `ImportState`, `CutRangeEdited`, `ResetConfirmed`, guarantees `UploadFlagTracksExtractionInputs` and `FormLockedWhileRunning`.
+A to E (frontend), F (weed), G (propagate: 252 obligations, 156 covered, 96
+uncovered with reasons in `specs/witness/minsi-alignment.ledger.json` and the
+git-ignored `.allium-loop/minsi-alignment.coverage.json`), H (witness PASS).
+Both specs have no `known divergence` comments and no open question
+declarations; `allium check` and `allium analyse` are clean.
 
-### D. Frontend: Download All, Download Full, transcript
-- Download All (`Handlers/Buttons/DownloadAllButtonHandler.purs`): `getCurrentState` runs outside the error handler; wrap the whole listener in `genericErrorsHandler` (invalid form reported as `invalid_input`).
-- Check outputs exist before each download using the backend route `GET /output/:name/:kind` (kinds video, gif, audio, transcript; JSON 404 naming the missing output) and report a missing one as new standard error `OutputMissing`. The route is merged but unused (and only unit-tested: exercise it against a running server, port 8080).
-- Download All, Copy Transcript and Download Full use the normalised output name (the one Apply publishes). Download Full reports an invalid form as `invalid_input`.
-- Transcript: dialog only after a successful clipboard write; `transcript_copy_failed` and `transcript_unavailable` (400/404 from the fetch) are standard errors (`Handlers/Buttons/CopyTranscriptButtonHandler.purs`).
-- Spec rules: `DownloadAllRejectedInvalidForm`, `DownloadAllOutputs`, `DownloadOutputMissing`, `DownloadFullRejectedInvalidForm`, `CopyTranscript`, `TranscriptArrived`, `TranscriptCopied`, `TranscriptCopyFailed`, `TranscriptFetchRejected`.
+### Owner decisions and checks still open
 
-### E. Frontend: result trimming and subtitle shortcuts
-- Trim Start/End from the result must map through the cut and speed the displayed result was rendered with (`result_cut`, `result_playback_speed`, recorded on Apply success and on import), rounded to whole milliseconds, not through the (possibly edited) form (`Handlers/ResultMedia/CutButtonsHandlers.purs`). Repeating a trim at the same frame must give the same value.
-- Top-row subtitle shortcuts (`-`, `/`, `\`) must do nothing on an empty table: `getFirstRow` in `Components/HTMLTableElement.purs` throws `HTMLElementNotFound` (`Handlers/Subtitles/SubtitleTimeButtonsHandler.purs`).
-- Spec rules: `TrimStartFromResult`, `TrimEndFromResult`, `SetTopSubtitleTime`, `RemoveTopSubtitleRow`.
+- `instance Eq Subtitle` (`shared/src/Model/State/State.purs`) compares only
+  font, colour and screen position (the transcript grouping key), not text,
+  position or size, so the spec's `value-equality.Subtitle` obligation does not
+  hold. Keep it and relax the spec, or split the instance. No behavioural
+  impact today. **Needs the owner.**
+- Behaviour never checked in a running browser (the issues' "done when"):
+  fatal dialog with an outdated version and missing tools together; loading
+  dialog stays; upload/polling timeouts; Download All (also: it starts the
+  downloads after async fetches, so a browser may show a "multiple downloads"
+  prompt); transcript failure paths; result trimming with speed != 1; form lock
+  incl. keyboard; reset toast and re-upload.
+- `AddSubtitleRow` deep-clones the top row including the textarea; verify in a
+  browser that the new row's text is empty (the spec says it is).
+- Download All checks existence with `HEAD /output/:name/:kind`, so the 404 has
+  no body and the `OutputMissing` message is built client-side; use GET if the
+  service's text is wanted. The route sends no CORS header (it is not wrapped in
+  `controllerLogic`), so the HEAD check only works same-origin
+  (`http://localhost:8080`).
+- Test gap: no test exercises an earlier run finishing on a new pending job
+  after a reset (accepted behaviour, see section 3).
+- 96 uncovered obligations are infrastructure gaps (no HTTP harness for Express
+  handlers, fetch-based clients without an injectable client, inline timer
+  literals, Bootstrap/clipboard/YouTube-player behaviour) or UI constructs with
+  no code data type. Adding seams (injectable fetch client, exported timer
+  constants) would let more be covered; not required.
 
-### F. Allium: second weed pass (check mode), then fix what it finds
-Run after A to E. Several spec rules were added after the first weed pass and
-were never compared with the code (everything above, plus the backend side of
-the `produced_request` planning). Use `allium:weed` in check mode on both specs,
-classify each divergence, fix code bugs with the workflow above, update the spec
-for spec bugs. Goal: no `known divergence` comments left and a clean report.
-
-### G. Allium: tests from the specs (`allium:propagate`)
-Generate tests from the spec obligations (`allium plan`), especially rules with
-no coverage today: upload while pending, expiry deferral, reset, planning with
-file existence, transcript failures, upload/polling timeouts, form lock. Never
-weaken a generated test; fix the spec and re-propagate instead.
-
-### H. Allium: witness gate (`allium:witness`)
-Independent attestation that tests really pass, no generated test was weakened
-and no blocking question was silently parked. Do last.
-
-### I. Small follow-ups
-- `UniqueArtistPrefix` invariant has no test (`shared/src/Model/ArtistPrefix.purs`): add a property test.
-- `isSafeFileName` accepts names like `.hidden.mp4`, which give an empty output name: decide (owner) whether to reject.
-- Output names ending in `Gif` are ambiguous with the GIF of the shorter name (`fooGif.mp4`); cleanup handles it, validation still allows it: decide whether to forbid.
-- `stage_output_exists` is per stage in the spec, but all four optional stages rewrite the same `<name>.mp4`, so the existence check is effectively one file. Fine as is, or model it honestly in the spec.
-- README: document the specs (where they are, how to read, update and validate them); this was the scope of the closed issue #136.
-- Optional hardening: result videos have sparse keyframes (one per ~8.6 s) and no `-movflags +faststart`; one browser showed a frozen picture until the last seconds while the file and server were fine. Adding `-movflags +faststart` and a denser keyframe interval to the encode stages is cheap if it shows up again.
-- Not exercised so far: stage failure paths and non-mp4 uploads with real ffmpeg; the output route end to end; the backend 400 path for invalid requests (no controller test harness).
+### I. Small follow-ups (issue #154, not started)
+- `UniqueArtistPrefix`: its property test exists now
+  (`shared/test/Model/SpecValueTypesSpec.purs`); close that item.
+- `isSafeFileName` accepts names like `.hidden.mp4`, which give an empty output name: owner decision whether to reject.
+- Output names ending in `Gif` are ambiguous with the GIF of the shorter name (`fooGif.mp4`); cleanup handles it, validation still allows it: owner decision whether to forbid.
+- `stage_output_exists` is per stage in the spec, but all four optional stages rewrite the same `<name>.mp4`: fine as is, or model it honestly in the spec.
+- README: document the specs (where they are, how to read, update and validate them); this was the scope of the closed issue #136. Also mention `ValidateAll.sh` and the witness record.
+- Optional hardening: result videos have sparse keyframes (one per ~8.6 s) and no `-movflags +faststart`; add `-movflags +faststart` and a denser keyframe interval to the encode stages if it shows up again.
+- Not exercised: stage failure paths and non-mp4 uploads with real ffmpeg; the backend 400 path for invalid requests (no controller test harness); the output route is now verified with curl (missing 404, existing 200 incl. a 3 MB file, HEAD, unknown kind 400).
+- Owner idea: reset also stops server-side computation (see section 3).
 
 ## 6. Definition of done
 
-Both specs have zero `known divergence` comments and zero open questions,
-`allium check` and `allium analyse` are clean, all projects build and pass their
-tests, `ValidateAll.sh` passes, generated tests exist for the spec obligations,
-and a witness pass attests convergence.
+Both specs have zero `known divergence` comments and zero open questions
+(**true today**), `allium check` and `allium analyse` are clean (**true**), all
+projects build and pass their tests (**true at `54f0502`**: shared 171, backend
+239, frontend 140), `ValidateAll.sh` passes, generated tests exist for the spec
+obligations (**true**, 156 of 252), a witness pass attests convergence
+(**PASS at `54f0502`**), the whole stack of PRs #155 to #162 is reviewed
+(CodeRabbit clean) and merged by the owner, a full fresh weed returns 0
+divergences, and #154 is done.

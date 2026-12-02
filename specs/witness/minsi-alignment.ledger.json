@@ -1,0 +1,60 @@
+{
+  "goal": "Align the Minsi code with its Allium specs (milestone 'Allium alignment', issues #146-#153)",
+  "mode": "code-first",
+  "tick": 10,
+  "active_inner_loop": "witness gate",
+  "completed_sub_goals": [
+    "#146 dialogs/timeouts/upload ack (PR #155)",
+    "#147 start-up checks (PR #156)",
+    "#148 form state/upload flag/reset (PR #157)",
+    "#149 Download All/transcript errors (PR #158)",
+    "#150 result trimming/shortcuts (PR #159)",
+    "#151 second weed pass (PR #160)",
+    "#152 tests from the specs (PR #161)",
+    "spec fix 54f0502: ClipPipelineCompleted carries the completing run's plan"
+  ],
+  "open_questions": [
+    "PARKED: instance Eq Subtitle (shared/src/Model/State/State.purs) is a style-equivalence (font, colour, screen position), not the structural equality the spec value Subtitle implies; owner decision pending, no behavioural impact (uncovered obligation value-equality.Subtitle)",
+    "PARKED: AddSubtitleRow deep-clones the top row's textarea; needs a browser to verify the new row's text is empty",
+    "PARKED: GET /output/:name/:kind sends no CORS header (transport, outside the spec); HEAD check works only same-origin",
+    "PARKED: possible future improvement: reset could also stop server-side computation (owner idea, not specified)"
+  ],
+  "generated_test_hashes": {
+    "backend/test/Support/TempOutput.purs": "sha256:9d21f1b57a7a674a69fa41387bbfd1c225488e1104830109be498c1926a8f776",
+    "backend/test/Support/Fixtures.purs": "sha256:dcacbee27f92d41142e2331e27789578f3e865742c44c79053bec3937c5cd5c2",
+    "backend/test/Job/JobLifecycleSpec.purs": "sha256:3137b745ab0b135cc9d965e4442ae561da6e603b3727f690363fa3902e3d324e",
+    "backend/test/Job/OutputExpirySpec.purs": "sha256:9c6aa370ccdde1261a142949b24b67fe6f06faf0db530eaaf315c5efaf0c8752",
+    "backend/test/Controller/UploadLocalVideoSpec.purs": "sha256:9842c847baa89dde87419ea65f51ede9d17801c1c6f012465032712c782b6e18",
+    "backend/test/Controller/ResetEverythingSpec.purs": "sha256:4638ff29341984ed7377ad6dbf21bfaf460a7925c79d9e95652305b7a6230e38",
+    "backend/test/Controller/OutputRetrievalSpec.purs": "sha256:2274f665d1185536948aa3b90541c21a06289a2d5b49e1c03ce9edae58fd0af0",
+    "backend/test/Compute/PlanningFlowSpec.purs": "sha256:41e8cc9a0cb12d71420ec28e847171c97ea28c7b6e0e84c26a791b60439ef396",
+    "backend/test/ConfigDefaultsSpec.purs": "sha256:fee526f517638d52ad45f8f56710b1dd59d916b0286edd3b4adb25669ceaf2fc",
+    "shared/test/Model/SpecValueTypesSpec.purs": "sha256:1966f0679d2b686913aab59d6fe7ba85e1930e29884acbe081a9e687e36f053e",
+    "shared/test/Validations/SharedClipValidationContractSpec.purs": "sha256:53bc2d785999870e353fcfb7ad2d30cdea24e6fee3817fc9e3411ce3302c5b62",
+    "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:c95437997cd5960fa7e3686bd6dda9150f191aaa424d578c628f12aff22180e5",
+    "frontend/test/Model/FormValidityRulesSpec.purs": "sha256:a441961d8eb9f445d515acc9a38cec1e22b456c2009b67203b0df6e982e89a9c",
+    "frontend/test/Endpoints/ApplyTimeoutsSpec.purs": "sha256:fbb07c2424fa32a817696afba0b6c5805f726a624428ae22a40e7c1bda9b1500",
+    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:048d963eb6bbcc1326bf632868283c45fc7d0edf4dbf0fd086cd96a89cf4c3c8",
+    "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:cb394199d42f6dbb30dfef4d8360f65bda4101e25183bcff34563d862cd230c5"
+  },
+  "reconciliation": "252 obligations, 156 covered, 96 uncovered",
+  "last_results": {
+    "weed": {
+      "phase": "weed",
+      "mode": "check",
+      "verdict": "clean",
+      "scope": "changes since 378b6be (ClipPipelineSucceeds / ClipPipelineCompleted(engine, job, request, plan) / PipelineExecution surface / ResetEverything guidance vs ComputeController, Pipeline, InMemoryDB, CleanupOutput)",
+      "divergences": [],
+      "summary": "Clean: formal clauses and guidance agree and match the code. Earlier full passes: 8 -> 4 -> 3 divergences, all resolved or decided by the owner; scoped passes: 1 -> 0."
+    },
+    "propagate": {
+      "phase": "propagate",
+      "summary": "252 obligations, 156 covered, 96 uncovered",
+      "failing_generated_tests_at_propagate_time": 3,
+      "failing_generated_tests_now": 0
+    }
+  },
+  "witness_records": [
+    ".allium-loop/minsi-alignment.witness.json (first run: FAIL, weed verdict dirty, guidance contradicted formal clauses; fixed in commit 54f0502, scoped weed now clean)"
+  ]
+}
