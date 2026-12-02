@@ -147,7 +147,6 @@ entity RaisedError {
 -- It never auto-hides and has no dismissal action: the fatal conditions
 -- (outdated version, missing tools) make the app unusable, so the dialog
 -- stays for the rest of the session.
--- known divergence: the dialog currently auto-hides after 5 seconds.
 entity BlockingDialog {
     message: String
     shown_at: Timestamp
@@ -428,8 +427,6 @@ rule ApplyStarted {
         -- the page title shows work in progress. The loading dialog is
         -- non-closable and has no timer of its own: it stays until the run
         -- reaches succeeded or failed (including the status polling timeout).
-        -- known divergence: the loading dialog currently auto-hides after
-        -- about 15 seconds while processing continues.
         -- Ctrl/Cmd+Enter triggers Apply from anywhere on the page.
 }
 
@@ -481,7 +478,6 @@ rule ApplyFailed {
         ensures: RaisedError.created(kind: compute_failed, message: job.failure_reason)
 }
 
--- known divergence: status polling currently has no overall timeout.
 rule ApplyStatusPollingTimesOut {
     when: run: ApplyRun.polling_started_at + config.status_polling_timeout <= now
     requires: run.status = computing

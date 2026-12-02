@@ -9,10 +9,12 @@ import Domain.ProcessStatus (ProcessStatus)
 import Effect.Aff (Aff, delay)
 import Effect.Class (liftEffect)
 import Endpoints.Status (callStatus)
+import Endpoints.Timeout (statusPollingTimeout, withTimeout)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 
 waitForStatus :: String -> ProcessStatus -> Maybe (String -> Int -> Aff Unit) -> Aff Unit
-waitForStatus filename target maybeHandler = tailRecM pollStatus 0
+waitForStatus filename target maybeHandler =
+  withTimeout statusPollingTimeout StatusTimeout (tailRecM pollStatus 0)
   where
   handler = fromMaybe (\_ _ -> pure unit) maybeHandler
   pollStatus idx = do
