@@ -423,9 +423,12 @@ rule ApplyStarted {
             ApplyRun.created(output_name: name, status: computing, started_at: now, polling_started_at: now)
 
     @guidance
-        -- Normalisation capitalises the part after a known prefix (or the
-        -- first character); artist and title are capitalised; subtitle text
-        -- is trimmed and upper-cased.
+        -- Normalisation capitalises the part after a known prefix; a name
+        -- with an unknown prefix keeps that prefix and has the part after
+        -- its first underscore capitalised (foo_bar becomes foo_Bar), so
+        -- every raw name that is valid stays valid after normalisation;
+        -- artist and title are capitalised; subtitle text is trimmed and
+        -- upper-cased.
         -- When uploading, the chosen file is sent named
         -- "<output name><original extension>"; otherwise the request is
         -- submitted straight away. A loading dialog is shown and

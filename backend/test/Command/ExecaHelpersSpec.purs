@@ -2,13 +2,13 @@ module Test.Command.ExecaHelpersSpec where
 
 import Prelude
 
-import Command.ExecaHelpers (discardOutputOnFailure, execaResultToEither, isSuccessExit)
+import Command.ExecaHelpers (discardOnThrow, discardOutputOnFailure, execaResultToEither, isSuccessExit)
 import Control.Monad.Error.Class (throwError, try)
 import Data.Either (either, isLeft, isRight)
 import Data.Maybe (Maybe(..))
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
-import Effect.Exception (error)
+import Effect.Exception (error, message)
 import Node.Encoding (Encoding(..))
 import Node.FS.Sync as FS
 import Node.ChildProcess.Types (Exit(..), stringSignal)
@@ -89,3 +89,23 @@ spec = do
     it "does not fail when there is no output file" do
       r <- try (discardOutputOnFailure "/tmp/minsi-no-such-file.mp3" (pure (mkResult (Normally 1) "cmd" "")))
       isRight r `shouldEqual` true
+
+  describe "discardOnThrow" do
+    let
+      withFile :: Aff Unit -> Aff { thrown :: Maybe String, exists :: Boolean }
+      withFile run = do
+        dir <- liftEffect $ FS.mkdtemp "/tmp/minsi-discard-throw-"
+        let path = dir <> "/out.md"
+        liftEffect $ FS.writeTextFile UTF8 path "truncated"
+        r <- try (discardOnThrow path run)
+        present <- liftEffect $ FS.exists path
+        pure { thrown: either (Just <<< message) (const Nothing) r, exists: present }
+    it "keeps the file on success" do
+      r <- withFile (pure unit)
+      r `shouldEqual` { thrown: Nothing, exists: true }
+    it "removes the file and rethrows the same error on failure" do
+      r <- withFile (throwError (error "disk full"))
+      r `shouldEqual` { thrown: Just "disk full", exists: false }
+    it "does not mask the error when the file is absent" do
+      r <- try (discardOnThrow "/tmp/minsi-no-such-file.md" (throwError (error "x") :: Aff Unit))
+      either message (const "") r `shouldEqual` "x"

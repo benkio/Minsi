@@ -649,9 +649,12 @@ rule ResetEverything {
         -- Reset is unconditional: it wipes every job, pending ones included,
         -- and every output file present at that moment, and the service
         -- starts fresh. It is never rejected because a job is pending. A run
-        -- still in flight when reset happens finds no job afterwards, so its
-        -- outcome is discarded (the completion and failure rules require a
-        -- pending job) and it does not bring the job back.
+        -- still in flight when reset happens finds no job afterwards, so, as
+        -- long as no job exists for that name, its outcome is discarded (the
+        -- completion and failure rules require a pending job) and it does
+        -- not bring the job back. If a new run for the same name has already
+        -- started, the earlier run's updates land on that new pending job:
+        -- accepted, since there is no run identity (see below).
         -- Reset does not stop a running pipeline: a later stage may still
         -- write files after the output folder was cleared. This is accepted.
         -- An output name identifies a run: there is no separate run identity.
@@ -702,7 +705,7 @@ invariant OneJobPerOutputName {
             a != b implies a.output_name != b.output_name
 }
 
--- Not enforced by any test today.
+-- Checked by a property test (shared/test/Model/SpecValueTypesSpec.purs).
 invariant UniqueArtistPrefix {
     for a in KnownArtists:
         for b in KnownArtists:
