@@ -504,8 +504,11 @@ rule ClipPipelineSucceeds {
         -- earlier in-flight run that finishes first lands on that new
         -- pending job and records its own request, not the new one, as
         -- produced_request; the new run's own completion is then ignored
-        -- because the job is no longer pending. This is accepted because
-        -- reset is a last-resort recovery action.
+        -- because the job is no longer pending. In that case the files the
+        -- earlier run wrote follow that run's own plan, so video_written
+        -- (and the refreshed created_at values) describe the earlier run's
+        -- plan, not the PipelinePlan looked up for the new run. This is
+        -- accepted because reset is a last-resort recovery action.
 }
 
 rule ClipPipelineFails {
