@@ -552,8 +552,6 @@ rule RemoveSubtitleRow {
     ensures: not exists row
 }
 
--- known divergence: the top-row shortcuts ("-", "/", "\") throw an error
--- on an empty subtitle table instead of doing nothing.
 rule RemoveTopSubtitleRow {
     when: RemoveTopSubtitleRow(user)
     let top = top_row(form.subtitle_rows)

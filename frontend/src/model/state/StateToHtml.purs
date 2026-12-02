@@ -16,6 +16,7 @@ import Effect (Effect)
 import Handlers.Buttons.ApplyButtonHandler (revealComputedResultPanels)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (addRemoveSubtitleListenerToRow)
 import MinsiErrors (MinsiError(..), throwMinsiError)
+import Model.RenderedResult (recordRenderedResult)
 import Model.State.State (State(..), DurationRange(..), Subtitle(..), Source(..), WURL(..))
 import Parse.Font (formatFontAndColor, formatPosition)
 import Web.DOM.Element (fromNode)
@@ -38,6 +39,7 @@ loadCurrentState (State s) = do
   applyTitleToHtml s.title inputs
   applyArtistToHtml s.artist inputs
   applySubtitlesToHtml s.subtitles inputs
+  recordRenderedResult (State s)
   revealComputedResultPanels components $ State s
 
 applyShiftVideoSyncToHtml :: Milliseconds -> HtmlInputs -> Effect Unit

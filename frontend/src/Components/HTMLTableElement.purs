@@ -3,7 +3,7 @@ module Components.HTMLTableElement where
 import Prelude
 
 import Data.Array (catMaybes, head)
-import Data.Maybe (maybe)
+import Data.Maybe (Maybe, maybe)
 import Data.Traversable (traverse_)
 import Data.TraversableWithIndex (traverseWithIndex)
 import Effect (Effect)
@@ -45,6 +45,10 @@ getFirstRow table = do
   rows <- getRows table
   maybe (throwMinsiError (HTMLElementNotFound "SubtitleTableFirstRow")) pure
     $ head rows
+
+-- | The first row, or Nothing when the table is empty.
+getFirstRowMaybe :: HT.HTMLTableElement -> Effect (Maybe HTR.HTMLTableRowElement)
+getFirstRowMaybe table = head <$> getRows table
 
 loadSubtitlesFromTable :: (Int -> HTR.HTMLTableRowElement -> Effect Subtitle) -> HT.HTMLTableElement -> Effect (Array Subtitle)
 loadSubtitlesFromTable loadSubtitleFromRow table = do
