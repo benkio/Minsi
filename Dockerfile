@@ -28,9 +28,8 @@ RUN spago build && \
     spago bundle -p minsi-frontend --platform browser --source-maps --minify --outfile=../public/index.js
 
 # Build backend. youtube-dl-exec's postinstall downloads the pinned yt-dlp
-# binary; YOUTUBE_DL_HOST avoids the GitHub releases API and its rate limits.
+# binary;
 WORKDIR /usr/src/minsi/backend
-RUN YOUTUBE_DL_HOST=https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp npm ci && spago build
 
 # Stage 2: minimal runtime image
 FROM node:24-bookworm-slim
