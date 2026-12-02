@@ -444,13 +444,14 @@ rule ClipPipelineEntersStage {
 }
 
 rule ClipPipelineSucceeds {
-    when: ClipPipelineCompleted(engine, job, request)
+    when: ClipPipelineCompleted(engine, job, request, plan)
     requires: job.status = pending
 
-    -- request is the request the completing run executed: normally
-    -- job.request (see the guidance for the one exception, after a reset).
+    -- request and plan are the request the completing run executed and the
+    -- PipelinePlan made when that request was accepted: normally job.request
+    -- and the job's latest plan (see the guidance for the one exception,
+    -- after a reset).
     let known_artist = KnownArtist{name: trim(request.artist)}
-    let plan = PipelinePlan{job: job}
     -- The <name>.mp4 clip video is written only by the optional stages.
     let video_written = plan.extract_video or plan.normalize_audio
         or plan.change_speed or plan.apply_reverse_loop
@@ -496,7 +497,8 @@ rule ClipPipelineSucceeds {
         -- stays lower-case by design. Each non-blank line then goes through the
         -- PunctuationRestoration contract.
         -- Every media output carries "Minsi-<version>" as encoder metadata.
-        -- The completion carries the request the finishing run executed, and
+        -- The completion carries the request the finishing run executed (and
+        -- that run's own plan), and
         -- that request is what is recorded as produced_request and used for
         -- the tags. Normally it is the job's own request. The exception
         -- follows a reset (see ResetEverything): there is deliberately no
@@ -505,10 +507,10 @@ rule ClipPipelineSucceeds {
         -- pending job and records its own request, not the new one, as
         -- produced_request; the new run's own completion is then ignored
         -- because the job is no longer pending. In that case the files the
-        -- earlier run wrote follow that run's own plan, so video_written
-        -- (and the refreshed created_at values) describe the earlier run's
-        -- plan, not the PipelinePlan looked up for the new run. This is
-        -- accepted because reset is a last-resort recovery action.
+        -- earlier run wrote follow that run's own plan: the completion
+        -- carries that plan, and video_written (and so which created_at
+        -- values are refreshed) is derived from it, not from the plan made
+        -- for the new run. This is accepted because reset is a last-resort recovery action.
 }
 
 rule ClipPipelineFails {
@@ -771,7 +773,7 @@ surface PipelineExecution {
 
     provides:
         ClipPipelineEntersStage(engine, job, stage)
-        ClipPipelineCompleted(engine, job, request)
+        ClipPipelineCompleted(engine, job, request, plan)
         ClipPipelineStageFailed(engine, job, stage, reason)
 
     contracts:
