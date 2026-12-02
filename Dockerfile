@@ -99,6 +99,7 @@ RUN python3 -m venv /usr/src/minsi/punctuation-service/.venv \
     && chmod +x /usr/src/minsi/backend/start-services.sh
 
 WORKDIR /usr/src/minsi/backend
+RUN npm ci && spago build
 
 ENV MINSI_PUNCTUATION_SERVICE_URL=http://127.0.0.1:8090/restore
 ENV MINSI_PUNCTUATION_HOST=127.0.0.1
