@@ -3,7 +3,7 @@ module Handlers.InputVideo.CutButtonsHandlers where
 import Prelude
 
 import Components.HtmlComponents (loadComponents)
-import Components.HtmlComponents.Lenses (_cutEnd, _cutStart)
+import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile)
 import Components.HtmlIdAndClasses (autoEndAttribute)
 import Data.Lens (view)
 import Control.Monad.Loops (whileM_)
@@ -27,6 +27,8 @@ setCutStartInputButtonEvL _ = genericErrorsHandler $ do
   currentTimeSeconds <- getPlayerCurrentTime
   let currentTimeMs = currentTimeSeconds * 1000.0
   HI.setValue (show (floor currentTimeMs)) cutStart
+  -- the input is set programmatically, so no input event marks the file for upload
+  HI.setChecked true (view _uploadLocalFile components)
   refreshCutRangeSummary
 
 setCutEndInputButtonEvL :: Event -> Effect Unit
@@ -38,6 +40,7 @@ setCutEndInputButtonEvL _ = genericErrorsHandler $ do
   HI.setValue (show (floor currentTimeMs)) cutEnd
   -- an explicitly selected End is no longer automatic, even if it equals the tracked value
   removeAttribute autoEndAttribute (HI.toElement cutEnd)
+  HI.setChecked true (view _uploadLocalFile components)
   refreshCutRangeSummary
 
 initializeCutInputs :: Int -> Effect Unit

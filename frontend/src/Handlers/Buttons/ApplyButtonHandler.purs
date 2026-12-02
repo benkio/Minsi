@@ -8,6 +8,7 @@ module Handlers.Buttons.ApplyButtonHandler
 import Prelude
 
 import Dom.HTMLTitle (setNormalTitle, setWIPTitle)
+import Components.FormLock (lockForm, unlockForm)
 import Components.HtmlComponents (HtmlComponents, loadComponents)
 import Components.HtmlComponents.Lenses (_applyButton, _pageTitle, _resultAudio, _resultVideo, _subtitleRowTemplate, _subtitleTable, _uploadLocalFile, _videoSource)
 import Components.HtmlIdAndClasses (applyId, loadingModalId, videoSourceId)
@@ -62,6 +63,7 @@ applyButtonEventListener _ = genericErrorsHandler $ do
   let components = snd stateComponents
   let uploadLocalFileInput = view _uploadLocalFile components
   let pageTitle = view _pageTitle components
+  lockForm
   showModal loadingModalId Nothing
   setWIPTitle pageTitle
   runAff_
@@ -140,3 +142,4 @@ finallyHandlersError =
     liftEffect do
       log "[ApplyButtonHandler] Hide loading modal"
       hideModal loadingModalId
+      unlockForm

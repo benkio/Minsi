@@ -316,8 +316,6 @@ rule CutRangeEdited {
         -- "End must be more than 100 ms after Start" warning) refreshes on every change.
 }
 
--- known divergence: the source-preview buttons set the cut inputs
--- programmatically, so the "upload local file" flag is not set.
 rule CutPointTakenFromPreview {
     when: CutPointTakenFromPreview(user, which)
     ensures:
@@ -376,8 +374,6 @@ rule AudioShiftEdited {
         form.needs_upload = true
 }
 
--- known divergence: toggling reverse loop currently does not set the
--- "upload local file" flag.
 rule ReverseLoopToggled {
     when: ReverseLoopToggled(user, enabled)
     ensures:
@@ -791,7 +787,6 @@ rule ResetRequested {
         -- even though their outputs were deleted; this is accepted.
 }
 
--- known divergence: reset currently gives no feedback.
 rule ResetConfirmed {
     when: ServiceResetConfirmed(platform)
     ensures: Toast.created(kind: success, message: "Reset completed", sticky: false, shown_at: now)

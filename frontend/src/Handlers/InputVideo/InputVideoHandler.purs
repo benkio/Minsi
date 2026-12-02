@@ -2,7 +2,7 @@ module Handlers.InputVideo.InputVideoHandler where
 
 import Prelude
 
-import Components.HtmlComponents (loadComponents, resultPreviewToMaybeIframe, resultPreviewToMaybeVideo)
+import Components.HtmlComponents (loadComponents, localFileInputSourceValue, resultPreviewToMaybeIframe, resultPreviewToMaybeVideo, setInputSource, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_localFile, _playbackPositionYoutube, _resultPreview, _setCutEndButton, _setCutStartButton, _uploadLocalFile, _youtubeUrl)
 import Components.HtmlIdAndClasses (resultPreviewId, youtubeUrlId)
 import Conversion.VideoUrlExtraction (extractVideoId, extractVideoStartTime)
@@ -63,6 +63,9 @@ setVideoHandlers = genericErrorsHandler $ do
 
 youtubeUrlEventListener :: Event -> Effect Unit
 youtubeUrlEventListener ev = genericErrorsHandler $ do
+  components <- loadComponents
+  -- entering a URL makes the web URL the source, even when the URL is not valid
+  setInputSource youtubeUrlInputSourceValue components.htmlInputs
   rawValue <- getInputValue ev
   let youtubeUrlV = maybe (invalid (fromSingleton youtubeUrlId "Empty YoutubeUrl Input")) (\v -> videoUrlValidation youtubeUrlId v) rawValue
   source <- foldl (\_ v -> pure v) (throwMinsiError (InvalidInput youtubeUrlId (show rawValue))) youtubeUrlV
@@ -102,6 +105,7 @@ localFileEventListener _ = genericErrorsHandler $ do
           ( \file -> do
               blobUrl <- createObjectURL (toBlob file)
               setSrc blobUrl (HV.toHTMLMediaElement video)
+              setInputSource localFileInputSourceValue newComponents.htmlInputs
               log "[InputVideoHandler] set the uploadLocalFile to true"
               setChecked true uploadLocalFileInput
           )

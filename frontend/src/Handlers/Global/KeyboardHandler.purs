@@ -2,6 +2,7 @@ module Handlers.Global.KeyboardHandler where
 
 import Prelude
 
+import Components.FormLock (isFormLocked)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_keyboardShortcutsButton, _subtitleRowTemplate, _subtitleTable)
 import Components.HtmlIdAndClasses (keyboardShortcutsModalId, subtitleTableId)
@@ -54,7 +55,11 @@ setKeyboardShortcutsButtonHandler = do
   addEventListener EClick.click shortcutsClickEvL false (toEventTarget (HB.toElement keyboardShortcutsButton))
 
 keyboardEventListener :: Event -> Effect Unit
-keyboardEventListener ev = genericErrorsHandler $ maybe (pure unit) handleKeyboardEvent (fromEvent ev)
+keyboardEventListener ev = genericErrorsHandler do
+  -- While a run is uploading or computing the loading dialog locks the form: no shortcut may edit it,
+  -- start another Apply or touch the subtitles.
+  locked <- isFormLocked
+  unless locked $ maybe (pure unit) handleKeyboardEvent (fromEvent ev)
 
 -- True when the key is `c`/`C`, the copy-position shortcut.
 isCopyPositionShortcutKey :: String -> Boolean
