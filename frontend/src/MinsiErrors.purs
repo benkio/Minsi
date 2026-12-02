@@ -24,6 +24,9 @@ data MinsiError
   | ClipboardUnavailable String
   | StatusTimeout
   | UploadTimeout
+  | OutputMissing String
+  | TranscriptUnavailable String
+  | TranscriptCopyFailed String
 
 instance Show MinsiError where
   show = case _ of
@@ -51,6 +54,9 @@ instance Show MinsiError where
     ClipboardUnavailable msg -> "Clipboard: " <> msg
     StatusTimeout -> "Processing did not finish in time"
     UploadTimeout -> "Uploading the local file did not finish in time"
+    OutputMissing msg -> msg
+    TranscriptUnavailable msg -> "Transcript unavailable: " <> msg
+    TranscriptCopyFailed msg -> "Could not copy the transcript: " <> msg
 
 throwMinsiError :: forall a. MinsiError -> Effect a
 throwMinsiError =
@@ -68,6 +74,9 @@ minsiErrorName (ClipboardUnavailable _) = "ClipboardUnavailable"
 minsiErrorName (OutOfDateError _ _) = "OutOfDateError"
 minsiErrorName StatusTimeout = "StatusTimeout"
 minsiErrorName UploadTimeout = "UploadTimeout"
+minsiErrorName (OutputMissing _) = "OutputMissing"
+minsiErrorName (TranscriptUnavailable _) = "TranscriptUnavailable"
+minsiErrorName (TranscriptCopyFailed _) = "TranscriptCopyFailed"
 
 getErrorSeverity :: Error -> ErrorSeverity
 getErrorSeverity e = case name e of
@@ -82,4 +91,7 @@ getErrorSeverity e = case name e of
   "ComputeFailed" -> Critical
   "StatusTimeout" -> Critical
   "UploadTimeout" -> Critical
+  "OutputMissing" -> Standard
+  "TranscriptUnavailable" -> Standard
+  "TranscriptCopyFailed" -> Standard
   _ -> Standard

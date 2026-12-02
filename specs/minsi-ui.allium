@@ -727,8 +727,6 @@ rule ImportState {
 
 -- Downloads ------------------------------------------------------------------------
 
--- known divergence: the Download All handler is not wrapped by the global
--- error handler, so an invalid form is currently not reported.
 rule DownloadAllRejectedInvalidForm {
     when: DownloadAllOutputs(user)
     requires: not form.is_valid
@@ -748,8 +746,6 @@ rule DownloadAllOutputs {
         -- Download All errors go through the global error handler.
 }
 
--- known divergence: Download All currently triggers plain download links
--- and cannot observe a missing output, so nothing is reported.
 rule DownloadOutputMissing {
     when: OutputDownloadFailed(platform, output_name, message)
     ensures: RaisedError.created(kind: output_missing, message: message)

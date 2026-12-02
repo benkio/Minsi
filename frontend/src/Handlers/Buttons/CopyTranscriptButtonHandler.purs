@@ -8,7 +8,9 @@ import Data.Lens (view)
 import Data.Maybe (Maybe(..))
 import Data.Tuple (fst)
 import Effect (Effect)
-import Effect.Aff (Aff, runAff_)
+import Data.Either (either)
+import Effect.Aff (Aff, attempt, runAff_)
+import Effect.Exception (Error, message)
 import Effect.Class (liftEffect)
 import Endpoints.Transcript (callTranscript)
 import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (copyTextToClipboardAff, getClipboardOrThrow)
@@ -58,8 +60,12 @@ copyTranscriptFromBackendAff requestedFilename = do
   when (isStaleTranscriptRequest requestedFilename currentFilename)
     $ liftEffect
     $ throwMinsiError (InvalidInput "copyTranscriptButton" "Selected transcript changed while copying. Please retry.")
-  cb <- liftEffect getClipboardOrThrow
-  copyTextToClipboardAff cb markdown
+  -- Any clipboard problem is a transcript copy failure; the dialog follows only a successful write.
+  clipboardOutcome <- attempt (liftEffect getClipboardOrThrow >>= \cb -> copyTextToClipboardAff cb markdown)
+  either
+    (\err -> liftEffect $ throwMinsiError (TranscriptCopyFailed (clipboardFailureReason err)))
+    pure
+    clipboardOutcome
   liftEffect do
     components <- loadComponents
     let clipboardContentEl = view _clipboardOutputModalContent components
@@ -68,3 +74,7 @@ copyTranscriptFromBackendAff requestedFilename = do
 
 isStaleTranscriptRequest :: String -> String -> Boolean
 isStaleTranscriptRequest requestedFilename currentFilename = requestedFilename /= currentFilename
+
+-- | The reason shown for a failed copy: the clipboard error's own text.
+clipboardFailureReason :: Error -> String
+clipboardFailureReason = message

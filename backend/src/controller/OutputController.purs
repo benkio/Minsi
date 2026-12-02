@@ -8,12 +8,14 @@ import Controller.TranscriptController (isValidTranscriptFilename)
 import Data.Maybe (Maybe(..))
 import Data.String (Pattern(..), contains)
 import Effect (Effect)
-import Effect.Aff (launchAff_)
+import Data.Either (Either(..), either)
+import Effect.Aff (launchAff_, makeAff, nonCanceler, runAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Effect.Exception (Error, message)
 import Node.Express.Handler (Handler, HandlerM(..))
 import Node.Express.Request (getRouteParam)
+import Node.Express.Types (Response)
 import Node.Express.Response (end, headersSent, sendFile, setContentType)
 import Node.FS.Sync (exists)
 import Node.Path (FilePath)
@@ -75,6 +77,10 @@ outputController = do
 isMissingFileError :: Error -> Boolean
 isMissingFileError e = contains (Pattern "ENOENT") (message e)
 
+-- | The Express handler wrapper calls `next` as soon as the handler's Aff
+-- | completes, and `sendFile` returns before the transfer is done: the request
+-- | would fall through to the 404 handler and the transfer would be aborted.
+-- | The Aff therefore completes only once the response has closed.
 sendOutput :: String -> OutputKind -> Handler
 sendOutput name kind = HandlerM \req resp nxt ->
   let
@@ -82,7 +88,12 @@ sendOutput name kind = HandlerM \req resp nxt ->
     finishWith (HandlerM h) = launchAff_ (h req resp nxt)
     (HandlerM run) = sendOutputWith finishWith name kind
   in
-    run req resp nxt
+    makeAff \done -> do
+      _onResponseClosed resp (done (Right unit))
+      runAff_ (either (done <<< Left) pure) (run req resp nxt)
+      pure nonCanceler
+
+foreign import _onResponseClosed :: Response -> Effect Unit -> Effect Unit
 
 sendOutputWith :: (Handler -> Effect Unit) -> String -> OutputKind -> Handler
 sendOutputWith finishWith name kind = do
