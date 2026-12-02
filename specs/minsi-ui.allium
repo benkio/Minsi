@@ -576,7 +576,12 @@ rule RemoveTopSubtitleRow {
     ensures: not exists top
 
     @guidance
-        -- Shortcut "-".
+        -- Shortcut "-". Like "=", "/" and "\", it stays active inside the
+        -- subtitle table, including the subtitle text cells, so subtitles
+        -- can be edited without the mouse. This is deliberate: typing one
+        -- of these four characters in a subtitle text cell triggers the
+        -- shortcut instead of inserting the character. Outside the
+        -- subtitle table they are ignored while typing in a field.
 }
 
 rule SortSubtitleRows {
@@ -600,7 +605,10 @@ rule SetTopSubtitleTime {
             top.end_ms = form.result_position_ms
 
     @guidance
-        -- Shortcuts "/" (start) and "\" (end).
+        -- Shortcuts "/" (start) and "\" (end). They stay active inside the
+        -- subtitle table, including the subtitle text cells, where typing
+        -- either character triggers the shortcut instead of inserting it
+        -- (see RemoveTopSubtitleRow).
 }
 
 -- Result preview helpers -----------------------------------------------------------
@@ -640,7 +648,10 @@ rule CopyPlaybackPosition {
 
     @guidance
         -- Shortcut "c". Space toggles playback; arrow keys seek by
-        -- seek_step_ms. These shortcuts are ignored while typing in a field.
+        -- seek_step_ms. These shortcuts are ignored while typing in a field,
+        -- anywhere including the subtitle table. Only the subtitle
+        -- shortcuts "=", "-", "/" and "\" are an exception: they stay
+        -- active in the subtitle table's fields (see RemoveTopSubtitleRow).
 }
 
 -- Clipboard ------------------------------------------------------------------------
