@@ -7,9 +7,11 @@ module Endpoints.Timeout
 import Prelude
 
 import Control.Parallel (parOneOf)
-import Data.Maybe (Maybe(..), maybe)
+import Control.Monad.Error.Class (throwError)
+import Data.Either (either)
+import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds(..))
-import Effect.Aff (Aff, delay)
+import Effect.Aff (Aff, delay, try)
 import Effect.Class (liftEffect)
 import MinsiErrors (MinsiError, throwMinsiError)
 
@@ -25,7 +27,10 @@ uploadTimeout = Milliseconds 150000.0
 -- | and the given error is thrown.
 withTimeout :: forall a. Milliseconds -> MinsiError -> Aff a -> Aff a
 withTimeout budget err action = do
-  -- The timer branch must succeed: a parallel alternative takes the first
-  -- success and ignores a failing branch.
-  result <- parOneOf [ Just <$> action, Nothing <$ delay budget ]
-  maybe (liftEffect (throwMinsiError err)) pure result
+  -- Both branches must succeed: a parallel alternative takes the first
+  -- success and ignores a failing branch. The action is wrapped in `try` so
+  -- its own failure wins the race immediately and is rethrown unchanged.
+  result <- parOneOf [ Just <$> try action, Nothing <$ delay budget ]
+  case result of
+    Nothing -> liftEffect (throwMinsiError err)
+    Just outcome -> either throwError pure outcome
