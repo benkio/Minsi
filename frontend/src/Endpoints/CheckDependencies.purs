@@ -1,19 +1,36 @@
-module Endpoints.CheckDependencies where
+module Endpoints.CheckDependencies
+  ( callCheckDependencies
+  , parseMissingDependencies
+  ) where
 
-import Contracts.Api (CheckDependenciesResponse)
-import Effect.Aff (Aff)
-import Fetch (Method(..), fetch)
-import Config (backendUrl)
 import Prelude
-import Endpoints.ResponseParser (decodeJsonResponse)
+
+import Config (backendUrl)
+import Contracts.Api (CheckDependenciesResponse)
+import Data.Either (Either(..))
+import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
+import Fetch (Method(..), fetch)
+import MinsiErrors (MinsiError(..), throwMinsiError)
+import Yoga.JSON (readJSON)
 
 checkDependeciesEndpoint :: String
 checkDependeciesEndpoint = backendUrl <> "checkDependencies"
 
+-- | The service answers 200 when everything is present and 500 with the list
+-- | of missing tools otherwise; the list is read from that body directly.
 callCheckDependencies :: Aff CheckDependenciesResponse
 callCheckDependencies = do
   response <- fetch checkDependeciesEndpoint { method: POST }
   if response.ok then
     pure { missedDependencies: [] }
   else do
-    decodeJsonResponse "checkDependencies" response
+    body <- response.text
+    case parseMissingDependencies body of
+      Right missing -> pure missing
+      Left _ -> liftEffect $ throwMinsiError (ErrorResponse response.status body)
+
+parseMissingDependencies :: String -> Either String CheckDependenciesResponse
+parseMissingDependencies body = case readJSON body of
+  Left err -> Left (show err)
+  Right r -> Right r
