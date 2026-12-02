@@ -2,9 +2,15 @@ module Test.Command.ExecaHelpersSpec where
 
 import Prelude
 
-import Command.ExecaHelpers (execaResultToEither, isSuccessExit)
-import Data.Either (isLeft, isRight)
+import Command.ExecaHelpers (discardOutputOnFailure, execaResultToEither, isSuccessExit)
+import Control.Monad.Error.Class (throwError, try)
+import Data.Either (either, isLeft, isRight)
 import Data.Maybe (Maybe(..))
+import Effect.Aff (Aff)
+import Effect.Class (liftEffect)
+import Effect.Exception (error)
+import Node.Encoding (Encoding(..))
+import Node.FS.Sync as FS
 import Node.ChildProcess.Types (Exit(..), stringSignal)
 import Node.Library.Execa (ExecaResult)
 import Test.Spec (Spec, describe, it)
@@ -53,3 +59,33 @@ spec = do
 
     it "returns Left for signal exit" $
       isLeft (execaResultToEither "test" (mkResult (BySignal (stringSignal "SIGKILL")) "cmd" "killed")) `shouldEqual` true
+
+  describe "discardOutputOnFailure" do
+    let
+      withPartial :: Aff ExecaResult -> Aff { outcome :: Boolean, thrown :: Boolean, exists :: Boolean }
+      withPartial run = do
+        dir <- liftEffect $ FS.mkdtemp "/tmp/minsi-discard-"
+        let path = dir <> "/out.mp3"
+        liftEffect $ FS.writeTextFile UTF8 path "partial"
+        r <- try (discardOutputOnFailure path run)
+        present <- liftEffect $ FS.exists path
+        pure
+          { outcome: either (const false) (\x -> isSuccessExit x.exit) r
+          , thrown: isLeft r
+          , exists: present
+          }
+    it "keeps the output on success" do
+      r <- withPartial (pure (mkResult (Normally 0) "cmd" ""))
+      r `shouldEqual` { outcome: true, thrown: false, exists: true }
+    it "removes the output after a failed exit and returns the result" do
+      r <- withPartial (pure (mkResult (Normally 1) "cmd" "bad"))
+      r `shouldEqual` { outcome: false, thrown: false, exists: false }
+    it "removes the output after a signal kill (timeout)" do
+      r <- withPartial (pure (mkResult (BySignal (stringSignal "SIGTERM")) "cmd" ""))
+      r.exists `shouldEqual` false
+    it "removes the output and rethrows when the run throws" do
+      r <- withPartial (throwError (error "boom"))
+      r `shouldEqual` { outcome: false, thrown: true, exists: false }
+    it "does not fail when there is no output file" do
+      r <- try (discardOutputOnFailure "/tmp/minsi-no-such-file.mp3" (pure (mkResult (Normally 1) "cmd" "")))
+      isRight r `shouldEqual` true

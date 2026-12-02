@@ -3,6 +3,7 @@ module Command.Ffmpeg.Gif where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (discardOutputOnFailure)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4, gif, srt)
 import Conversion.Time (millisecondsToSecondsString)
@@ -34,8 +35,9 @@ makePlainGif filename = do
   { filepathMp4, filepathGif } <- liftEffect $ resolvePlainGifPaths filename
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   let args = addFfmpegPlainGifArgs filepathMp4 filepathGif
-  process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
-  process.getResult
+  discardOutputOnFailure filepathGif do
+    process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
+    process.getResult
   where
   resolvePlainGifPaths fn = do
     p <- mp4 fn
@@ -52,8 +54,9 @@ makeSubtitleGif filename subtitles = do
   apathize (liftEffect $ log ("[Gif] Delete " <> show filepathGif) *> rm filepathGif)
   liftEffect $ writeSrtFile filename (makeSrtsString subtitles)
   let args = addFfmpegSubtitleGifArgs filepathMp4 filepathGif filepathSrt
-  process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
-  process.getResult
+  discardOutputOnFailure filepathGif do
+    process <- runCommand makeGifTimeout args FfmpegGifError "ffmpeg"
+    process.getResult
   where
   resolveSubtitleGifPaths fn = do
     p <- mp4 fn

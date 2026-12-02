@@ -33,9 +33,9 @@ loadCurrentState (State s) = do
   applyCutVideoToHtml s.cutVideo inputs
   applySourceToHtml s.source inputs
   clearChosenLocalFile inputs
+  -- The "upload local file" flag is deliberately left as it is on import.
   applyFilenameToHtml s.filename inputs
   applyReverseLoopToHtml s.reverseLoop inputs
-  applyUploadLocalFileToHtml s.uploadLocalFile inputs
   applyTitleToHtml s.title inputs
   applyArtistToHtml s.artist inputs
   applySubtitlesToHtml s.subtitles inputs
@@ -79,10 +79,6 @@ applyFilenameToHtml filename (HtmlInputs { filename: filenameInput }) =
 applyReverseLoopToHtml :: Boolean -> HtmlInputs -> Effect Unit
 applyReverseLoopToHtml flag (HtmlInputs { reverseLoop: reverseLoopInput }) =
   HI.setChecked flag reverseLoopInput
-
-applyUploadLocalFileToHtml :: Boolean -> HtmlInputs -> Effect Unit
-applyUploadLocalFileToHtml flag (HtmlInputs { uploadLocalFile: uploadLocalFileInput }) =
-  HI.setChecked flag uploadLocalFileInput
 
 applyTitleToHtml :: String -> HtmlInputs -> Effect Unit
 applyTitleToHtml titleText (HtmlInputs { title: titleInput }) =

@@ -5,13 +5,13 @@ import Prelude
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _exportStateButton)
-import Components.HtmlIdAndClasses (clipboardOutputModalId)
+import Components.HtmlIdAndClasses (clipboardOutputModalId, exportStateButtonId)
 import Components.Modal (showModal)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
 import Data.Tuple (fst, snd)
 import Effect (Effect)
-import Model.State.StateFromHtml (getCurrentState)
+import Model.State.ValidatedState (getValidatedState)
 import Web.DOM.Element (toEventTarget)
 import Web.DOM.Node (setTextContent)
 import Web.Event.EventTarget (addEventListener, eventListener)
@@ -30,7 +30,7 @@ setExportStateButtonHandler = do
 
 exportStateButtonEventListener :: Event -> Effect Unit
 exportStateButtonEventListener _ = genericErrorsHandler $ do
-  stateTuple <- getCurrentState
+  stateTuple <- getValidatedState exportStateButtonId
   let
     stateJson = writeJSON (fst stateTuple)
     clipboardContentEl = view _clipboardOutputModalContent (snd stateTuple)

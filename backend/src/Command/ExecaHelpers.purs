@@ -11,7 +11,9 @@ import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Exception (Error, message)
 import Node.ChildProcess.Types (Exit(..))
+import Node.FS.Sync as FSSync
 import Node.Library.Execa (ExecaResult)
+import Node.Path (FilePath)
 
 isSuccessExit :: Exit -> Boolean
 isSuccessExit (Normally 0) = true
@@ -60,3 +62,14 @@ inPlaceStage onSuccess onFailure run = do
   where
   discardAndRethrow :: forall a. Error -> Aff a
   discardAndRethrow e = liftEffect onFailure *> throwError e
+
+-- | Run a stage that writes its own output file (not in place). On a failed
+-- | exit (including a timeout kill) or a thrown error, remove any partial
+-- | output at `path` and propagate the same failure unchanged.
+discardOutputOnFailure :: FilePath -> Aff ExecaResult -> Aff ExecaResult
+discardOutputOnFailure path = inPlaceStage (pure unit) (removeIfExists path)
+
+removeIfExists :: FilePath -> Effect Unit
+removeIfExists path = do
+  present <- FSSync.exists path
+  when present (FSSync.rm path)

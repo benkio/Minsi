@@ -2,7 +2,7 @@ module Handlers.Buttons.DownloadFullButtonHandler where
 
 import Prelude
 
-import Components.HtmlIdAndClasses (loadingModalId)
+import Components.HtmlIdAndClasses (downloadFullButtonId, loadingModalId)
 import Components.Modal (hideModal)
 import Data.Either (Either(..))
 import Data.Tuple (fst)
@@ -15,7 +15,7 @@ import Components.HtmlComponents.Lenses (_downloadFullButton)
 import Data.Lens (view)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Model.State.Lenses (_source)
-import Model.State.StateFromHtml (getCurrentState)
+import Model.State.ValidatedState (getValidatedState)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -31,7 +31,7 @@ setDownloadFullButtonHandler = do
 
 downloadFullButtonEventListener :: Event -> Effect Unit
 downloadFullButtonEventListener _ = genericErrorsHandler $ do
-  stateTuple <- getCurrentState
+  stateTuple <- getValidatedState downloadFullButtonId
   let source = view _source (fst stateTuple)
   runAff_
     ( \result -> do
