@@ -569,6 +569,9 @@ rule DownloadOutput {
         -- <name>.md. Only the four published outputs are downloadable: the
         -- uploaded source (uploaded_source) is not served by
         -- GET /output/:name/:kind.
+        -- The service route only confirms that the output exists (or names
+        -- the missing one); the client then downloads the file from the
+        -- static output folder, nothing is streamed from the route.
 }
 
 rule DownloadInvalidRequestRejected {

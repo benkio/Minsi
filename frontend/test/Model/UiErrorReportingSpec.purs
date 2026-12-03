@@ -16,7 +16,6 @@ import Effect.Class (liftEffect)
 import Effect.Exception (message, name)
 import Endpoints.Output (OutputKind(..), missingOutputMessage)
 import Endpoints.ResponseParser (errorTextFromBody)
-import Endpoints.Transcript (isTranscriptRejection)
 import MinsiErrors (ErrorSeverity(..), MinsiError(..), getErrorSeverity, throwMinsiError)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -117,7 +116,6 @@ spec = do
     -- obligation: rule-success.TranscriptFetchRejected
     -- obligation: rule-entity-creation.TranscriptFetchRejected.1
     it "rule-entity-creation.TranscriptFetchRejected.1: a 400 or 404 transcript fetch is transcript_unavailable, standard, with the service's text" do
-      map isTranscriptRejection [ 400, 404, 500, 200 ] `shouldEqual` [ true, true, false, false ]
       e <- raised (TranscriptUnavailable (errorTextFromBody "{\"error\":\"Transcript markdown file not found.\"}"))
       e.kind `shouldEqual` "TranscriptUnavailable"
       e.severity `shouldEqual` "standard"

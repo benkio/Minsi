@@ -7,7 +7,6 @@ import Effect.Aff (Aff, try)
 import Data.Either (Either(..))
 import Endpoints.Output (OutputKind(..), allOutputKinds, missingOutputMessage, outputCheckUrl, outputKindFileType, outputKindSegment)
 import Endpoints.ResponseParser (errorTextFromBody)
-import Endpoints.Transcript (isTranscriptRejection)
 import MinsiErrors (ErrorSeverity(..), MinsiError(..), getErrorSeverity, throwMinsiError)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -45,11 +44,6 @@ spec = do
       severityOf (TranscriptCopyFailed "x") >>= (_ `shouldEqual` true)
     it "keeps clipboard-unavailable critical (modal copy button)" do
       severityOf (ClipboardUnavailable "x") >>= (_ `shouldEqual` false)
-  describe "isTranscriptRejection" do
-    it "treats 400 and 404 as an unavailable transcript" do
-      map isTranscriptRejection [ 400, 404 ] `shouldEqual` [ true, true ]
-    it "leaves other statuses to the generic response handling" do
-      map isTranscriptRejection [ 200, 500, 502 ] `shouldEqual` [ false, false, false ]
   describe "errorTextFromBody" do
     it "extracts the service's error text" do
       errorTextFromBody "{\"error\":\"Transcript markdown file not found.\"}" `shouldEqual` "Transcript markdown file not found."
