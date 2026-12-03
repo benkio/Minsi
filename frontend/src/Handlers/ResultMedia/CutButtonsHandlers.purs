@@ -6,7 +6,8 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _setResultCutEndButton, _setResultCutStartButton, _uploadLocalFile)
 import Components.HtmlIdAndClasses (cutEndId, cutStartId)
 import Data.Lens (view)
-import Data.Int (floor)
+import Data.Int (round)
+import Data.Maybe (fromMaybe)
 import Data.Validation.Semigroup (validation)
 import Effect (Effect)
 import Effect.Console (log)
@@ -14,6 +15,8 @@ import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import MinsiErrors (MinsiError(..), throwMinsiError)
+import Model.RenderedResult (getRenderedResult)
+import Model.ResultTrim (trimEndFromResult, trimStartFromResult)
 import Model.ValidationErrors (toMap)
 import Validations.DurationRangeValidation (durationRangeValidation)
 import Validations.Number (valueAsNumber)
@@ -46,10 +49,11 @@ setResultCutStartButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErro
   start <- valueAsNumber cutStartId cutStart
   end <- valueAsNumber cutEndId cutEnd
   currentTime <- currentTime media
-  let newStart = start + (currentTime * 1000.0)
+  rendered <- getRenderedResult
+  let newStart = trimStartFromResult (fromMaybe { cutStartMs: start, cutEndMs: end, playbackSpeed: 1.0 } rendered) (currentTime * 1000.0)
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
-    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newStart)) cutStart *> refreshCutRangeSummary)
+    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (round newStart)) cutStart *> refreshCutRangeSummary)
     (durationRangeValidation cutStartId newStart end)
 
 setResultCutEndButtonEvL :: HTMLMediaElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
@@ -59,10 +63,9 @@ setResultCutEndButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErrors
   end <- valueAsNumber cutEndId cutEnd
   currentTime <- currentTime media
   duration <- duration media
-  let
-    remainingTime = duration - currentTime
-    newEnd = end - (remainingTime * 1000.0)
+  rendered <- getRenderedResult
+  let newEnd = trimEndFromResult (fromMaybe { cutStartMs: start, cutEndMs: end, playbackSpeed: 1.0 } rendered) (duration * 1000.0) (currentTime * 1000.0)
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
-    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (floor newEnd)) cutEnd *> refreshCutRangeSummary)
+    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (round newEnd)) cutEnd *> refreshCutRangeSummary)
     (durationRangeValidation cutEndId start newEnd)

@@ -36,6 +36,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorHandlerL
 import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
 import Handlers.Subtitles.SubtitleMaxValues (setSubtitleTableMaxValues)
 import MinsiErrors (MinsiError(..), throwMinsiError)
+import Model.RenderedResult (recordRenderedResult)
 import Model.State.State (Source(..), State(..), isLocalFile, validateState)
 import Model.State.StateFromHtml (getCurrentState)
 import Web.DOM.Element (toEventTarget)
@@ -130,6 +131,7 @@ revealComputedResultPanels components (State rec) = do
 finallyHandlersSuccess :: HtmlComponents -> State -> Effect Unit
 finallyHandlersSuccess components state@(State rec) = do
   finallyHandlersError
+  recordRenderedResult state
   log "[ApplyButtonHandler] Show elements and set src"
   showHiddenElements components.htmlVisualElements rec.reverseLoop
   log "[ApplyButtonHandler] Scroll to the editor elements"

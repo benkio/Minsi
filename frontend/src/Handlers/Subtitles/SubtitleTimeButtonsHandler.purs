@@ -2,11 +2,12 @@ module Handlers.Subtitles.SubtitleTimeButtonsHandler where
 
 import Prelude
 
-import Components.HTMLTableElement (getFirstRow)
+import Components.HTMLTableElement (getFirstRowMaybe)
 import Dom.HTMLTableRowElement (getEndInput, getStartInput)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_setSubtitleEndButton, _setSubtitleStartButton, _subtitleTable)
 import Data.Lens (view)
+import Data.Maybe (Maybe(..))
 import Effect (Effect)
 import Effect.Console (log)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
@@ -41,10 +42,12 @@ setSubtitleStartButtonEventListener subtitleTable _ = genericErrorsHandler $ do
   currentTimeValue <- currentTime media
   let currentTimeValueString = show (currentTimeValue * 1000.0)
   log $ "media current time: " <> show currentTimeValueString
-  firstRow <- getFirstRow subtitleTable
-  startInput <- getStartInput firstRow
-  setValue currentTimeValueString startInput
-  log "Subtitle start time set successfully"
+  getFirstRowMaybe subtitleTable >>= case _ of
+    Nothing -> log "No subtitle row: nothing to set"
+    Just firstRow -> do
+      startInput <- getStartInput firstRow
+      setValue currentTimeValueString startInput
+      log "Subtitle start time set successfully"
 
 setSubtitleEndButtonEventListener :: HT.HTMLTableElement -> Event -> Effect Unit
 setSubtitleEndButtonEventListener subtitleTable _ = genericErrorsHandler $ do
@@ -54,7 +57,9 @@ setSubtitleEndButtonEventListener subtitleTable _ = genericErrorsHandler $ do
   currentTimeValue <- currentTime media
   let currentTimeValueString = show (currentTimeValue * 1000.0)
   log $ "media current time: " <> show currentTimeValueString
-  firstRow <- getFirstRow subtitleTable
-  endInput <- getEndInput firstRow
-  setValue currentTimeValueString endInput
-  log "Subtitle end time set successfully"
+  getFirstRowMaybe subtitleTable >>= case _ of
+    Nothing -> log "No subtitle row: nothing to set"
+    Just firstRow -> do
+      endInput <- getEndInput firstRow
+      setValue currentTimeValueString endInput
+      log "Subtitle end time set successfully"
