@@ -16,6 +16,7 @@ import Handlers.InputVideo.InputSourceHandler (setInputSourceHandler)
 import Handlers.InputVideo.InputVideoHandler (setVideoHandlers)
 import Handlers.Global.KeyboardHandler (setKeyboardHandlers)
 import Handlers.Inputs.LoopbackSpeedHandler (setLoopbackSpeedHandler)
+import Handlers.Inputs.ReverseLoopHandler (setReverseLoopHandler)
 import Handlers.Buttons.ResetButtonHandler (setResetButtonHandler)
 import Handlers.ResultMedia.CopyPositionButtonHandler (setCopyResultPositionButtonHandler)
 import Handlers.ResultMedia.Handler (setResultMediaHandlers)
@@ -34,6 +35,7 @@ setupEventHandlers = do
   setCutRangeHandlers
   setShiftVideoSyncHandler
   setLoopbackSpeedHandler
+  setReverseLoopHandler
   setVideoHandlers
   setResultMediaHandlers
   setCopyResultPositionButtonHandler

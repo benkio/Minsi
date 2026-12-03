@@ -2,7 +2,7 @@ module Handlers.Inputs.CutRangeHandler where
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile)
-import Components.HtmlIdAndClasses (cutEndId, cutStartId)
+import Components.HtmlIdAndClasses (autoEndAttribute, cutEndId, cutStartId)
 import Data.Lens (view)
 import Data.Validation.Semigroup (validation)
 import Effect (Effect)
@@ -14,7 +14,7 @@ import Prelude
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Validations.DurationRangeValidation (durationRangeValidation)
 import Validations.Number (valueAsNumber)
-import Web.DOM.Element (toEventTarget)
+import Web.DOM.Element (removeAttribute, toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
@@ -50,6 +50,8 @@ rangeToNumberListenerStart cutStart cutEnd uploadLocalFile _ = genericErrorsHand
 -- When end range changes, update end number input if durationRangeValidation is satisfied
 rangeToNumberListenerEnd :: HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 rangeToNumberListenerEnd cutStart cutEnd uploadLocalFile _ = genericErrorsHandler $ do
+  -- an End typed by hand is no longer the automatic video length, so a later URL keeps it
+  removeAttribute autoEndAttribute (HI.toElement cutEnd)
   refreshCutRangeSummary
   start <- valueAsNumber cutStartId cutStart
   end <- valueAsNumber cutEndId cutEnd

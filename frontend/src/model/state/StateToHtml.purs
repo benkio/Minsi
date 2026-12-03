@@ -31,6 +31,7 @@ loadCurrentState (State s) = do
   applyLoopbackSpeedToHtml s.loopbackSpeed inputs
   applyCutVideoToHtml s.cutVideo inputs
   applySourceToHtml s.source inputs
+  clearChosenLocalFile inputs
   applyFilenameToHtml s.filename inputs
   applyReverseLoopToHtml s.reverseLoop inputs
   applyUploadLocalFileToHtml s.uploadLocalFile inputs
@@ -64,6 +65,10 @@ applySourceToHtml source inputs@(HtmlInputs { youtubeUrl }) =
       do
         HI.setValue "" youtubeUrl
         setInputSource localFileInputSourceValue inputs
+
+-- | An imported state cannot re-select a file: no local file is chosen afterwards.
+clearChosenLocalFile :: HtmlInputs -> Effect Unit
+clearChosenLocalFile (HtmlInputs { localFile }) = HI.setValue "" localFile
 
 applyFilenameToHtml :: String -> HtmlInputs -> Effect Unit
 applyFilenameToHtml filename (HtmlInputs { filename: filenameInput }) =

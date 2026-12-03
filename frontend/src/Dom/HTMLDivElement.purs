@@ -19,3 +19,8 @@ removeClass className div = do
   cls <- Element.classList element
   containsClassName <- DOMTokenList.contains cls className
   when containsClassName $ DOMTokenList.remove cls className
+
+hasClass :: String -> HTMLDivElement.HTMLDivElement -> Effect Boolean
+hasClass className div = do
+  cls <- Element.classList (HTMLDivElement.toElement div)
+  DOMTokenList.contains cls className
