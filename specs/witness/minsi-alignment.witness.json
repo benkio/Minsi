@@ -1,0 +1,63 @@
+{
+  "phase": "witness",
+  "goal_slug": "minsi-alignment",
+  "tick": 10,
+  "witness_run": 2,
+  "previous_witness": "run 1 at 0953e9f: FAIL (weed verdict dirty; guidance contradicted ClipPipelineSucceeds formal clauses)",
+  "witnessed_at_commit": "54f0502d522a5bb56b5a72ac54c497b1b7c391eb",
+  "tree": "clean",
+  "mode": "default (weed not re-run; hard mode off)",
+  "verdict": "PASS",
+  "checks": [
+    {
+      "name": "tests-pass",
+      "result": "pass",
+      "ground_truth": "re-ran spago test: shared exit 0, 171/171; backend exit 0, 239/239; frontend exit 0, 140/140. Matches expected counts and ledger failing_generated_tests_now=0"
+    },
+    {
+      "name": "no-test-weakened",
+      "result": "pass",
+      "ground_truth": "sha256 recomputed for all 16 files in ledger.generated_test_hashes: 16/16 match. git diff main..HEAD -- '*/test/*': 27 files, +2300/-5; the 5 removed lines are 4 import lines each replaced by a superset import (Command.ExecaHelpers, Data.Either, Controller.UploadController, CopyTranscriptButtonHandler) and the frontend/test/Main.purs discovery regex widened to add Endpoints|Handlers. No pre-existing assertion removed or weakened. No test file changed since run 1 (0953e9f..HEAD touches only specs/minsi.allium)"
+    },
+    {
+      "name": "allium-check-analyse",
+      "result": "pass",
+      "ground_truth": "allium check specs/minsi.allium specs/minsi-ui.allium: exit 0, 0 diagnostics, 0 findings each. allium analyse on both: exit 0, 0 diagnostics, 0 findings each"
+    },
+    {
+      "name": "coverage",
+      "result": "pass",
+      "ground_truth": "allium plan per spec (the CLI takes one file): 252 obligations, 252 unique ids. 143 ids named in test files (exact match), 13 covered by pre-existing tests mapped in coverage.json, 96 listed uncovered each with a reason; 0 plan ids unaccounted for, none both named and listed uncovered. Matches ledger reconciliation '252 obligations, 156 covered, 96 uncovered'. coverage.json/propagate.json are stale (summary 254/156/98, 2 obsolete uncovered ids: transition-edge.Job.pending.local_file_uploaded, transition-terminal.Job.status); not a violation since the ledger line is correct and the stale ids only inflate the uncovered list"
+    },
+    {
+      "name": "weed-verdict",
+      "result": "pass",
+      "ground_truth": "ledger.last_results.weed.verdict = 'clean', 0 divergences, scope 'changes since 378b6be'. git diff 378b6be..HEAD touches only specs/minsi.allium (ClipPipelineSucceeds, ClipPipelineCompleted, PipelineExecution surface), so the scope covers every change since the last weeded state. Run-1 violation resolved in the formal clauses, not only guidance: 'let plan = PipelinePlan{job: job}' removed, plan is now a trigger parameter ClipPipelineCompleted(engine, job, request, plan) provided by PipelineExecution, and video_written derives from it; the guidance now agrees. Consistent with code: backend/src/Compute/Pipeline.purs computes its plan locally for the run (planStagesWithOutputs) and gates stages on it. Caveat (judgement, recorded plainly): no full weed pass over the whole specs has ever returned 0 divergences. The evidence is compositional: third full pass (3 divergences) -> fixes in 378b6be -> scoped pass since e725045 (covering those fixes, 1 divergence) -> fix 54f0502 -> scoped pass since 378b6be clean. Code is unchanged since 378b6be. A full fresh weed is outstanding for high assurance, and the full-pass trend 8->4->3 means a full pass might still find something in unchanged areas. Under the witness rules (check 4 confirms the claim matches the recorded verdict; re-running weed is hard mode only) this is a pass, not inconclusive: a recorded clean verdict exists and covers every delta since the last full pass"
+    },
+    {
+      "name": "open-questions",
+      "result": "pass",
+      "ground_truth": "grep -Ei 'known divergence|open question' specs/*.allium: no matches (exit 1). Ledger parks 4 items, none blocking: (1) Eq Subtitle is a style-equivalence used only for transcript grouping, no behavioural impact, obligation value-equality.Subtitle uncovered with a reason; an owner naming/modelling decision, fine to park. (2) AddSubtitleRow textarea clone: verification gap needing a browser, not a direction question. (3) No CORS header on GET /output: transport, outside the spec. (4) Reset stopping server-side computation: unspecified future idea; the spec explicitly accepts the post-reset race (ResetEverything / ClipPipelineSucceeds guidance), so it is not a hidden divergence"
+    },
+    {
+      "name": "convergence",
+      "result": "pass",
+      "ground_truth": "tests pass (re-run): yes. weed clean: yes per recorded verdict (scoped, see weed-verdict caveat). no blocking questions: yes. code-first fresh distill: no distill evidence in the ledger; judged not required for this goal: the goal reconciled existing code to existing specs (no new behaviour captured), the code is unchanged since 378b6be, and weed's full passes already compared code against spec in both directions. Recorded as skipped, not as a failure"
+    },
+    {
+      "name": "red-before-green",
+      "result": "inconclusive",
+      "ground_truth": "best-effort, reconstructive. Code-first run, so per-test red-before-green logs are not expected. Ledger records failing_generated_tests_at_propagate_time=3 (rule-failure.ClipPipelineEntersStage.1, rule-failure.ClipPipelineSucceeds.1, rule-failure.ClipPipelineFails.1), now 0. allium analyse flagged nothing vacuous. No per-test red observations for the others"
+    }
+  ],
+  "violations": [],
+  "skipped": [
+    "hard-mode weed re-run (off by default); a full fresh weed over both specs at HEAD remains outstanding for high assurance",
+    "code-first fresh distill: no distill evidence; judged not required for a reconcile-existing-code goal with code unchanged since 378b6be"
+  ],
+  "notes": [
+    "coverage.json and propagate.json are stale (254/156/98, 2 obsolete ids); propagate should refresh them on its next run",
+    "Recommended before a high-assurance claim: one full weed pass over both specs at 54f0502 returning clean"
+  ],
+  "record_path": ".allium-loop/minsi-alignment.witness.json"
+}

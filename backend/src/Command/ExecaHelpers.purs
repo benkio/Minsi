@@ -69,6 +69,13 @@ inPlaceStage onSuccess onFailure run = do
 discardOutputOnFailure :: FilePath -> Aff ExecaResult -> Aff ExecaResult
 discardOutputOnFailure path = inPlaceStage (pure unit) (removeIfExists path)
 
+-- | Like `discardOutputOnFailure` for stages that signal failure only by
+-- | throwing (file writes, the node-id3 FFI): on any thrown error remove the
+-- | file at `path` and rethrow the same error.
+discardOnThrow :: forall a. FilePath -> Aff a -> Aff a
+discardOnThrow path run =
+  run `catchError` \e -> liftEffect (removeIfExists path) *> throwError e
+
 removeIfExists :: FilePath -> Effect Unit
 removeIfExists path = do
   present <- FSSync.exists path

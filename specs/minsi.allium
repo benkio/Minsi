@@ -444,12 +444,14 @@ rule ClipPipelineEntersStage {
 }
 
 rule ClipPipelineSucceeds {
-    when: ClipPipelineCompleted(engine, job)
+    when: ClipPipelineCompleted(engine, job, request, plan)
     requires: job.status = pending
 
-    let request = job.request
+    -- request and plan are the request the completing run executed and the
+    -- PipelinePlan made when that request was accepted: normally job.request
+    -- and the job's latest plan (see the guidance for the one exception,
+    -- after a reset).
     let known_artist = KnownArtist{name: trim(request.artist)}
-    let plan = PipelinePlan{job: job}
     -- The <name>.mp4 clip video is written only by the optional stages.
     let video_written = plan.extract_video or plan.normalize_audio
         or plan.change_speed or plan.apply_reverse_loop
@@ -495,6 +497,20 @@ rule ClipPipelineSucceeds {
         -- stays lower-case by design. Each non-blank line then goes through the
         -- PunctuationRestoration contract.
         -- Every media output carries "Minsi-<version>" as encoder metadata.
+        -- The completion carries the request the finishing run executed (and
+        -- that run's own plan), and
+        -- that request is what is recorded as produced_request and used for
+        -- the tags. Normally it is the job's own request. The exception
+        -- follows a reset (see ResetEverything): there is deliberately no
+        -- run identity, so if a new run for the same name has started, an
+        -- earlier in-flight run that finishes first lands on that new
+        -- pending job and records its own request, not the new one, as
+        -- produced_request; the new run's own completion is then ignored
+        -- because the job is no longer pending. In that case the files the
+        -- earlier run wrote follow that run's own plan: the completion
+        -- carries that plan, and video_written (and so which created_at
+        -- values are refreshed) is derived from it, not from the plan made
+        -- for the new run. This is accepted because reset is a last-resort recovery action.
 }
 
 rule ClipPipelineFails {
@@ -646,14 +662,26 @@ rule ResetEverything {
             not exists file
 
     @guidance
-        -- Reset is unconditional: it wipes every job, pending ones included,
-        -- and every output file present at that moment, and the service
-        -- starts fresh. It is never rejected because a job is pending. A run
-        -- still in flight when reset happens finds no job afterwards, so its
+        -- Reset is a last-resort recovery action for when something looks
+        -- wrong: it deletes all the job state held in memory, pending jobs
+        -- included, and every output file present at that moment, and the
+        -- service starts fresh. It is never rejected because a job is
+        -- pending. A run still in flight when reset happens finds no job
+        -- afterwards, so, as long as no job exists for that name, its
         -- outcome is discarded (the completion and failure rules require a
-        -- pending job) and it does not bring the job back.
+        -- pending job) and it does not bring the job back. There is
+        -- deliberately no run identity (see below), so if a new run for the
+        -- same name has already started, the earlier run's updates land on
+        -- that new pending job: if the earlier run finishes first, the job
+        -- succeeds with the earlier run's own request recorded as
+        -- produced_request, and the new run's own completion is then
+        -- ignored because the job is already finished. This is accepted
+        -- because reset is a last resort.
         -- Reset does not stop a running pipeline: a later stage may still
         -- write files after the output folder was cleared. This is accepted.
+        -- A possible future improvement is for reset to also stop the
+        -- server-side computation, for example by killing the running
+        -- processes.
         -- An output name identifies a run: there is no separate run identity.
         -- A later request for the same output name is the same run
         -- continued and simply overwrites whatever files exist; with the job
@@ -702,7 +730,7 @@ invariant OneJobPerOutputName {
             a != b implies a.output_name != b.output_name
 }
 
--- Not enforced by any test today.
+-- Checked by a property test (shared/test/Model/SpecValueTypesSpec.purs).
 invariant UniqueArtistPrefix {
     for a in KnownArtists:
         for b in KnownArtists:
@@ -745,7 +773,7 @@ surface PipelineExecution {
 
     provides:
         ClipPipelineEntersStage(engine, job, stage)
-        ClipPipelineCompleted(engine, job)
+        ClipPipelineCompleted(engine, job, request, plan)
         ClipPipelineStageFailed(engine, job, stage, reason)
 
     contracts:

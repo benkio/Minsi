@@ -2,6 +2,8 @@ module Command.Id3v2 where
 
 import Prelude
 
+import Command.ExecaHelpers (discardOnThrow)
+
 import Config (currentVersion)
 import Constants (mp3)
 import Conversion.Cover (coverPathForArtist)
@@ -74,7 +76,7 @@ addId3Tags filename artist title = do
   tags <- liftEffect case maybeCoverPath of
     Nothing -> pure $ id3Tags artist title
     Just coverPath -> id3TagsWithCover artist title <$> readFile coverPath
-  writeId3Tags tags filepathMp3
+  discardOnThrow filepathMp3 (writeId3Tags tags filepathMp3)
 
 writeId3Tags :: Id3Tags -> FilePath -> Aff Unit
 writeId3Tags tags filepath = makeAff \done -> do

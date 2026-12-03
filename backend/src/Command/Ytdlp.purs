@@ -85,9 +85,12 @@ ytdlpDownloadWithProgress onProgress = downloadWithProgress (Just onProgress)
 
 downloadWithProgress :: Maybe ProgressHandler -> YtdlpInput -> Aff YtdlpDownloadResult
 downloadWithProgress maybeOnProgress input@(YtdlpInput { filename, streaming }) = do
-  filepath <- liftEffect $ mp4 filename
-  liftEffect $ log ("[Ytdlp] Delete " <> show filepath)
-  apathize (rm filepath)
+  -- Streaming stores nothing, so it must never touch the output folder: the
+  -- filename is a YouTube id that could collide with a clip video's name.
+  unless streaming do
+    filepath <- liftEffect $ mp4 filename
+    liftEffect $ log ("[Ytdlp] Delete " <> show filepath)
+    apathize (rm filepath)
   configuredCookie <- liftEffect $ lookupEnv "YTDLP_COOKIES_FILE"
   fallbackCookie <- liftEffect $ lookupEnv "YT_DLP_COOKIES_FILE"
   let

@@ -2,6 +2,7 @@ module Command.Ffmpeg.Transcription where
 
 import Prelude
 
+import Command.ExecaHelpers (discardOnThrow)
 import Command.Ffmpeg.TranscriptRestoration (restoreTranscriptWithFallback)
 import Constants (md)
 import Control.Monad.Error.Class (catchError)
@@ -29,7 +30,7 @@ makeTranscription (State { filename, subtitles }) =
         let transcriptionRaw = subtitlesToString subtitles (Just subtitlesToMarkdown)
         transcriptionRestored <- restoreTranscriptGroupedByLine transcriptionRaw
         liftEffect $ log $ "[Transcription] Execute Command: write file " <> show filepath
-        liftEffect $ writeTextFile UTF8 filepath transcriptionRestored
+        discardOnThrow filepath (liftEffect $ writeTextFile UTF8 filepath transcriptionRestored)
         pure []
     )
     (\e -> liftEffect $ throwMinsiError (toTranscriptionError e))
