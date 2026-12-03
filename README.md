@@ -104,7 +104,7 @@ You also need **Impact** and **Arial Black** fonts installed if you use subtitle
   - See **[Instructions](http://localhost:8080/instructions.html)** for how to get video, MP3, GIF, and transcript outputs from a supported video URL.
 
 Output files are written to **`public/output/`** (e.g. `rphjb_Hello.mp4`, `rphjb_Hello.mp3`, `rphjb_HelloGif.mp4`, `rphjb_Hello.md`).
-The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers.
+The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers. The name must not end in `Gif`.
 
 ### Known-artist MP3 covers
 

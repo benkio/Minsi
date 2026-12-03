@@ -36,3 +36,14 @@ spec = do
 
     it "produces a valid output name for an unknown prefix (raw valid name stays valid after normalization)" $
       isValidOutputName (normalizeOutputFilename "foo_Bar") `shouldEqual` true
+
+    it "never turns a raw-valid name into an invalid one (normalisation is the identity on valid names)" $
+      let
+        valid = [ "pino_Clip", "pino_Giffy", "pino_GifClip", "pino_Clipgif", "xah_Hello1", "rphjb_Hello", "a_1Test" ]
+      in
+        map (\n -> isValidOutputName n && isValidOutputName (normalizeOutputFilename n) && normalizeOutputFilename n == n) valid
+          `shouldEqual` map (const true) valid
+
+    it "rejects names whose normalised form ends in Gif, raw or normalised" $
+      map (\n -> isValidOutputName n || isValidOutputName (normalizeOutputFilename n)) [ "pino_gif", "pino_Gif", "pino_clipGif", "pino_ClipGif" ]
+        `shouldEqual` [ false, false, false, false ]

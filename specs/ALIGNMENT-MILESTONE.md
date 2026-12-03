@@ -247,7 +247,7 @@ declarations; `allium check` and `allium analyse` are clean.
 - `UniqueArtistPrefix`: its property test exists now
   (`shared/test/Model/SpecValueTypesSpec.purs`); close that item.
 - DONE: `isSafeFileName` now rejects names with an empty base name (`.hidden.mp4`); spec and tests updated.
-- Output names ending in `Gif` are ambiguous with the GIF of the shorter name (`fooGif.mp4`); cleanup handles it, validation still allows it: owner decision whether to forbid.
+- DONE: output names ending in `Gif` are forbidden in the shared `isValidOutputName` (owner decision; they collided with the GIF of the shorter name, `fooGif.mp4`); cleanup ownership logic left unchanged for legacy files; spec, messages, docs and tests updated.
 - `stage_output_exists` is per stage in the spec, but all four optional stages rewrite the same `<name>.mp4`: fine as is, or model it honestly in the spec.
 - README: document the specs (where they are, how to read, update and validate them); this was the scope of the closed issue #136. Also mention `ValidateAll.sh` and the witness record.
 - Optional hardening: result videos have sparse keyframes (one per ~8.6 s) and no `-movflags +faststart`; add `-movflags +faststart` and a denser keyframe interval to the encode stages if it shows up again.

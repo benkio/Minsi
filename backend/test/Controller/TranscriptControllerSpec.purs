@@ -19,3 +19,7 @@ spec = do
     it "rejects invalid casing/spacing" do
       isValidTranscriptFilename "abc_hello world" `shouldEqual` false
       isValidTranscriptFilename "Abc_Hello" `shouldEqual` false
+
+    it "rejects names ending in Gif and accepts near misses" do
+      isValidTranscriptFilename "pino_ClipGif" `shouldEqual` false
+      isValidTranscriptFilename "pino_GifClip" `shouldEqual` true

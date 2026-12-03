@@ -36,6 +36,22 @@ spec = do
       isValidOutputName "abc_Foo\\bar" `shouldEqual` false
       isValidOutputName "../abc_Foo" `shouldEqual` false
       isValidOutputName "abc_Foo.mp4" `shouldEqual` false
+    it "rejects names ending in Gif (collide with the GIF output of the shorter name)" do
+      isValidOutputName "pino_Gif" `shouldEqual` false
+      isValidOutputName "pino_ClipGif" `shouldEqual` false
+      isValidOutputName "pino_1Gif" `shouldEqual` false
+      isValidOutputName "pino_gif" `shouldEqual` false
+      isValidOutputName "pino_Clipgif" `shouldEqual` true
+    it "accepts names merely containing or resembling Gif" do
+      isValidOutputName "pino_Giffy" `shouldEqual` true
+      isValidOutputName "pino_GifClip" `shouldEqual` true
+      isValidOutputName "pino_Clip" `shouldEqual` true
+      isValidOutputName "pino_ClipGIF" `shouldEqual` true
+      isValidOutputName "pino_ClipGi" `shouldEqual` true
+    it "keeps the length rule independent of the Gif rule" do
+      isValidOutputName (nameOfLength 47 <> "Gif") `shouldEqual` false
+      isValidOutputName (nameOfLength 47 <> "Gib") `shouldEqual` true
+      isValidOutputName (nameOfLength 48 <> "Gib") `shouldEqual` false
   describe "isValidPlaybackSpeed" do
     it "rejects below 0.25" do
       isValidPlaybackSpeed 0.1 `shouldEqual` false

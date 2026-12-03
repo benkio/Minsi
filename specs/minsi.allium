@@ -90,8 +90,10 @@ contract SharedClipValidation {
 
     @invariant OutputNameRule
         -- is_valid_output_name(name) holds exactly when name matches the
-        -- "prefix_Name" pattern and has at most config.max_output_name_length
-        -- characters.
+        -- "prefix_Name" pattern, does not end in "Gif" and has at most
+        -- config.max_output_name_length characters. Names ending in "Gif" are
+        -- forbidden because <name>Gif.mp4 (the video of <name>Gif) would
+        -- collide with the GIF output of the shorter name <name>.
 
     @invariant PlaybackSpeedRule
         -- is_valid_playback_speed(speed) holds exactly when

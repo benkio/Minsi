@@ -32,9 +32,11 @@ maxPlaybackSpeed = 4.0
 minRangeGapMs :: Number
 minRangeGapMs = 100.0
 
--- | prefix_Name: 1-5 lowercase letters, underscore, then capitalised letters/numbers.
+-- | prefix_Name: 1-5 lowercase letters, underscore, then capitalised letters/numbers,
+-- | not ending in `Gif`: `<name>Gif.mp4` (the video of `<name>Gif`) would collide with the
+-- | GIF output of the shorter name `<name>`.
 outputNamePattern :: String
-outputNamePattern = """^[a-z]{1,5}_[0-9]*[A-Z][a-zA-Z0-9]*$"""
+outputNamePattern = """^(?!.*Gif$)[a-z]{1,5}_[0-9]*[A-Z][a-zA-Z0-9]*$"""
 
 isValidOutputName :: String -> Boolean
 isValidOutputName name =

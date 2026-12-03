@@ -267,7 +267,7 @@ validateSubtitleValue v =
 validateFilename :: String -> Either (Array String) Unit
 validateFilename v
   | length v > maxOutputNameLength = Left [ "State Validation: filename too long. > " <> show maxOutputNameLength <> " chars" ]
-  | not (isValidOutputName v) = Left [ "State Validation: filename must match prefix_Name (1-5 lowercase letters, underscore, then capitalized letters/numbers)" ]
+  | not (isValidOutputName v) = Left [ "State Validation: filename must match prefix_Name (1-5 lowercase letters, underscore, then capitalized letters/numbers; must not end in 'Gif')" ]
   | otherwise = Right unit
 
 validateLoopbackSpeed :: Number -> Either (Array String) Unit
