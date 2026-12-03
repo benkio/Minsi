@@ -6,7 +6,7 @@ import Dom.Window (confirmAction)
 import Effect (Effect)
 import Effect.Aff (runAff_)
 import Endpoints.Reset (callReset)
-import Components.HtmlComponents (HtmlInputs(..), loadComponents, localFileInputSourceValue)
+import Components.HtmlComponents (HtmlInputs(..), loadComponents)
 import Components.HtmlComponents.Lenses (_resetButton)
 import Components.Toast (showSuccessToast)
 import Data.Lens (view)
@@ -16,7 +16,6 @@ import Effect.Exception (try)
 import Model.FormRules (needsUploadAfterReset)
 import Web.File.FileList (item)
 import Web.HTML.HTMLInputElement as HI
-import Web.HTML.HTMLSelectElement as HS
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
@@ -41,11 +40,10 @@ resetButtonEventListener _ = do
 onResetConfirmed :: Effect Unit
 onResetConfirmed = do
   components <- loadComponents
-  let HtmlInputs { inputSource, localFile, uploadLocalFile } = components.htmlInputs
-  source <- HS.value inputSource
+  let HtmlInputs { localFile, uploadLocalFile } = components.htmlInputs
   files <- HI.files localFile
   let fileChosen = isJust (files >>= item 0)
-  when (needsUploadAfterReset (source == localFileInputSourceValue) fileChosen) $
+  when (needsUploadAfterReset fileChosen) $
     HI.setChecked true uploadLocalFile
   -- The reset itself succeeded: a failing toast must not be reported as a reset error.
   void (try (showSuccessToast "Reset completed"))
