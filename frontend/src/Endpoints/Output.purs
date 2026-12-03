@@ -10,8 +10,7 @@ module Endpoints.Output
 
 import Prelude
 
-import Config (backendUrl)
-import Constants (suggestedDownloadName)
+import Constants (outputPath, suggestedDownloadName)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
@@ -48,8 +47,10 @@ outputKindFileType = case _ of
   Audio -> "mp3"
   Transcript -> "md"
 
+-- | Relative to the page origin, like the download links (`Constants.outputPath`), so
+-- | both requests reach the same server whatever port the app is published on.
 outputCheckUrl :: String -> OutputKind -> String
-outputCheckUrl name kind = backendUrl <> "output/" <> name <> "/" <> outputKindSegment kind
+outputCheckUrl name kind = outputPath <> name <> "/" <> outputKindSegment kind
 
 missingOutputMessage :: String -> OutputKind -> String
 missingOutputMessage name kind =

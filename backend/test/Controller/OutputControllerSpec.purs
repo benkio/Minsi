@@ -2,10 +2,9 @@ module Test.Controller.OutputControllerSpec where
 
 import Prelude
 
-import Controller.OutputController (OutputKind(..), isMissingFileError, outputFileName, parseOutputKind)
+import Controller.OutputController (OutputKind(..), outputFileName, parseOutputKind)
 import Controller.TranscriptController (isValidTranscriptFilename)
 import Data.Maybe (Maybe(..))
-import Effect.Exception (error)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
@@ -36,10 +35,3 @@ spec = do
       isValidTranscriptFilename "abc_Foo/bar" `shouldEqual` false
       isValidTranscriptFilename "abc_Foo\\bar" `shouldEqual` false
       isValidTranscriptFilename "abc_Foo.mp4" `shouldEqual` false
-
-  describe "isMissingFileError" do
-    it "recognises a vanished file" do
-      isMissingFileError (error "ENOENT: no such file or directory, stat '/x/abc_Foo.mp4'") `shouldEqual` true
-
-    it "does not treat other failures as missing" do
-      isMissingFileError (error "EACCES: permission denied") `shouldEqual` false
