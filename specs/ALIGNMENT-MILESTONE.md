@@ -18,7 +18,25 @@ what the owner merges by hand. The witness (#153) returned **PASS** at commit
 | #151 second weed pass and fixes | #160 | `fix/allium-second-weed` | `fix/frontend-result-trimming` |
 | #152 tests from the specs (+ InMemoryDB fix) | #161 | `fix/allium-propagate-tests` | `fix/allium-second-weed` |
 | #153 witness (+ three more weed fix rounds, this file) | #162 | `fix/allium-witness` | `fix/allium-propagate-tests` |
-| #154 small follow-ups | not started | | branch from `fix/allium-witness` |
+| #154 small follow-ups | **done locally, NOT pushed, no PRs** (see below) | `fix/small-followups` ... `fix/spec-video-file-and-subtitle-eq` | stacked on `fix/allium-witness` |
+
+**Local, unpushed stack for #154** (created 2026-12-03; the owner asked for no
+PRs and, since CI runs on every push including the Docker job, no pushes, to
+avoid the Docker 429 rate limit). Each branch is based on the previous one:
+
+1. `fix/small-followups` (from `fix/allium-witness`): README "Specs" section.
+2. `fix/reject-empty-base-name`: `isSafeFileName` rejects names with an empty base name (`.hidden.mp4`).
+3. `fix/forbid-gif-suffix-names`: the shared output-name pattern rejects names ending in `Gif` (backend, frontend and state validation share it).
+4. `fix/spec-video-file-and-subtitle-eq`: spec uses one `video_file_exists`; `value Subtitle` documents style-equivalence equality. No `allium plan` id changed.
+
+Top of that stack: shared 174, backend 243, frontend 142 tests. These four
+branches come **after** the witness PASS (`54f0502`) and were not re-weeded or
+re-witnessed; push them and open PRs (bodies starting with `Close #154`, or one
+PR per branch, owner's choice) when the Docker rate limit allows, then re-run
+the full weed and the witness. Not done from #154: the optional `-movflags
++faststart` hardening and the "not exercised" real-ffmpeg items (nothing
+reported them as problems).
+
 
 What a new session should do, in order:
 
