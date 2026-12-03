@@ -7,7 +7,7 @@ import Prelude
 
 import Config (backendUrl)
 import Contracts.Api (CheckDependenciesResponse)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
@@ -26,9 +26,10 @@ callCheckDependencies = do
     pure { missedDependencies: [] }
   else do
     body <- response.text
-    case parseMissingDependencies body of
-      Right missing -> pure missing
-      Left _ -> liftEffect $ throwMinsiError (ErrorResponse response.status body)
+    either
+      (\_ -> liftEffect $ throwMinsiError (ErrorResponse response.status body))
+      pure
+      (parseMissingDependencies body)
 
 parseMissingDependencies :: String -> Either String CheckDependenciesResponse
 parseMissingDependencies body = case readJSON body of
