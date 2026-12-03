@@ -128,6 +128,10 @@ spec = do
       map isSafeFileName [ "../xah_Clip.mov", "dir/xah_Clip.mov", "dir\\xah_Clip.mov", "xah_\x1b_Clip.mov", "xah_\nClip.mov", "..", "" ]
         `shouldEqual` [ false, false, false, false, false, false, false ]
 
+    -- obligation: rule-success.UploadRejectedUnsafeFileName
+    it "rule-success.UploadRejectedUnsafeFileName: a name with an empty base name is rejected" do
+      map isSafeFileName [ ".hidden.mp4", ".mp4" ] `shouldEqual` [ false, false ]
+
     -- obligation: rule-failure.UploadRejectedUnsafeFileName.1
     it "rule-failure.UploadRejectedUnsafeFileName.1: a plain file name, even one different from the output name, is not rejected" do
       map isSafeFileName [ "xah_Clip.mov", "holiday video.MP4", "xah_Clip" ] `shouldEqual` [ true, true, true ]

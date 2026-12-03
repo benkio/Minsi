@@ -17,12 +17,14 @@ buildUploadedFilename baseName fileExt = baseName <> "_uploaded" <> fileExt
 
 -- | Is the client-supplied upload file name a plain, safe file name? It must
 -- | be non-empty, contain no path separators (`/` or `\`), no `.` or `..`
--- | segment and no control or escape characters.
+-- | segment, no control or escape characters and a non-empty base name (the
+-- | part before the first dot), so `.hidden.mp4` and `.mp4` are rejected.
 isSafeFileName :: String -> Boolean
 isSafeFileName name =
   name /= ""
     && name /= "."
     && name /= ".."
+    && extractBaseName name /= ""
     && not (any isUnsafeChar (toCharArray name))
   where
   isUnsafeChar c =

@@ -322,8 +322,9 @@ rule UploadRejectedUnsafeFileName {
     @guidance
         -- The upload file name need not equal the output name, but it must
         -- be a plain safe file name: no path separators ("/" or "\"), no
-        -- ".." segments and no escape or control characters. Anything else
-        -- is rejected with an error and nothing is stored.
+        -- ".." segments, no escape or control characters and a non-empty
+        -- base name (the part before the first dot, so ".hidden.mp4" and
+        -- ".mp4" are unsafe). Anything else is rejected with an error and nothing is stored.
 }
 
 -- Clip request submission ----------------------------------------------------
