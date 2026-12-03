@@ -11,7 +11,7 @@ import Web.HTML.HTMLDivElement (toElement, toNode)
 import Web.HTML.HTMLLIElement as LIH
 import Web.HTML.HTMLUListElement as ULH
 import Components.HtmlIdAndClasses (minsiBlockingModalId, minsiLogBoxClass, minsiLogId, minsiLogTitleId)
-import Components.Modal (setBlockingModalBody, showModal)
+import Components.Modal (appendBlockingModalBody, showModal)
 import Control.Monad.Error.Class (catchError, class MonadError)
 import Data.Either (Either, either)
 import Data.Maybe (Maybe(..), isJust, maybe)
@@ -156,5 +156,5 @@ isUrlLine line =
 showMinsiBlockingErrorDialog :: String -> Effect Unit
 showMinsiBlockingErrorDialog errorMessage = do
   divEl <- createErrorParagraphsDiv errorMessage
-  setBlockingModalBody (HD.toHTMLElement divEl)
+  appendBlockingModalBody (HD.toHTMLElement divEl)
   showModal minsiBlockingModalId Nothing

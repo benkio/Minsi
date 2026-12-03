@@ -240,8 +240,6 @@ rule PageOpened {
         -- Both start-up checks always run: the update check first, then the
         -- dependency check. An outdated version does not stop the dependency
         -- check, and both problems are reported when both occur.
-        -- known divergence: the checks are currently chained so that an
-        -- outdated-version error skips the dependency check.
         -- Leaving the page asks the browser for a "close the window?"
         -- confirmation.
 }
@@ -255,9 +253,6 @@ rule OutdatedVersionReported {
     )
 }
 
--- known divergence: the service answers a failed dependency check with a
--- server error, which the page reports as a generic error, so the fatal
--- missing-dependencies dialog is unreachable.
 rule MissingDependenciesReported {
     when: report: core/DependencyReport.created
     requires: not report.all_present

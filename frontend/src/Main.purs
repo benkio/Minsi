@@ -8,15 +8,14 @@ import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Handlers.Handlers (setupEventHandlers)
-import Startup.CheckDependencies (checkDependecies)
-import Startup.CheckUpdates (checkUpdates)
+import Startup.StartupChecks (runStartupChecks)
 
 main :: Effect Unit
 main = genericErrorsHandler program
 
 program :: Effect Unit
 program = do
-  runAff_ genericErrorsHandlerEither (checkUpdates *> checkDependecies)
+  runAff_ genericErrorsHandlerEither runStartupChecks
   log "Setup Handlers 🏁"
   liftEffect setupEventHandlers
   log "Setup Handlers ✅"
