@@ -47,6 +47,10 @@ value MediaRange {
     length_ms: end_ms - start_ms
 }
 
+-- Two subtitles are equal when they share the same style: font, colour and
+-- screen position. Position, text and size do not take part. This
+-- style-equivalence is the key that groups transcript lines; it is used only
+-- for grouping.
 value Subtitle {
     position: MediaRange            -- relative to the start of the clip
     text: String
@@ -396,12 +400,12 @@ rule PlanClipPipeline {
         or previous.audio_shift_ms != request.audio_shift_ms
         or previous.reverse_loop != request.reverse_loop
         or previous.playback_speed != request.playback_speed
-    let extract = request_changed or not stage_output_exists(name, video_extraction)
-    let normalize = extract or not stage_output_exists(name, audio_normalization)
+    let extract = request_changed or not video_file_exists(name)
+    let normalize = extract or not video_file_exists(name)
     let speed = request.playback_speed != 1
-        and (normalize or not stage_output_exists(name, playback_speed))
+        and (normalize or not video_file_exists(name))
     let reverse = request.reverse_loop
-        and (normalize or speed or not stage_output_exists(name, reverse_loop))
+        and (normalize or speed or not video_file_exists(name))
 
     ensures: PipelinePlan.created(
         job: job,
@@ -425,8 +429,10 @@ rule PlanClipPipeline {
         -- never reused: expiry forgets the job, so the next run is a first
         -- run. An upload clears the job's request, so the run after an
         -- upload always re-extracts from the newly uploaded file.
-        -- stage_output_exists(name, stage) holds when the file that stage
-        -- produces for that output name is present.
+        -- video_file_exists(name) holds when the clip video <name>.mp4 is
+        -- present in the output folder. Video extraction, audio
+        -- normalization, playback speed and reverse loop all rewrite that
+        -- same file, so one existence check covers every optional stage.
         -- Stage order: video extraction, audio normalization (loudness
         -- normalization plus audio shift), playback speed, reverse loop
         -- (clip followed by its reversed copy), MP3 extraction, ID3 tagging,

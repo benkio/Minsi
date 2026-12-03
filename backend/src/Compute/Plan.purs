@@ -17,7 +17,7 @@ type StagePlan =
   }
 
 -- | Which stages' output files currently exist on disk (spec:
--- | stage_output_exists).
+-- | video_file_exists; all four optional stages rewrite the same <name>.mp4).
 type StageOutputs =
   { videoExtraction :: Boolean
   , audioNormalization :: Boolean

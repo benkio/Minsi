@@ -217,11 +217,11 @@ declarations; `allium check` and `allium analyse` are clean.
 
 ### Owner decisions and checks still open
 
-- `instance Eq Subtitle` (`shared/src/Model/State/State.purs`) compares only
-  font, colour and screen position (the transcript grouping key), not text,
-  position or size, so the spec's `value-equality.Subtitle` obligation does not
-  hold. Keep it and relax the spec, or split the instance. No behavioural
-  impact today. **Needs the owner.**
+- DECIDED (relaxed spec): `instance Eq Subtitle` (`shared/src/Model/State/State.purs`)
+  compares only font, colour and screen position (the transcript grouping key).
+  The owner kept the instance; `value Subtitle` in the spec now documents its
+  equality as style-equivalence used to group transcript lines. The plan id
+  `value-equality.Subtitle` is unchanged (still uncovered in the ledger).
 - Behaviour never checked in a running browser (the issues' "done when"):
   fatal dialog with an outdated version and missing tools together; loading
   dialog stays; upload/polling timeouts; Download All (also: it starts the
@@ -248,7 +248,7 @@ declarations; `allium check` and `allium analyse` are clean.
   (`shared/test/Model/SpecValueTypesSpec.purs`); close that item.
 - DONE: `isSafeFileName` now rejects names with an empty base name (`.hidden.mp4`); spec and tests updated.
 - DONE: output names ending in `Gif` are forbidden in the shared `isValidOutputName` (owner decision; they collided with the GIF of the shorter name, `fooGif.mp4`); cleanup ownership logic left unchanged for legacy files; spec, messages, docs and tests updated.
-- `stage_output_exists` is per stage in the spec, but all four optional stages rewrite the same `<name>.mp4`: fine as is, or model it honestly in the spec.
+- DONE: `stage_output_exists(name, stage)` replaced in the spec by a single `video_file_exists(name)` (all four optional stages rewrite the same `<name>.mp4`); behaviour and plan ids unchanged.
 - README: document the specs (where they are, how to read, update and validate them); this was the scope of the closed issue #136. Also mention `ValidateAll.sh` and the witness record.
 - Optional hardening: result videos have sparse keyframes (one per ~8.6 s) and no `-movflags +faststart`; add `-movflags +faststart` and a denser keyframe interval to the encode stages if it shows up again.
 - Not exercised: stage failure paths and non-mp4 uploads with real ffmpeg; the backend 400 path for invalid requests (no controller test harness); the output route is now verified with curl (missing 404, existing 200 incl. a 3 MB file, HEAD, unknown kind 400).
