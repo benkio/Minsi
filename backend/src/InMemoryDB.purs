@@ -44,20 +44,23 @@ beginCompute file state store =
     )
     store
 
--- | Record the end of a compute run. Does nothing if the job is gone (e.g. the
--- | store was reset while the pipeline was running).
+-- | Record the end of a compute run. Does nothing if the job is gone or no
+-- | longer pending (e.g. the store was reset while the pipeline was running and
+-- | the name was uploaded to since).
 finishCompute :: Filename -> ProcessStatus -> Maybe State -> Store -> Effect Unit
 finishCompute file processStatus producedState store =
   Ref.modify_
-    (Map.update (\rec -> Just rec { processStatus = processStatus, producedState = producedState }) file)
+    (Map.update (\rec -> if isFinished rec.processStatus then Just rec else Just rec { processStatus = processStatus, producedState = producedState }) file)
     store
 
+-- | Publish a pipeline stage; applies only to a pending job.
 insertProcessStatus :: Filename -> ProcessStatus -> Store -> Effect Unit
 insertProcessStatus file processStatus store =
   Ref.modify_
     ( Map.update
         ( \stateProcessStatus ->
-            Just stateProcessStatus { processStatus = processStatus }
+            if isFinished stateProcessStatus.processStatus then Just stateProcessStatus
+            else Just stateProcessStatus { processStatus = processStatus }
         )
         file
     )

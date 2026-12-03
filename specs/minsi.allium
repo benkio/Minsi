@@ -167,13 +167,11 @@ entity Job {
     transitions status {
         pending -> succeeded
         pending -> failed
-        pending -> local_file_uploaded
         succeeded -> pending
         failed -> pending
         local_file_uploaded -> pending
         succeeded -> local_file_uploaded
         failed -> local_file_uploaded
-        terminal: succeeded, failed, local_file_uploaded
     }
 }
 
@@ -194,7 +192,7 @@ entity OutputFile {
     created_at: Timestamp           -- when the file was last written
 
     -- True while a run for this output name is in progress.
-    run_in_progress: Jobs.any(j => j.output_name = output_name and j.status = pending)
+    run_in_progress: Jobs.any(j => j.output_name = output_name and not j.is_finished)
     -- Past retention and no run in progress. It becomes true again when a run
     -- ends, so expiry is retried after a rerun that did not rewrite the file
     -- (a rerun refreshes only the files it wrote).
@@ -277,7 +275,7 @@ rule UploadLocalVideo {
     requires: is_safe_file_name(file_name)
     let output_name = base_name(file_name)
     let job = Job{output_name: output_name}
-    requires: not exists job or job.is_finished
+    requires: not exists job or job.status != pending
 
     let existing_upload = OutputFile{output_name: output_name, kind: uploaded_source}
     ensures:
@@ -345,7 +343,7 @@ rule SubmitClipRequest {
     requires: trim(request.title) != "" and is_printable_latin(request.title)
 
     let job = Job{output_name: request.output_name}
-    requires: not exists job or job.is_finished
+    requires: not exists job or job.status != pending
 
     ensures:
         if exists job:

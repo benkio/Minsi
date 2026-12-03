@@ -6,4 +6,4 @@ import Test.Spec.Discovery (discoverAndRunSpecs)
 import Test.Spec.Reporter.Console (consoleReporter)
 
 main :: Effect Unit
-main = discoverAndRunSpecs [ consoleReporter ] "^Test\\.(Components|Conversion|Endpoints|Model|Validations)\\..*Spec$"
+main = discoverAndRunSpecs [ consoleReporter ] "^Test\\.(Components|Conversion|Endpoints|Handlers|Model|Validations)\\..*Spec$"

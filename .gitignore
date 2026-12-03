@@ -3,3 +3,6 @@
 **/.DS_Store
 **/*psc-ide-server*
 .psc-ide-port
+
+# Allium loop ledgers and coverage records
+.allium-loop/
