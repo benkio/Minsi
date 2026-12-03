@@ -157,4 +157,4 @@ showMinsiBlockingErrorDialog :: String -> Effect Unit
 showMinsiBlockingErrorDialog errorMessage = do
   divEl <- createErrorParagraphsDiv errorMessage
   setBlockingModalBody (HD.toHTMLElement divEl)
-  showModal minsiBlockingModalId (Just 5000)
+  showModal minsiBlockingModalId Nothing

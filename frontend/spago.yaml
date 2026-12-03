@@ -24,6 +24,7 @@ package:
     - node-path
     - now
     - ordered-collections
+    - parallel
     - partial
     - prelude
     - printf

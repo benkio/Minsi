@@ -29,6 +29,7 @@ import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Endpoints.Compute (callCompute)
 import Endpoints.StatusPolling (waitForStatus)
+import Endpoints.Timeout (uploadTimeout, withTimeout)
 import Endpoints.Upload (callUpload)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorHandlerLogic)
 import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
@@ -61,7 +62,7 @@ applyButtonEventListener _ = genericErrorsHandler $ do
   let components = snd stateComponents
   let uploadLocalFileInput = view _uploadLocalFile components
   let pageTitle = view _pageTitle components
-  showModal loadingModalId (Just 15240)
+  showModal loadingModalId Nothing
   setWIPTitle pageTitle
   runAff_
     ( either
@@ -81,8 +82,7 @@ applyButtonLogic state@(State rec) uploadLocalFileInput pageTitle = do
     source = rec.source
   when (uploadLocalFile && isLocalFile source)
     ( liftEffect (log "[ApplyButtonHandler] Uploading Local File")
-        *> uploadLocalFileLogic source filename uploadLocalFileInput
-        *> waitForStatus filename (LocalFileUploaded "") (Just (\_ _ -> liftEffect (setWIPTitle pageTitle)))
+        *> withTimeout uploadTimeout UploadTimeout (uploadLocalFileLogic source filename uploadLocalFileInput)
     )
   liftEffect $ log "[ApplyButtonHandler] Calling Compute"
   void (callCompute state)

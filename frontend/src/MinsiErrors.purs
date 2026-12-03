@@ -22,6 +22,8 @@ data MinsiError
   | ErrorResponse Int String
   | ComputeFailed String
   | ClipboardUnavailable String
+  | StatusTimeout
+  | UploadTimeout
 
 instance Show MinsiError where
   show = case _ of
@@ -47,6 +49,8 @@ instance Show MinsiError where
     ErrorResponse status responseText -> "Got a Response with status ≠ 200: " <> show status <> " with text: " <> responseText
     ComputeFailed msg -> "Compute failed: " <> msg
     ClipboardUnavailable msg -> "Clipboard: " <> msg
+    StatusTimeout -> "Processing did not finish in time"
+    UploadTimeout -> "Uploading the local file did not finish in time"
 
 throwMinsiError :: forall a. MinsiError -> Effect a
 throwMinsiError =
@@ -62,6 +66,8 @@ minsiErrorName (ErrorResponse _ _) = "ErrorResponse"
 minsiErrorName (ComputeFailed _) = "ComputeFailed"
 minsiErrorName (ClipboardUnavailable _) = "ClipboardUnavailable"
 minsiErrorName (OutOfDateError _ _) = "OutOfDateError"
+minsiErrorName StatusTimeout = "StatusTimeout"
+minsiErrorName UploadTimeout = "UploadTimeout"
 
 getErrorSeverity :: Error -> ErrorSeverity
 getErrorSeverity e = case name e of
@@ -74,4 +80,6 @@ getErrorSeverity e = case name e of
   "JSONParsingError" -> Critical
   "ErrorResponse" -> Critical
   "ComputeFailed" -> Critical
+  "StatusTimeout" -> Critical
+  "UploadTimeout" -> Critical
   _ -> Standard

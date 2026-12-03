@@ -48,8 +48,6 @@ jobs:
           path: backend/.spago
       - name: Install backend dependencies
         run: npm ci --prefix backend
-        env:
-          YOUTUBE_DL_HOST: https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp
       - name: Check Formatting
         working-directory: backend
         run: purs-tidy check "src/**/*.purs" && purs-tidy check "test/**/*.purs"
