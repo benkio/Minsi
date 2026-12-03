@@ -16,7 +16,7 @@ jobs:
       - name: Cache PureScript dependencies (shared)
         uses: actions/cache@v4
         with:
-          key: ${{ runner.os }}-spago-shared-${{ hashFiles('shared/spago.yaml', 'shared/spago.lock', 'shared/src/**/*.purs', 'shared/test/**/*.purs') }}
+          key: ${{ runner.os }}-spago-shared-${{ hashFiles('shared/spago.yaml', 'shared/spago.lock') }}
           path: shared/.spago
       - name: Check Formatting
         working-directory: shared
@@ -44,9 +44,13 @@ jobs:
       - name: Cache PureScript dependencies (backend)
         uses: actions/cache@v4
         with:
-          key: ${{ runner.os }}-spago-backend-${{ hashFiles('backend/spago.yaml', 'backend/spago.lock', 'backend/src/**/*.purs', 'backend/test/**/*.purs') }}
+          key: ${{ runner.os }}-spago-backend-${{ hashFiles('backend/spago.yaml', 'backend/spago.lock') }}
           path: backend/.spago
       - name: Install backend dependencies
+        # The youtube-dl-exec postinstall downloads yt-dlp through the GitHub API;
+        # without a token the shared runner IPs hit the unauthenticated rate limit.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm ci --prefix backend
       - name: Check Formatting
         working-directory: backend
@@ -74,7 +78,7 @@ jobs:
       - name: Cache PureScript dependencies (frontend)
         uses: actions/cache@v4
         with:
-          key: ${{ runner.os }}-spago-frontend-${{ hashFiles('frontend/spago.yaml', 'frontend/spago.lock', 'frontend/src/**/*.purs', 'frontend/test/**/*.purs') }}
+          key: ${{ runner.os }}-spago-frontend-${{ hashFiles('frontend/spago.yaml', 'frontend/spago.lock') }}
           path: frontend/.spago
       - name: Install frontend dependencies
         run: npm ci --prefix frontend

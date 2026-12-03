@@ -19,9 +19,6 @@ spec = do
 
   describe "needsUploadAfterReset" do
     it "marks a chosen local file for upload" $
-      needsUploadAfterReset true true `shouldEqual` true
-    it "does not mark a local source without a chosen file" $
-      needsUploadAfterReset true false `shouldEqual` false
-    it "does not mark web sources" do
-      needsUploadAfterReset false true `shouldEqual` false
-      needsUploadAfterReset false false `shouldEqual` false
+      needsUploadAfterReset true `shouldEqual` true
+    it "does not mark anything when no local file is chosen" $
+      needsUploadAfterReset false `shouldEqual` false

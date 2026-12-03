@@ -801,7 +801,7 @@ rule ResetConfirmed {
     when: ServiceResetConfirmed(platform)
     ensures: Toast.created(kind: success, message: "Reset completed", sticky: false, shown_at: now)
     ensures:
-        if form.source_kind = local_file and form.local_file_chosen:
+        if form.local_file_chosen:
             form.needs_upload = true
 
     @guidance
@@ -809,7 +809,9 @@ rule ResetConfirmed {
         -- either satisfies the requirement. The result panels are not
         -- hidden by reset (intended). Reset deletes the uploaded source on
         -- the service, so a selected local file is marked for upload again
-        -- on the next Apply; web sources are submitted directly.
+        -- on the next Apply, whatever the current source mode (the user may
+        -- switch back to the local file later); web sources are submitted
+        -- directly.
 }
 
 ------------------------------------------------------------

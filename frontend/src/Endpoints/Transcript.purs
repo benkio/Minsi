@@ -1,7 +1,6 @@
 module Endpoints.Transcript
   ( transcriptEndpoint
   , callTranscript
-  , isTranscriptRejection
   ) where
 
 import Prelude
@@ -25,11 +24,8 @@ callTranscript filename = do
     , body: writeJSON { filename }
     , headers: { "Content-Type": "application/json" }
     }
-  if isTranscriptRejection response.status then
+  -- The service answers 400 for an invalid output name and 404 when no transcript
+  -- exists; both mean the transcript is unavailable (standard error).
+  if response.status == 400 || response.status == 404 then
     response.text >>= \body -> liftEffect $ throwMinsiError (TranscriptUnavailable (errorTextFromBody body))
   else decodeJsonResponse "transcript" response
-
--- | The service answers 400 for an invalid output name and 404 when no
--- | transcript exists; both mean the transcript is unavailable (standard error).
-isTranscriptRejection :: Int -> Boolean
-isTranscriptRejection status = status == 400 || status == 404
