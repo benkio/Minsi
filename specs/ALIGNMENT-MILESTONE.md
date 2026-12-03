@@ -1,62 +1,62 @@
 # Allium alignment milestone: handoff
 
-## RESUME HERE (state at the end of the session of 2026-12-02)
+## RESUME HERE (state at the end of the session of 2026-12-03)
 
-Issues #146 to #153 are implemented, each in its own PR, **stacked** (each PR's
-base is the previous PR's branch). Nothing of the stack is merged yet except
-what the owner merges by hand. The witness (#153) returned **PASS** at commit
-`54f0502` (record: `specs/witness/minsi-alignment.witness.json`, ledger:
+Issues #146 to #153 were implemented as stacked PRs #155 to #162 and the owner
+merged all of them into `main` on 2026-12-03 (#162 at 16:06 UTC). The witness
+(#153) returned **PASS** at commit `54f0502` (record:
+`specs/witness/minsi-alignment.witness.json`, ledger:
 `specs/witness/minsi-alignment.ledger.json`).
 
-| Issue | PR | Branch | Base |
-| --- | --- | --- | --- |
-| #146 dialogs, timeouts, upload acknowledgement | #155 | `fix/frontend-dialogs-timeouts` | `main` (automerge enabled by the owner, who also pushed Docker/CI commits here) |
-| #147 start-up checks, dependency error | #156 | `fix/frontend-startup-checks` | `fix/frontend-dialogs-timeouts` |
-| #148 form state, upload flag, reset, keyboard lock | #157 | `fix/frontend-form-state` | `fix/frontend-startup-checks` |
-| #149 Download All, transcript errors (+ backend output-route fix) | #158 | `fix/frontend-downloads` | `fix/frontend-form-state` |
-| #150 result trimming, empty-subtitle shortcuts | #159 | `fix/frontend-result-trimming` | `fix/frontend-downloads` |
-| #151 second weed pass and fixes | #160 | `fix/allium-second-weed` | `fix/frontend-result-trimming` |
-| #152 tests from the specs (+ InMemoryDB fix) | #161 | `fix/allium-propagate-tests` | `fix/allium-second-weed` |
-| #153 witness (+ three more weed fix rounds, this file) | #162 | `fix/allium-witness` | `fix/allium-propagate-tests` |
-| #154 small follow-ups | not started | | branch from `fix/allium-witness` |
+What is left, in order:
 
-What a new session should do, in order:
-
-1. `gh pr list --repo benkio/Minsi` and check which PRs of the table were
-   merged. GitHub retargets a stacked PR to `main` when its base branch is
-   merged and deleted. If the owner changed a base branch, rebase the later
-   branches bottom-up with `git rebase --onto <new base> <old base tip> <branch>`
-   and `git push --force-with-lease` (a rebase was done once already; the
-   owner asked for it). Never force-push without that ask.
-2. **CodeRabbit has only been monitored on #155.** #156 to #162 have not been
-   watched: for each open PR run the monitoring loop of section 4 (fix valid
-   comments with minimal edits, push, repeat until CodeRabbit reports no
-   further findings and only the Docker jobs are left; say when done). Do the
-   PRs bottom-up: a fix on a lower branch needs the branches above it to be
-   merged or rebased, so prefer merging the owner's way first.
-3. Every PR body starts with `Close #<issue>`. GitHub closes the issue only
-   when the PR reaches the default branch.
-4. Then do **#154 (section 5.I)**, branching from the top of the stack (or
-   from `main` once the stack is merged).
-5. Re-run `allium:weed` (full, check mode) once the stack is merged: the
-   witness passed on compositional evidence (full passes 8, 4, 3 divergences,
-   then scoped passes 1 and 0) and **a full fresh weed that returns 0
-   divergences has never been done**. Then re-run `allium:witness` (the ledger
-   is `specs/witness/minsi-alignment.ledger.json`; copy it to
+1. **The follow-up PR** (branch `fix/review-fixes-and-followups`, based on the
+   merged `main`; its body starts with `Close #154`). It carries:
+   - #154: README "Specs" section; uploads with an empty base name
+     (`.hidden.mp4`) are rejected; output names ending in `Gif` are rejected by
+     the shared name pattern; the spec uses one `video_file_exists` and
+     documents `Subtitle` equality as style-equivalence (owner decisions, no
+     `allium plan` id changed).
+   - A fix for a break on `main`: `frontend/test/Model/UiErrorReportingSpec.purs`
+     (a generated test from #161) imported `isTranscriptRejection`, which #159
+     had already inlined; its one assertion on that helper was dropped and the
+     hash baseline in `specs/witness/minsi-alignment.ledger.json` records it
+     (`amendments`).
+   - Spec/handoff wording.
+2. Not re-weeded or re-witnessed since `54f0502`: after the follow-up PR is
+   merged, run the full `allium:weed` (a full pass with 0 divergences has never
+   been obtained; earlier full passes found 8, 4 and 3 divergences, scoped
+   passes 1 and 0) and then `allium:witness` (copy the ledger to
    `.allium-loop/minsi-alignment.json`, which is git-ignored, to resume).
-6. Behaviour was **never checked in a running browser**: before the stack is
-   called done, open the app and check the items listed in section 5.
+3. Behaviour was **never checked in a running browser** (fatal dialog with an
+   outdated version and missing tools together; loading dialog stays;
+   upload/polling timeouts; Download All, incl. a possible "multiple downloads"
+   prompt and the port-3000 run; transcript failure paths; result trimming with
+   speed != 1; form lock incl. keyboard; reset toast and re-upload;
+   `AddSubtitleRow` leaving the cloned text empty).
+4. Close the milestone issues that did not close by themselves (GitHub only
+   closes an issue when its PR reaches the default branch; stacked PRs merged
+   in sequence close theirs): `gh issue list --milestone "Allium alignment"`.
 
-
-Context file for an agent (or person) picking up the remaining work to align the
-Minsi code with its Allium specs. Written after PRs #140 to #143 were merged and
-while PR #144 was green except Docker. **Assumes #144 is merged. Verify first:**
-`gh pr view 144 --json state`. If it is still open, wait for the merge (or merge
-state) before branching.
-
-Tracking: GitHub milestone "Allium alignment" on `benkio/Minsi` (one issue per
-work item below). Issue #136 ("Add an Allium spec to the project") was closed as
-superseded by this milestone.
+Open owner decisions / ideas (none blocks the milestone):
+- Reset could also stop server-side computation (kill the running processes).
+  Not decided, not built (section 3).
+- The Dockerfile's `RUN npm ci && spago build` runs the `youtube-dl-exec`
+  postinstall, which calls the GitHub API **without a token** and hits the
+  rate limit in CI (the 429 that made Docker jobs fail; the CI jobs already
+  pass `GITHUB_TOKEN`, see `fa96c29`). Fix: pass the workflow token to the image
+  build as a BuildKit secret (`secrets: github_token=${{ github.token }}` on the
+  build-push step and `RUN --mount=type=secret,id=github_token ...` before
+  `npm ci`). Not done.
+- Download All checks existence with `HEAD /output/:name/:kind`, so the 404
+  has no body and the `OutputMissing` message is built client-side. The route
+  is not wrapped in `controllerLogic` and sends no CORS header; the check is
+  relative to the page origin so it works on any published port.
+- 96 spec obligations are recorded as uncovered (infrastructure gaps and
+  browser-only behaviour); adding seams (injectable fetch client, exported timer
+  constants) would let more be covered.
+- Optional hardening: `-movflags +faststart` and a denser keyframe interval for
+  the encode stages if the frozen-picture symptom shows up again.
 
 ## 1. What this is
 
@@ -217,11 +217,11 @@ declarations; `allium check` and `allium analyse` are clean.
 
 ### Owner decisions and checks still open
 
-- `instance Eq Subtitle` (`shared/src/Model/State/State.purs`) compares only
-  font, colour and screen position (the transcript grouping key), not text,
-  position or size, so the spec's `value-equality.Subtitle` obligation does not
-  hold. Keep it and relax the spec, or split the instance. No behavioural
-  impact today. **Needs the owner.**
+- DECIDED (relaxed spec): `instance Eq Subtitle` (`shared/src/Model/State/State.purs`)
+  compares only font, colour and screen position (the transcript grouping key).
+  The owner kept the instance; `value Subtitle` in the spec now documents its
+  equality as style-equivalence used to group transcript lines. The plan id
+  `value-equality.Subtitle` is unchanged (still uncovered in the ledger).
 - Behaviour never checked in a running browser (the issues' "done when"):
   fatal dialog with an outdated version and missing tools together; loading
   dialog stays; upload/polling timeouts; Download All (also: it starts the
@@ -232,9 +232,9 @@ declarations; `allium check` and `allium analyse` are clean.
   browser that the new row's text is empty (the spec says it is).
 - Download All checks existence with `HEAD /output/:name/:kind`, so the 404 has
   no body and the `OutputMissing` message is built client-side; use GET if the
-  service's text is wanted. The route sends no CORS header (it is not wrapped in
-  `controllerLogic`), so the HEAD check only works same-origin
-  (`http://localhost:8080`).
+  service's text is wanted. The check URL is relative to the page origin (like
+  the download links), so it works on any published port; the route sends no
+  CORS header (it is not wrapped in `controllerLogic`).
 - Test gap: no test exercises an earlier run finishing on a new pending job
   after a reset (accepted behaviour, see section 3).
 - 96 uncovered obligations are infrastructure gaps (no HTTP harness for Express
@@ -243,13 +243,13 @@ declarations; `allium check` and `allium analyse` are clean.
   no code data type. Adding seams (injectable fetch client, exported timer
   constants) would let more be covered; not required.
 
-### I. Small follow-ups (issue #154, not started)
+### I. Small follow-ups (issue #154, done in the follow-up PR)
 - `UniqueArtistPrefix`: its property test exists now
   (`shared/test/Model/SpecValueTypesSpec.purs`); close that item.
-- `isSafeFileName` accepts names like `.hidden.mp4`, which give an empty output name: owner decision whether to reject.
-- Output names ending in `Gif` are ambiguous with the GIF of the shorter name (`fooGif.mp4`); cleanup handles it, validation still allows it: owner decision whether to forbid.
-- `stage_output_exists` is per stage in the spec, but all four optional stages rewrite the same `<name>.mp4`: fine as is, or model it honestly in the spec.
-- README: document the specs (where they are, how to read, update and validate them); this was the scope of the closed issue #136. Also mention `ValidateAll.sh` and the witness record.
+- DONE: `isSafeFileName` now rejects names with an empty base name (`.hidden.mp4`); spec and tests updated.
+- DONE: output names ending in `Gif` are forbidden in the shared `isValidOutputName` (owner decision; they collided with the GIF of the shorter name, `fooGif.mp4`); cleanup ownership logic left unchanged for legacy files; spec, messages, docs and tests updated.
+- DONE: `stage_output_exists(name, stage)` replaced in the spec by a single `video_file_exists(name)` (all four optional stages rewrite the same `<name>.mp4`); behaviour and plan ids unchanged.
+- DONE: README "Specs" section (where the specs are, how to read, validate and update them, the derived tests, `ValidateAll.sh`, the witness record).
 - Optional hardening: result videos have sparse keyframes (one per ~8.6 s) and no `-movflags +faststart`; add `-movflags +faststart` and a denser keyframe interval to the encode stages if it shows up again.
 - Not exercised: stage failure paths and non-mp4 uploads with real ffmpeg; the backend 400 path for invalid requests (no controller test harness); the output route is now verified with curl (missing 404, existing 200 incl. a 3 MB file, HEAD, unknown kind 400).
 - Owner idea: reset also stops server-side computation (see section 3).
@@ -258,9 +258,10 @@ declarations; `allium check` and `allium analyse` are clean.
 
 Both specs have zero `known divergence` comments and zero open questions
 (**true today**), `allium check` and `allium analyse` are clean (**true**), all
-projects build and pass their tests (**true at `54f0502`**: shared 171, backend
-239, frontend 140), `ValidateAll.sh` passes, generated tests exist for the spec
-obligations (**true**, 156 of 252), a witness pass attests convergence
-(**PASS at `54f0502`**), the whole stack of PRs #155 to #162 is reviewed
-(CodeRabbit clean) and merged by the owner, a full fresh weed returns 0
-divergences, and #154 is done.
+projects build and pass their tests (**true** on the follow-up branch: shared
+174, backend 241, frontend 139), `ValidateAll.sh` passes (**true**), generated
+tests exist for the spec obligations (**true**, 156 of 252), a witness pass
+attests convergence (**PASS at `54f0502`**, to be repeated after the follow-up
+PR), the PRs #155 to #162 are reviewed and merged (**done**), a full fresh weed
+returns 0 divergences (**open**), the milestone issues #146 to #154 are closed
+(**open**: #154 closes with the follow-up PR).

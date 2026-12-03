@@ -348,7 +348,7 @@ rule OutputNameEdited {
         if core/is_valid_output_name(name):
             form.needs_upload = true
         else:
-            RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name")
+            RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name, not ending in Gif")
 }
 
 rule ArtistEdited {

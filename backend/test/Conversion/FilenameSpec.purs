@@ -62,3 +62,12 @@ spec = do
       isSafeFileName "bad\x1bname.mp4" `shouldEqual` false
       isSafeFileName "bad\nname.mp4" `shouldEqual` false
       isSafeFileName "bad\x7fname.mp4" `shouldEqual` false
+
+    it "rejects names with an empty base name" do
+      isSafeFileName ".hidden.mp4" `shouldEqual` false
+      isSafeFileName ".mp4" `shouldEqual` false
+      isSafeFileName "..." `shouldEqual` false
+
+    it "still accepts names with a non-empty base name" do
+      isSafeFileName "ok.mp4" `shouldEqual` true
+      isSafeFileName "pino_Clip.mov" `shouldEqual` true

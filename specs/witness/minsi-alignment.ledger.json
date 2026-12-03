@@ -31,7 +31,7 @@
     "backend/test/ConfigDefaultsSpec.purs": "sha256:fee526f517638d52ad45f8f56710b1dd59d916b0286edd3b4adb25669ceaf2fc",
     "shared/test/Model/SpecValueTypesSpec.purs": "sha256:1966f0679d2b686913aab59d6fe7ba85e1930e29884acbe081a9e687e36f053e",
     "shared/test/Validations/SharedClipValidationContractSpec.purs": "sha256:53bc2d785999870e353fcfb7ad2d30cdea24e6fee3817fc9e3411ce3302c5b62",
-    "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:c95437997cd5960fa7e3686bd6dda9150f191aaa424d578c628f12aff22180e5",
+    "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
     "frontend/test/Model/FormValidityRulesSpec.purs": "sha256:a441961d8eb9f445d515acc9a38cec1e22b456c2009b67203b0df6e982e89a9c",
     "frontend/test/Endpoints/ApplyTimeoutsSpec.purs": "sha256:fbb07c2424fa32a817696afba0b6c5805f726a624428ae22a40e7c1bda9b1500",
     "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:048d963eb6bbcc1326bf632868283c45fc7d0edf4dbf0fd086cd96a89cf4c3c8",
@@ -56,5 +56,13 @@
   },
   "witness_records": [
     ".allium-loop/minsi-alignment.witness.json (first run: FAIL, weed verdict dirty, guidance contradicted formal clauses; fixed in commit 54f0502, scoped weed now clean)"
+  ],
+  "amendments": [
+    {
+      "file": "frontend/test/Model/UiErrorReportingSpec.purs",
+      "old_hash": "sha256:c95437997cd5960fa7e3686bd6dda9150f191aaa424d578c628f12aff22180e5",
+      "new_hash": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
+      "reason": "owner asked to inline isTranscriptRejection into callTranscript; the status-mapping assertion in rule-entity-creation.TranscriptFetchRejected.1 lost its seam and was removed (kind, severity and message assertions kept)"
+    }
   ]
 }

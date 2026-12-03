@@ -13,6 +13,49 @@ I don't plan to develop new features on this for now. Just fix bugs and keep it 
 - **[Backend](./backend/README.md)** — PureScript Express server (yt-dlp, ffmpeg, node-id3)
 - **[Shared](./shared/)** — Contains shared types and logic between Frontend and Backend
 
+## Specs
+
+The intended behaviour of Minsi is written down as Allium specs in [`specs/`](./specs/). They are the source of truth: when code and spec disagree, one of them is a bug.
+
+- [`specs/minsi.allium`](./specs/minsi.allium): the backend (processing service) domain: clip requests and validation, jobs, the incremental pipeline, uploads, output files and retention, transcripts, reset.
+- [`specs/minsi-ui.allium`](./specs/minsi-ui.allium): the web UI: form and validation, the Apply flow, subtitle table, export/import, downloads, reset, outcome reporting. It imports the backend spec as `core`.
+
+### Reading them
+
+- `entity` and `value` declarations describe the data; `rule` blocks describe behaviour as `when` (trigger), `requires` (preconditions) and `ensures` (outcome).
+- `surface` blocks describe what each party can see and do; `guarantee` entries are properties that must always hold.
+- `@guidance` comments are non-normative advice, not requirements.
+- A `-- known divergence:` comment marks a place where the code deliberately differs from the spec. There are currently none (`grep -rn "known divergence" specs`).
+
+### Validating them
+
+Both specs must be passed together (the UI spec depends on the backend one):
+
+```bash
+allium check specs/minsi.allium specs/minsi-ui.allium
+allium analyse specs/minsi.allium specs/minsi-ui.allium
+```
+
+`allium` is the Allium CLI. The `allium` Claude Code plugin skills (`allium:weed` for drift checks, `allium:tend` for spec edits, `allium:propagate` for tests, `allium:witness` for attestation) are optional tooling. The CI workflow does not run the Allium CLI.
+
+### Updating them
+
+1. Change the spec first, then the code.
+2. Keep `allium check` and `allium analyse` clean.
+3. `allium plan specs/minsi.allium` (one file per call; also works for the UI spec) lists the test obligations. Tests that name an obligation id must keep that id, and a generated test must never be weakened to make it pass.
+
+### Tests derived from the specs
+
+Tests live in `backend/test`, `shared/test` and `frontend/test`. A test description starts with the obligation id it covers, for example `rule-failure.ClipPipelineFails.1`. Obligations without a test (96 at the time of writing) are recorded with a reason in [`specs/witness/minsi-alignment.ledger.json`](./specs/witness/minsi-alignment.ledger.json). The independent attestation of the alignment is in [`specs/witness/minsi-alignment.witness.json`](./specs/witness/minsi-alignment.witness.json). [`specs/ALIGNMENT-MILESTONE.md`](./specs/ALIGNMENT-MILESTONE.md) tracks the alignment work.
+
+Run the builds and tests of all three projects with:
+
+```bash
+./ValidateAll.sh
+```
+
+If `spago test` runs tests that are not in the source, stale compiled modules from another branch are the likely cause: run `rm -rf */output` and retry.
+
 ## System dependencies
 
 Required for video/audio processing. `ffmpeg` and `fc-list` must be on your `PATH`. The backend/container gets `yt-dlp` from the `youtube-dl-exec` npm dependency; the `start-minsi.sh` cookie-export helper still needs `yt-dlp` on the host `PATH`.
@@ -61,7 +104,7 @@ You also need **Impact** and **Arial Black** fonts installed if you use subtitle
   - See **[Instructions](http://localhost:8080/instructions.html)** for how to get video, MP3, GIF, and transcript outputs from a supported video URL.
 
 Output files are written to **`public/output/`** (e.g. `rphjb_Hello.mp4`, `rphjb_Hello.mp3`, `rphjb_HelloGif.mp4`, `rphjb_Hello.md`).
-The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers.
+The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers. The name must not end in `Gif`.
 
 ### Known-artist MP3 covers
 
