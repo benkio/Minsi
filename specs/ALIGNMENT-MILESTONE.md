@@ -44,10 +44,12 @@ all local work, on top of the head of the stack (`fix/allium-witness`, #162):
 
 It is **not** re-weeded or re-witnessed. When the Docker limit allows: push it
 once, open one PR (`Close #154`), run the CodeRabbit loop, re-run the full weed
-and the witness. The older local branches (`fix/small-followups`,
-`fix/reject-empty-base-name`, `fix/forbid-gif-suffix-names`,
-`fix/spec-video-file-and-subtitle-eq`) are superseded by this one and can be
-deleted. Safety copies of the uncommitted fixes are in `git stash list`
+and the witness. Local branch policy: every unpushed change lives in this one branch (the
+four earlier local #154 branches were folded into it and deleted), and each
+open PR keeps a local copy of its branch (`fix/frontend-form-state`,
+`fix/frontend-downloads`, `fix/frontend-result-trimming`,
+`fix/allium-second-weed`, `fix/allium-propagate-tests`, `fix/allium-witness`)
+so a real non-Docker CI failure can be fixed in the branch that owns it. Safety copies of the uncommitted fixes are in `git stash list`
 (`pr158-uncommitted-condensed`, `fixes-PR157`) and `/tmp/minsi-backup/*.patch`.
 The branches of #157 to #162 do not contain these fixes: if they are merged one
 by one first, this branch must be rebased on `main` afterwards (expect small

@@ -31,7 +31,7 @@ spec = do
     it "maps each kind to the download file type" do
       map outputKindFileType allOutputKinds `shouldEqual` [ "mp4", "gif", "mp3", "md" ]
     it "builds the existence-check URL" do
-      outputCheckUrl "pino_Clip" Gif `shouldEqual` "http://localhost:8080/output/pino_Clip/gif"
+      outputCheckUrl "pino_Clip" Gif `shouldEqual` "/output/pino_Clip/gif"
   describe "missingOutputMessage" do
     it "names the missing file and output" do
       missingOutputMessage "pino_Clip" Gif `shouldEqual` "Output not found: pino_ClipGif.mp4 (gif of pino_Clip)"
