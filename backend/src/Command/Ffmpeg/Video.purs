@@ -3,6 +3,7 @@ module Command.Ffmpeg.Video where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (discardOutputOnFailure)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp4)
 import Conversion.Time (millisecondsToSecondsString)
@@ -53,8 +54,9 @@ cutAndConvertUploadedVideo ffmpegInput@(FfmpegInput { input, filename }) = do
   apathize $ rm filepathMp4
   liftEffect $ log $ "[Command/Video] Execute Command, Cut & Convert:" <> show input <> " into " <> filepathMp4
   let args = cutAndConvertUpladedVideoArgs filepathMp4 ffmpegInput
-  process <- runCommand ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
-  process.getResult
+  discardOutputOnFailure filepathMp4 do
+    process <- runCommand ffmpegVideoTimeout args FfmpegVideoError "ffmpeg"
+    process.getResult
 
 cutAndConvertUpladedVideoArgs :: FilePath -> FfmpegInput -> Array String
 cutAndConvertUpladedVideoArgs output (FfmpegInput { input, maybeStart, maybeEnd }) =

@@ -10,10 +10,11 @@ import Endpoints.Download (triggerDownloadLink)
 import Endpoints.Output (allOutputKinds, checkOutputExists, outputKindFileType)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_downloadAllButton)
+import Components.HtmlIdAndClasses (downloadAllButtonId)
 import Data.Lens (view)
 import Handlers.Global.ErrorHandlers (genericErrorHandlerLogic, genericErrorsHandler, genericErrorsHandlerEither)
 import Model.State.Lenses (_filename)
-import Model.State.StateFromHtml (getCurrentState)
+import Model.State.ValidatedState (getValidatedState)
 import Prelude
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
@@ -30,7 +31,7 @@ setDownloadAllButtonHandler = genericErrorsHandler $ do
 
 downloadAllButtonEventListener :: Event -> Effect Unit
 downloadAllButtonEventListener _ = genericErrorsHandler $ do
-  stateComponents <- getCurrentState
+  stateComponents <- getValidatedState downloadAllButtonId
   let filename = view _filename (fst stateComponents)
   runAff_ genericErrorsHandlerEither (downloadAll filename)
 

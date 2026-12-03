@@ -196,7 +196,8 @@ entity OutputFile {
     -- True while a run for this output name is in progress.
     run_in_progress: Jobs.any(j => j.output_name = output_name and j.status = pending)
     -- Past retention and no run in progress. It becomes true again when a run
-    -- ends, so expiry is retried after a rerun that did not refresh the file.
+    -- ends, so expiry is retried after a rerun that did not rewrite the file
+    -- (a rerun refreshes only the files it wrote).
     is_expired: created_at + config.output_retention <= now and not run_in_progress
 }
 
@@ -306,6 +307,13 @@ rule UploadLocalVideo {
         -- The uploaded copy is the new source for that output name, so the
         -- next run re-extracts (the upload clears the job's request and the
         -- record of what the files on disk were produced for).
+        -- The uploaded source (<name>_uploaded.mp4) expires by retention
+        -- like any output file, 1 to 2 hours after the upload, and its
+        -- expiry forgets the job. The UI's upload flag does not know that:
+        -- it stays false after a successful upload, so a later Apply may
+        -- submit a request for a local file that is no longer on the
+        -- service and fail with compute_failed (local file missing). The
+        -- user then chooses the file again. This is accepted.
 }
 
 rule UploadRejectedUnsafeFileName {
@@ -443,6 +451,10 @@ rule ClipPipelineSucceeds {
 
     let request = job.request
     let known_artist = KnownArtist{name: trim(request.artist)}
+    let plan = PipelinePlan{job: job}
+    -- The <name>.mp4 clip video is written only by the optional stages.
+    let video_written = plan.extract_video or plan.normalize_audio
+        or plan.change_speed or plan.apply_reverse_loop
 
     ensures:
         job.status = succeeded
@@ -451,10 +463,11 @@ rule ClipPipelineSucceeds {
     ensures:
         for kind in { video, audio, gif, transcript }:
             let published = OutputFile{output_name: job.output_name, kind: kind}
-            if exists published:
-                published.created_at = now
-            else:
-                OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
+            if kind != video or video_written:
+                if exists published:
+                    published.created_at = now
+                else:
+                    OutputFile.created(output_name: job.output_name, kind: kind, created_at: now)
     ensures: AudioTags.created(
         output_name: job.output_name,
         title: request.title,
@@ -464,6 +477,13 @@ rule ClipPipelineSucceeds {
     )
 
     @guidance
+        -- Success refreshes created_at only for the files this run wrote:
+        -- the MP3, GIF and transcript always, the clip video only when the
+        -- plan ran at least one optional stage. A rerun that skips every
+        -- optional stage leaves the video's created_at as it was, so the
+        -- video can expire by retention while the other outputs are fresh;
+        -- Download All then reports it as a missing output. This is
+        -- accepted.
         -- The GIF output is a silent copy of the clip video; when the request
         -- has subtitles they are burned in (Top or Bottom placement, chosen
         -- font, size and colour; black text gets a white outline).
@@ -515,20 +535,34 @@ rule FetchTranscript {
 
 rule DownloadOutput {
     when: DownloadOutput(client, output_name, kind)
+    requires: is_valid_output_name(output_name)
+    requires: kind in { video, gif, audio, transcript }
     let file = OutputFile{output_name: output_name, kind: kind}
     requires: exists file
     ensures: OutputDownloaded(client: client, file: file)
 
     @guidance
         -- Files are published as <name>.mp4, <name>.mp3, <name>Gif.mp4 and
-        -- <name>.md.
-        -- The service route only confirms that the output exists (or names
-        -- the missing one); the client then downloads the file from the
-        -- static output folder, nothing is streamed from the route.
+        -- <name>.md. Only the four published outputs are downloadable: the
+        -- uploaded source (uploaded_source) is not served by
+        -- GET /output/:name/:kind.
+}
+
+rule DownloadInvalidRequestRejected {
+    when: DownloadOutput(client, output_name, kind)
+    requires: not is_valid_output_name(output_name)
+        or kind not in { video, gif, audio, transcript }
+    ensures: OutputDownloadRejected(client: client, output_name: output_name, kind: kind)
+
+    @guidance
+        -- An invalid output name or an unknown output kind is answered with
+        -- a 400 error before any file is looked up.
 }
 
 rule DownloadMissingOutputRejected {
     when: DownloadOutput(client, output_name, kind)
+    requires: is_valid_output_name(output_name)
+    requires: kind in { video, gif, audio, transcript }
     requires: not exists OutputFile{output_name: output_name, kind: kind}
     ensures: OutputDownloadRejected(client: client, output_name: output_name, kind: kind)
 
@@ -643,11 +677,16 @@ rule OutputFileExpires {
         -- There is one current OutputFile per (output name, kind): a rerun
         -- or a replacement upload refreshes the record's created_at instead
         -- of adding a second one, so a lookup by name and kind always finds
-        -- at most one file and expiry follows the latest write.
+        -- at most one file and expiry follows that file's own latest write.
         -- While a job is pending (a run in progress) none of its files
         -- expire: expiry is deferred to the first sweep after the run ends
-        -- (success refreshes created_at), so a rerun never loses a stage
-        -- output its plan skipped and its job is never forgotten mid-run.
+        -- (success refreshes created_at of the files the run wrote), so a
+        -- file is never lost mid-run and its job is never forgotten
+        -- mid-run. A stage output its plan skipped keeps its old
+        -- created_at: after a rerun that skipped every optional stage the
+        -- clip video (<name>.mp4) may therefore expire while the MP3, GIF
+        -- and transcript are fresh, and Download All then reports the video
+        -- as missing. This is accepted.
         -- A sweep runs at start-up and then every cleanup_interval, deleting
         -- files older than output_retention, so a file survives between one
         -- and two retention periods. Expiry forgets the job for that output

@@ -3,6 +3,7 @@ module Command.Ffmpeg.Mp3 where
 import Prelude
 
 import Command.Command (runCommand)
+import Command.ExecaHelpers (discardOutputOnFailure)
 import Command.Ffmpeg.Base (baseFlagsInput, baseFlagsOutput)
 import Constants (mp3, mp4)
 import Data.Maybe (Maybe(..))
@@ -18,9 +19,12 @@ extractMp3Timeout = Just $ Milliseconds 5000.0
 
 extractMp3 :: FilePath -> Aff ExecaResult
 extractMp3 filename = do
-  args <- liftEffect $ extractMp3CommandArgs <$> mp3 filename <*> mp4 filename
-  process <- runCommand extractMp3Timeout args FfmpegMp3Error "ffmpeg"
-  process.getResult
+  filepathMp3 <- liftEffect $ mp3 filename
+  filepathMp4 <- liftEffect $ mp4 filename
+  let args = extractMp3CommandArgs filepathMp3 filepathMp4
+  discardOutputOnFailure filepathMp3 do
+    process <- runCommand extractMp3Timeout args FfmpegMp3Error "ffmpeg"
+    process.getResult
 
 extractMp3CommandArgs :: FilePath -> FilePath -> Array String
 extractMp3CommandArgs filepathMp3 filepathMp4 =

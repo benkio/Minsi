@@ -20,7 +20,6 @@ import Data.Array (dropWhile)
 import Data.Either (either)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
-import Data.String (joinWith)
 import Data.String.CodeUnits (fromCharArray, toCharArray)
 import Data.Tuple (fst, snd)
 import Domain.ProcessStatus (ProcessStatus(..))
@@ -37,8 +36,8 @@ import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
 import Handlers.Subtitles.SubtitleMaxValues (setSubtitleTableMaxValues)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.RenderedResult (recordRenderedResult)
-import Model.State.State (Source(..), State(..), isLocalFile, validateState)
-import Model.State.StateFromHtml (getCurrentState)
+import Model.State.State (Source(..), State(..), isLocalFile)
+import Model.State.ValidatedState (getValidatedState)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -57,10 +56,9 @@ setApplyButtonHandler = genericErrorsHandler $ do
 
 applyButtonEventListener :: Event -> Effect Unit
 applyButtonEventListener _ = genericErrorsHandler $ do
-  stateComponents <- getCurrentState
-  let state = fst stateComponents
   -- Same shared validation the service runs, so its rejections surface as a standard error here.
-  either (throwMinsiError <<< InvalidInput applyId <<< joinWith "; ") (const (pure unit)) (validateState state)
+  stateComponents <- getValidatedState applyId
+  let state = fst stateComponents
   let components = snd stateComponents
   let uploadLocalFileInput = view _uploadLocalFile components
   let pageTitle = view _pageTitle components

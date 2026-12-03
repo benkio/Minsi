@@ -284,7 +284,21 @@ rule VideoUrlEntered {
 rule InvalidVideoUrlEntered {
     when: VideoUrlEntered(user, url)
     requires: not is_supported_video_url(url)
+    ensures: form.source_kind = web_url
     ensures: RaisedError.created(kind: invalid_input, message: url)
+
+    @guidance
+        -- Typing a URL means the user wants a web video, so an invalid URL
+        -- still switches the source to web-URL mode, on purpose.
+}
+
+rule SourceKindSelected {
+    when: SourceKindSelected(user, kind)
+    ensures: form.source_kind = kind
+
+    @guidance
+        -- The source select switches the mode directly, without choosing a
+        -- file or typing a URL.
 }
 
 rule LocalFileChosen {
@@ -739,9 +753,11 @@ rule DownloadAllOutputs {
             OutputDownloadStarted(output_name: normalize_output_name(form.output_name), kind: kind)
 
     @guidance
-        -- Each download asks the service for the output (core
-        -- DownloadOutput), which rejects outputs that do not exist. All
-        -- Download All errors go through the global error handler.
+        -- The UI first checks that each output exists through the service
+        -- route (core DownloadOutput), which rejects outputs that do not
+        -- exist, then downloads the file from the static output path. A file
+        -- that expires between the check and the transfer is not reported.
+        -- All Download All errors go through the global error handler.
 }
 
 rule DownloadOutputMissing {
@@ -816,6 +832,7 @@ surface Workbench {
 
     provides:
         PageOpened(user)
+        SourceKindSelected(user, kind)
         VideoUrlEntered(user, url)
         LocalFileChosen(user)
         CutRangeEdited(user, range)
@@ -854,6 +871,13 @@ surface Workbench {
         -- needs the file uploaded again (the service keeps the uploaded copy
         -- by output name); the extra re-uploads on cut, speed and shift
         -- edits are redundant but accepted.
+
+    @guarantee UploadedSourceMayExpire
+        -- The uploaded source file expires by retention 1 to 2 hours after
+        -- the upload and the service then forgets the job, while the upload
+        -- flag stays false. A later Apply can therefore fail with
+        -- compute_failed (local file missing); the user chooses the file
+        -- again. This is accepted.
 
     @guarantee FormLockedWhileRunning
         -- While an ApplyRun is uploading or computing, the non-closable

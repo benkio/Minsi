@@ -2,7 +2,7 @@ module Handlers.Buttons.CopyTranscriptButtonHandler where
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _copyTranscriptButton)
-import Components.HtmlIdAndClasses (clipboardOutputModalId)
+import Components.HtmlIdAndClasses (clipboardOutputModalId, copyTranscriptButtonId)
 import Components.Modal (showModal)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..))
@@ -18,6 +18,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandler
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (State(..))
 import Model.State.StateFromHtml (getCurrentState)
+import Model.State.ValidatedState (getValidatedState)
 import Prelude
 import Web.DOM.Element (toEventTarget)
 import Web.DOM.Node (setTextContent)
@@ -36,7 +37,7 @@ setCopyTranscriptButtonHandler = do
 
 copyTranscriptButtonEventListener :: Event -> Effect Unit
 copyTranscriptButtonEventListener _ = genericErrorsHandler $ do
-  stateTuple <- getCurrentState
+  stateTuple <- getValidatedState copyTranscriptButtonId
   components <- loadComponents
   let
     copyTranscriptButton = view _copyTranscriptButton components
