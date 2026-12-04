@@ -24,7 +24,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Persistence.LocalStore (readItem, writeItem)
-import Web.DOM.Element (setAttribute, toEventTarget)
+import Web.DOM.Element (removeAttribute, setAttribute, toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Event (EventType(..))
 import Web.HTML (window)
@@ -118,11 +118,22 @@ restoreDraft = do
     refreshCutRangeSummary
     refreshApplyAvailability
     when (draft.url /= "") do
-      -- loading the video would otherwise reset Start to the URL's own start time
-      setAttribute draftRestoredAttribute "true" (HI.toElement cutStartInput)
+      -- loading the video would otherwise reset Start and End to the video's own values; the marker
+      -- holds the URL they belong to
+      let
+        cutEndInput = view _cutEnd components
+        markers = [ cutStartInput, cutEndInput ]
+      for_ markers \input -> setAttribute draftRestoredAttribute draft.url (HI.toElement input)
       launchAff_ do
         waitForYoutubeApi 60
-        liftEffect (dispatchBubbling "change" (toEventTarget (HI.toElement urlInput)))
+        liftEffect do
+          -- the user may have chosen another source or URL while waiting for the API
+          mode <- HS.value (view _inputSource components)
+          current <- HI.value urlInput
+          if mode == youtubeUrlInputSourceValue && current == draft.url then
+            dispatchBubbling "change" (toEventTarget (HI.toElement urlInput))
+          else
+            for_ markers \input -> removeAttribute draftRestoredAttribute (HI.toElement input)
     void $ try (showSuccessToast "Restored your last session")
   where
   waitForYoutubeApi :: Int -> Aff Unit

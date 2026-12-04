@@ -3,7 +3,7 @@ module Handlers.InputVideo.CutButtonsHandlers where
 import Prelude
 
 import Components.HtmlComponents (loadComponents)
-import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile)
+import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile, _youtubeUrl)
 import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
 import Data.Lens (view)
 import Control.Monad.Loops (whileM_)
@@ -56,13 +56,17 @@ initializeCutInputs startTime = launchAff_ $ do
       cutEnd = view _cutEnd components
       durationMs = durationSeconds * 1000.0
       startTimeMs = toNumber startTime * 1000.0
-    HI.setMax (show (floor durationMs)) cutStart
-    restoredStart <- getAttribute draftRestoredAttribute (HI.toElement cutStart)
-    -- a Start restored from the saved draft is kept; any later video starts from its own start time
-    when (restoredStart == Nothing) (HI.setValue (show (floor startTimeMs)) cutStart)
+    -- Start and End restored from the saved draft are kept for the video they were saved with (the marker
+    -- holds that URL); any other video starts from its own start time and length
+    currentUrl <- HI.value (view _youtubeUrl components)
+    restoredStartFor <- getAttribute draftRestoredAttribute (HI.toElement cutStart)
+    restoredEndFor <- getAttribute draftRestoredAttribute (HI.toElement cutEnd)
     removeAttribute draftRestoredAttribute (HI.toElement cutStart)
+    removeAttribute draftRestoredAttribute (HI.toElement cutEnd)
+    HI.setMax (show (floor durationMs)) cutStart
+    when (restoredStartFor /= Just currentUrl) (HI.setValue (show (floor startTimeMs)) cutStart)
     HI.setMax (show (floor durationMs)) cutEnd
-    replaceDefaultEnd durationMs cutEnd
+    when (restoredEndFor /= Just currentUrl) (replaceDefaultEnd durationMs cutEnd)
     refreshCutRangeSummary
 
 -- | The End default is arbitrary: use the real video length instead. The value set here is remembered

@@ -4,13 +4,13 @@ module Handlers.Buttons.StateFileHandlers
 
 import Prelude
 
-import Components.FileTransfer (downloadTextFile, readFileText)
+import Components.FileTransfer (downloadTextFile, readFileText, sameFile)
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _importStateModalTextarea)
 import Components.HtmlIdAndClasses (clipboardOutputModalDownloadButtonId, downloadFilenameAttribute, importStateModalFileId)
 import Data.Foldable (traverse_)
 import Data.Lens (view)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, maybe)
 import Dom.Window (getDocument)
 import Effect (Effect)
 import Effect.Aff (runAff_)
@@ -59,7 +59,10 @@ setStateFileHandlers = genericErrorsHandler $ do
             traverse_
               ( \file -> runAff_ genericErrorsHandlerEither do
                   text <- readFileText file
-                  liftEffect (HTA.setValue text textarea)
+                  -- a slow read must not overwrite a newer choice, or refill the box after the dialog was reset
+                  liftEffect do
+                    stillChosen <- (_ >>= item 0) <$> HI.files input
+                    when (maybe false (sameFile file) stillChosen) (HTA.setValue text textarea)
               )
               (files >>= item 0)
         )

@@ -21,3 +21,13 @@ export const readFileTextImpl = function (file) {
     return file.text();
   };
 };
+
+// The same chosen file: the very object, or one with the same identity fields.
+export const sameFile = function (a) {
+  return function (b) {
+    return (
+      a === b ||
+      (a.name === b.name && a.size === b.size && a.lastModified === b.lastModified)
+    );
+  };
+};
