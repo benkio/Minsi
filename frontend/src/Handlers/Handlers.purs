@@ -6,6 +6,7 @@ import Handlers.Buttons.ApplyButtonHandler (setApplyButtonHandler)
 import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (setClipboardOutputModalCopyClipboardButtonHandler)
 import Handlers.Global.ConfirmationOnClosing (setConfirmationOnClosing)
 import Handlers.Buttons.CopyTranscriptButtonHandler (setCopyTranscriptButtonHandler)
+import Handlers.Inputs.ApplyAvailability (setApplyAvailabilityHandlers)
 import Handlers.Inputs.CutRangeHandler (setCutRangeHandlers)
 import Handlers.Buttons.DownloadAllButtonHandler (setDownloadAllButtonHandler)
 import Handlers.Buttons.DownloadFullButtonHandler (setDownloadFullButtonHandler)
@@ -48,6 +49,7 @@ setupEventHandlers = do
   setSubtitleTimeButtonsHandlers
   setVideoSourceHandler
   setInputSourceHandler
+  setApplyAvailabilityHandlers
   setDownloadFullButtonHandler
   setDownloadAllButtonHandler
   setCopyTranscriptButtonHandler

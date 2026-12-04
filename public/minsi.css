@@ -124,3 +124,71 @@ body {
     animation-duration: 2s;
   }
 }
+
+/* Layout: on small screens the order is source (1-2) -> form (3) -> results,
+   so the times are set after the video has been seen. From lg the form is a sticky left column. */
+.main-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "source"
+    "form"
+    "results";
+  gap: 1.5rem;
+}
+
+.area-source { grid-area: source; }
+.area-form { grid-area: form; }
+.area-results { grid-area: results; }
+
+@media (min-width: 992px) {
+  .main-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    grid-template-areas:
+      "form source"
+      "form results";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+}
+
+.step-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.text-center.step-title {
+  justify-content: center;
+}
+
+.step-badge {
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--bs-primary);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+/* One toolbar under the result: trim controls and output actions */
+.result-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.result-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

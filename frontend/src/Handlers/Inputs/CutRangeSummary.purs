@@ -10,6 +10,7 @@ import Data.Maybe (Maybe)
 import Data.Tuple (Tuple(..))
 import Data.Number (isNaN)
 import Dom.Window (getDocument)
+import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Effect (Effect)
 import Validations.ClipValidation (isValidRange, minRangeGapMs)
 import Web.DOM.Element (classList, toNode)
@@ -24,6 +25,7 @@ refreshCutRangeSummary :: Effect Unit
 refreshCutRangeSummary = do
   doc <- getDocument
   loadInputs doc >>= traverse_ (renderInputs doc)
+  refreshApplyAvailability
 
 renderInputs :: NonElementParentNode -> Tuple HI.HTMLInputElement HI.HTMLInputElement -> Effect Unit
 renderInputs doc (Tuple startInput endInput) = do
