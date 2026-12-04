@@ -5,6 +5,9 @@ import Effect (Effect)
 
 foreign import showToast :: String -> Boolean -> String -> Effect Unit
 
+-- | Success toast with an action button (message, button label, action), e.g. "Undo".
+foreign import showActionToast :: String -> String -> Effect Unit -> Effect Unit
+
 -- | Auto-hiding success toast.
 showSuccessToast :: String -> Effect Unit
 showSuccessToast msg = showToast "success" false msg

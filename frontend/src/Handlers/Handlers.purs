@@ -10,6 +10,7 @@ import Handlers.Inputs.ApplyAvailability (setApplyAvailabilityHandlers)
 import Handlers.Inputs.CutRangeHandler (setCutRangeHandlers)
 import Handlers.Buttons.DownloadAllButtonHandler (setDownloadAllButtonHandler)
 import Handlers.Buttons.DownloadFullButtonHandler (setDownloadFullButtonHandler)
+import Handlers.Buttons.StateFileHandlers (setStateFileHandlers)
 import Handlers.Buttons.ExportStateButtonHandler (setExportStateButtonHandler)
 import Handlers.Buttons.ImportStateButtonHandler (setImportStateButtonHandler)
 import Handlers.Buttons.ImportStateModalImportButtonHandler (setImportStateModalImportButtonHandler)
@@ -29,6 +30,7 @@ import Handlers.Subtitles.SubtitleRangeValidationHandler (setSubtitleRangeValida
 import Handlers.Subtitles.SubtitleRowEnhancements (setSubtitleRowEnhancementHandlers)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (setSortSubtitlesButtonHandler)
 import Handlers.Subtitles.SubtitleTimeButtonsHandler (setSubtitleTimeButtonsHandlers)
+import Handlers.Inputs.RecentArtists (setRecentArtistsHandler)
 import Handlers.Inputs.TextInputValidationHandler (setTextInputValidationHandlers)
 import Prelude
 
@@ -60,6 +62,8 @@ setupEventHandlers = do
   setExportStateButtonHandler
   setImportStateButtonHandler
   setImportStateModalImportButtonHandler
+  setStateFileHandlers
   setResetButtonHandler
   setTextInputValidationHandlers
+  setRecentArtistsHandler
   setConfirmationOnClosing

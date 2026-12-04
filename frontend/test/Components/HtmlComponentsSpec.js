@@ -14,7 +14,8 @@ export const loadIndexHtmlIntoDom = function () {
     );
   }
   const html = fs.readFileSync(htmlPath, "utf8");
-  const dom = new JSDOM(html);
+  // a real origin, so that localStorage is available to the code under test
+  const dom = new JSDOM(html, { url: "http://localhost/" });
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
 };

@@ -2,7 +2,7 @@ module Handlers.Buttons.CopyTranscriptButtonHandler where
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _copyTranscriptButton, _filename)
-import Components.HtmlIdAndClasses (clipboardOutputModalId, copyTranscriptButtonId)
+import Components.HtmlIdAndClasses (clipboardOutputModalId, copyTranscriptButtonId, downloadFilenameAttribute)
 import Components.Modal (showModal)
 import Conversion.OutputFilename (normalizeOutputFilename)
 import Data.Lens (view)
@@ -20,7 +20,7 @@ import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (State(..))
 import Model.State.ValidatedState (getValidatedState)
 import Prelude
-import Web.DOM.Element (toEventTarget)
+import Web.DOM.Element (setAttribute, toEventTarget)
 import Web.DOM.Node (setTextContent)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -69,6 +69,7 @@ copyTranscriptFromBackendAff requestedFilename = do
     components <- loadComponents
     let clipboardContentEl = view _clipboardOutputModalContent components
     setTextContent markdown (HP.toNode clipboardContentEl)
+    setAttribute downloadFilenameAttribute (requestedFilename <> ".md") (HP.toElement clipboardContentEl)
     showModal clipboardOutputModalId (Just 5000)
 
 -- | Reads only the output filename input, so unrelated invalid fields cannot abort the copy.

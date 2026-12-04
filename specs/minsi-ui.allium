@@ -572,6 +572,14 @@ rule AddSubtitleRow {
 rule RemoveSubtitleRow {
     when: RemoveSubtitleRow(user, row)
     ensures: not exists row
+
+    @guidance
+        -- Both the button and the "-" shortcut show an "Undo" toast for a
+        -- few seconds; undoing puts the same row back in its place.
+        -- Separately from the rules, the page remembers the last-used web
+        -- URL and settings (not subtitle rows or local files) in the
+        -- browser and restores them on load, and remembers recently used
+        -- artists for the artist suggestions.
 }
 
 rule RemoveTopSubtitleRow {

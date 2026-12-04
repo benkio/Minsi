@@ -30,6 +30,10 @@ cutEndClockId = "cutEndClock"
 autoEndAttribute :: String
 autoEndAttribute = "data-auto-end"
 
+-- | Set on Start when a saved draft filled the form: the next loaded video must not reset it.
+draftRestoredAttribute :: String
+draftRestoredAttribute = "data-draft-restored"
+
 cutRangeSummaryId :: String
 cutRangeSummaryId = "cutRangeSummary"
 
@@ -212,3 +216,13 @@ subtitleOverlayTopId = "subtitleOverlayTop"
 
 subtitleOverlayBottomId :: String
 subtitleOverlayBottomId = "subtitleOverlayBottom"
+
+clipboardOutputModalDownloadButtonId :: String
+clipboardOutputModalDownloadButtonId = "clipboardOutputModalDownloadButton"
+
+importStateModalFileId :: String
+importStateModalFileId = "importStateModalFile"
+
+-- | Set on the clipboard dialog's content by whoever opens it: the name of the file "Download file" saves.
+downloadFilenameAttribute :: String
+downloadFilenameAttribute = "data-download-filename"
