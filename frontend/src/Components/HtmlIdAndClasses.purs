@@ -204,3 +204,11 @@ minsiBlockingModalId = "minsiBlockingModal"
 minsiBlockingModalBodyId :: String
 minsiBlockingModalBodyId = "minsiBlockingModalBody"
 
+subtitleOverlayId :: String
+subtitleOverlayId = "subtitleOverlay"
+
+subtitleOverlayTopId :: String
+subtitleOverlayTopId = "subtitleOverlayTop"
+
+subtitleOverlayBottomId :: String
+subtitleOverlayBottomId = "subtitleOverlayBottom"

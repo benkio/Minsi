@@ -16,6 +16,7 @@ import Effect.Exception (try)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (addRemoveSubtitleListenerToRow)
+import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Web.DOM.Element (fromNode, toEventTarget)
 import Web.DOM.Node (appendChild, deepClone, insertBefore)
@@ -62,6 +63,7 @@ addNewRow subtitleTable subtitleRowTemplate = do
   clonedRow <- maybe (throwMinsiError (HTMLElementNotFound "subtitleRow")) pure (fromNode clonedRowNode >>= HTR.fromElement)
   appendChild clonedRowNode (HTS.toNode tbody)
   addRemoveSubtitleListenerToRow clonedRow
+  refreshSubtitleDecorations subtitleTable
   log "✅ Subtitle row added"
 
 cloneFirstRow :: HTR.HTMLTableRowElement -> HT.HTMLTableElement -> HTMLMediaElement -> Effect Unit
@@ -94,4 +96,5 @@ cloneFirstRow firstRow subtitleTable media = do
   insertBefore clonedRowNode (HTR.toNode firstRow) (HTS.toNode tbody)
   log "Add remove event listeren to new row"
   addRemoveSubtitleListenerToRow clonedRow
+  refreshSubtitleDecorations subtitleTable
   log "✅ Subtitle row cloned"

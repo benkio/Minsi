@@ -192,3 +192,124 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* Subtitle overlay on the result video (Video output only; see SubtitleRowEnhancements).
+   Measured against a real GIF render: size N is about N/330 of the frame height, and the text sits
+   about 3.5% of the height from the top/bottom edge. Padding uses cq units because percentage
+   padding would be relative to the width. */
+.subtitle-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 3.5cqh 3cqw;
+  pointer-events: none;
+  container-type: size;
+}
+
+.subtitle-overlay-top,
+.subtitle-overlay-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
+}
+
+.subtitle-overlay-line {
+  --sub-size: 36;
+  font-family: Impact, "Arial Narrow Bold", sans-serif;
+  font-size: calc(var(--sub-size) * 100cqh / 330);
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: #fff;
+  text-shadow: -0.04em -0.04em 0 #000, 0.04em -0.04em 0 #000, -0.04em 0.04em 0 #000, 0.04em 0.04em 0 #000;
+}
+
+.subtitle-overlay-line[data-size="24"] { --sub-size: 24; }
+.subtitle-overlay-line[data-size="48"] { --sub-size: 48; }
+.subtitle-overlay-line[data-color="ImpactBlack"] {
+  color: #000;
+  text-shadow: -0.04em -0.04em 0 #fff, 0.04em -0.04em 0 #fff, -0.04em 0.04em 0 #fff, 0.04em 0.04em 0 #fff;
+}
+.subtitle-overlay-line[data-color^="ArialBlack"] { font-family: "Arial Black", Arial, sans-serif; }
+.subtitle-overlay-line[data-color="ArialBlackYellow"] { color: #ffd400; }
+.subtitle-overlay-line[data-color="ArialBlackLightGreen"] { color: #2ecc71; }
+.subtitle-overlay-line[data-color="ArialBlackLightOrange"] { color: #f39c12; }
+
+/* Below md the six-column table becomes one card per subtitle: no horizontal scrolling */
+@media (max-width: 767.98px) {
+  #subtitleTable,
+  #subtitleTable tbody {
+    display: block;
+  }
+
+  #subtitleTable thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  #subtitleTable thead th {
+    width: auto !important;
+    border: 0;
+    padding: 0;
+  }
+
+  #subtitleTable thead .subtitle-col-label {
+    display: none;
+  }
+
+  #subtitleTable tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-bottom: 2px solid var(--bs-border-color);
+  }
+
+  #subtitleTable tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #subtitleTable tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.15rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  /* text, font/colour and the remove button take the full card width */
+  #subtitleTable tbody td:nth-child(3),
+  #subtitleTable tbody td:nth-child(4),
+  #subtitleTable tbody td:nth-child(7) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The character counter sits inside the text box, at its far right */
+.subtitle-text-wrap {
+  position: relative;
+}
+
+.subtitle-text-wrap textarea {
+  padding-right: 3.25rem;
+  resize: none;
+}
+
+.subtitle-char-counter {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.3rem;
+  font-size: 0.75rem;
+  line-height: 1;
+  pointer-events: none;
+}

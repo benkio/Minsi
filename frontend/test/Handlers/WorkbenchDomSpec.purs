@@ -8,19 +8,19 @@ import Prelude
 import Components.FormLock (isFormLocked, lockForm, unlockForm)
 import Components.HTMLTableElement (getFirstRow, getRows)
 import Components.HtmlComponents (HtmlInputs(..), HtmlVisualElements(..), loadComponents, localFileInputSourceValue, youtubeUrlInputSourceValue)
-import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _subtitleTable, _title, _uploadLocalFile, _youtubeUrl)
-import Components.HtmlIdAndClasses (autoEndAttribute, minsiLogId, subtitleTableId)
+import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _subtitleTable, _title, _uploadLocalFile, _videoSource, _youtubeUrl)
+import Components.HtmlIdAndClasses (autoEndAttribute, minsiLogId, subtitleOverlayBottomId, subtitleOverlayId, subtitleOverlayTopId, subtitleTableId)
 import Conversion.OutputFilename (normalizeOutputFilename)
 import Data.Either (Either(..))
 import Data.Lens (view)
-import Data.Maybe (Maybe(..), isJust)
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Number as Number
 import Data.Time.Duration (Milliseconds(..))
 import Data.Tuple (Tuple(..), fst)
 import Dom.HTMLDivElement (addClass, hasClass, removeClass)
 import Data.Traversable (traverse, traverse_)
 import Data.Array (zip)
-import Dom.HTMLTableRowElement (getStartInput, getTableCellValue)
+import Dom.HTMLTableRowElement (getStartInput, getTableCellValue, setTableCellValue)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Exception (message, name, try)
@@ -31,6 +31,11 @@ import Handlers.Inputs.LoopbackSpeedHandler (loopbackSpeedListener)
 import Handlers.Inputs.ReverseLoopHandler (reverseLoopListener)
 import Handlers.Inputs.ShiftVideoSyncHandler (shiftVideoSyncListener)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (sortSubtitlesButtonEventListener)
+import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
+import Dom.Window (getDocument)
+import Web.DOM.HTMLCollection as HC
+import Web.DOM.NonElementParentNode (getElementById)
+import Web.DOM.ParentNode (children)
 import Handlers.Inputs.TextInputValidationHandler (artistChangeListener, outputFilenameChangeListener, titleChangeListener)
 import Handlers.ResultMedia.CutButtonsHandlers (setResultCutStartButtonEvL)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
@@ -40,7 +45,7 @@ import Model.State.ValidatedState (getValidatedState)
 import Test.Components.HtmlComponentsSpec (loadIndexHtmlIntoDom)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
-import Web.DOM.Element (getAttribute, setAttribute)
+import Web.DOM.Element (getAttribute, setAttribute, toParentNode)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.HTMLInputElement as HI
 import Web.HTML.HTMLSelectElement as HS
@@ -90,6 +95,23 @@ topRowValue key = do
   components <- loadComponents
   row <- getFirstRow (view _subtitleTable components)
   Number.fromString <$> getTableCellValue key row
+
+-- | The `data-color` of each line drawn in one half (top/bottom) of the subtitle overlay.
+overlayLines :: String -> Effect (Array String)
+overlayLines containerId = do
+  doc <- getDocument
+  getElementById containerId doc >>= case _ of
+    Nothing -> pure [ "<container missing>" ]
+    Just el -> do
+      kids <- children (toParentNode el) >>= HC.toArray
+      traverse (\k -> fromMaybe "" <$> getAttribute "data-color" k) kids
+
+overlayHidden :: Effect Boolean
+overlayHidden = do
+  doc <- getDocument
+  getElementById subtitleOverlayId doc >>= case _ of
+    Nothing -> pure false
+    Just el -> Element.classList el >>= \l -> DOMTokenList.contains l "d-none"
 
 -- | Fill the form with a valid web-source request.
 fillValidForm :: String -> Effect Unit
@@ -306,6 +328,43 @@ spec = do
       makeEvent "click" >>= setResultCutStartButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
       HI.value (view _cutStart c) >>= (_ `shouldEqual` "10000")
       uploadFlag >>= (_ `shouldEqual` true)
+
+  describe "subtitle overlay on the result video" do
+    it "follows the row's position and font, and is only drawn for the Video output" $ liftEffect do
+      freshPage
+      press "="
+      c <- loadComponents
+      let table = view _subtitleTable c
+      row <- getFirstRow table
+      setTableCellValue "Content" "hello" row
+      setTableCellValue "Position" "Top" row
+      setTableCellValue "FontColor" "ArialBlackYellow" row
+      HS.setValue "mp4" (view _videoSource c)
+      refreshSubtitleDecorations table
+      overlayLines subtitleOverlayTopId >>= (_ `shouldEqual` [ "ArialBlackYellow" ])
+      overlayLines subtitleOverlayBottomId >>= (_ `shouldEqual` [])
+      overlayHidden >>= (_ `shouldEqual` false)
+      -- changing the position moves the line, changing the font restyles it
+      setTableCellValue "Position" "Bottom" row
+      setTableCellValue "FontColor" "ImpactBlack" row
+      refreshSubtitleDecorations table
+      overlayLines subtitleOverlayTopId >>= (_ `shouldEqual` [])
+      overlayLines subtitleOverlayBottomId >>= (_ `shouldEqual` [ "ImpactBlack" ])
+      -- GIF has the subtitles burned in and MP3 has no picture: no overlay
+      traverse_
+        ( \format -> do
+            HS.setValue format (view _videoSource c)
+            refreshSubtitleDecorations table
+            overlayLines subtitleOverlayBottomId >>= (_ `shouldEqual` [])
+            overlayHidden >>= (_ `shouldEqual` true)
+        )
+        [ "gif", "mp3" ]
+      -- back to Video: a row outside its time range (and not being edited) is not drawn
+      HS.setValue "mp4" (view _videoSource c)
+      setTableCellValue "Start" "5000" row
+      setTableCellValue "End" "6000" row
+      refreshSubtitleDecorations table
+      overlayLines subtitleOverlayBottomId >>= (_ `shouldEqual` [])
 
   describe "form read used by Apply, Copy Transcript and downloads" do
     -- obligation: rule-success.CopyTranscript
