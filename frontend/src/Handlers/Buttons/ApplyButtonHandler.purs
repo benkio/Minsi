@@ -32,6 +32,7 @@ import Endpoints.StatusPolling (waitForStatus)
 import Endpoints.Timeout (uploadTimeout, withTimeout)
 import Endpoints.Upload (callUpload)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorHandlerLogic)
+import Handlers.Inputs.ApplyAvailability (setApplyBusy)
 import Handlers.ResultMedia.MediaSrc (setResultMediaSrc)
 import Handlers.Subtitles.SubtitleMaxValues (setSubtitleTableMaxValues)
 import MinsiErrors (MinsiError(..), throwMinsiError)
@@ -56,6 +57,17 @@ setApplyButtonHandler = genericErrorsHandler $ do
 
 applyButtonEventListener :: Event -> Effect Unit
 applyButtonEventListener _ = genericErrorsHandler $ do
+  -- Ctrl/⌘ + Enter reaches here too, so honour the disabled state (no source yet / run in progress).
+  disabled <- applyDisabled
+  unless disabled applyRun
+
+applyDisabled :: Effect Boolean
+applyDisabled = do
+  components <- loadComponents
+  HB.disabled (view _applyButton components)
+
+applyRun :: Effect Unit
+applyRun = genericErrorsHandler $ do
   -- Same shared validation the service runs, so its rejections surface as a standard error here.
   stateComponents <- getValidatedState applyId
   let state = fst stateComponents
@@ -63,6 +75,7 @@ applyButtonEventListener _ = genericErrorsHandler $ do
   let uploadLocalFileInput = view _uploadLocalFile components
   let pageTitle = view _pageTitle components
   lockForm
+  setApplyBusy true
   showModal loadingModalId Nothing
   setWIPTitle pageTitle
   runAff_
@@ -143,3 +156,4 @@ finallyHandlersError =
       log "[ApplyButtonHandler] Hide loading modal"
       hideModal loadingModalId
       unlockForm
+      setApplyBusy false

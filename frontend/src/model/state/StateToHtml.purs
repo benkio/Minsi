@@ -1,6 +1,7 @@
 module Model.State.StateToHtml where
 
 import Prelude
+import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 
 import Components.HTMLTableElement (setRows)
@@ -33,6 +34,7 @@ loadCurrentState (State s) = do
   applyCutVideoToHtml s.cutVideo inputs
   applySourceToHtml s.source inputs
   clearChosenLocalFile inputs
+  refreshApplyAvailability
   -- The "upload local file" flag is deliberately left as it is on import.
   applyFilenameToHtml s.filename inputs
   applyReverseLoopToHtml s.reverseLoop inputs

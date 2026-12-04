@@ -54,6 +54,9 @@ resultPreviewId = "resultPreviewId"
 applyId :: String
 applyId = "applyButton"
 
+applySummaryId :: String
+applySummaryId = "applySummary"
+
 addSubtitleId :: String
 addSubtitleId = "addSubtitleButton"
 

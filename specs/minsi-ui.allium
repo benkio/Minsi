@@ -436,6 +436,11 @@ rule ApplyStarted {
         -- non-closable and has no timer of its own: it stays until the run
         -- reaches succeeded or failed (including the status polling timeout).
         -- Ctrl/Cmd+Enter triggers Apply from anywhere on the page.
+        -- The Apply button is disabled until there is a source (a non-empty
+        -- video URL or a chosen local file), and while a run is in progress,
+        -- where it reads "Processing…"; Ctrl/Cmd+Enter does nothing while it
+        -- is disabled. With a source and a valid range a summary line under
+        -- the button shows the clip, e.g. "Clip 0:12 → 0:19 · MP4".
 }
 
 rule ApplyUploadConfirmed {
