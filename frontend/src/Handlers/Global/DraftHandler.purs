@@ -125,20 +125,23 @@ restoreDraft = do
         markers = [ cutStartInput, cutEndInput ]
       for_ markers \input -> setAttribute draftRestoredAttribute draft.url (HI.toElement input)
       launchAff_ do
-        waitForYoutubeApi 60
+        apiReady <- waitForYoutubeApi 60
         liftEffect do
           -- the user may have chosen another source or URL while waiting for the API
           mode <- HS.value (view _inputSource components)
           current <- HI.value urlInput
-          if mode == youtubeUrlInputSourceValue && current == draft.url then
+          if apiReady && mode == youtubeUrlInputSourceValue && current == draft.url then
             dispatchBubbling "change" (toEventTarget (HI.toElement urlInput))
           else
             for_ markers \input -> removeAttribute draftRestoredAttribute (HI.toElement input)
     void $ try (showSuccessToast "Restored your last session")
   where
-  waitForYoutubeApi :: Int -> Aff Unit
+  -- whether the YouTube API became ready within the attempts
+  waitForYoutubeApi :: Int -> Aff Boolean
   waitForYoutubeApi attemptsLeft = do
     ready <- liftEffect youtubeApiReady
-    when (not ready && attemptsLeft > 0) do
+    if ready then pure true
+    else if attemptsLeft <= 0 then pure false
+    else do
       delay (Milliseconds 250.0)
       waitForYoutubeApi (attemptsLeft - 1)
