@@ -194,14 +194,16 @@ body {
 }
 
 /* Subtitle overlay on the result video (Video output only; see SubtitleRowEnhancements).
-   Sizes are the burn-in pixel sizes scaled against a 720 px high frame: an approximation. */
+   Measured against a real GIF render: size N is about N/330 of the frame height, and the text sits
+   about 3.5% of the height from the top/bottom edge. Padding uses cq units because percentage
+   padding would be relative to the width. */
 .subtitle-overlay {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 2% 4% 12%;
+  padding: 3.5cqh 3cqw;
   pointer-events: none;
   container-type: size;
 }
@@ -217,7 +219,7 @@ body {
 .subtitle-overlay-line {
   --sub-size: 36;
   font-family: Impact, "Arial Narrow Bold", sans-serif;
-  font-size: calc(var(--sub-size) * 100cqh / 720);
+  font-size: calc(var(--sub-size) * 100cqh / 330);
   line-height: 1.1;
   text-align: center;
   text-transform: uppercase;
@@ -233,9 +235,9 @@ body {
   text-shadow: -0.04em -0.04em 0 #fff, 0.04em -0.04em 0 #fff, -0.04em 0.04em 0 #fff, 0.04em 0.04em 0 #fff;
 }
 .subtitle-overlay-line[data-color^="ArialBlack"] { font-family: "Arial Black", Arial, sans-serif; }
-.subtitle-overlay-line[data-color="ArialBlackYellow"] { color: #ffeb3b; }
-.subtitle-overlay-line[data-color="ArialBlackLightGreen"] { color: #90ee90; }
-.subtitle-overlay-line[data-color="ArialBlackLightOrange"] { color: #ffb347; }
+.subtitle-overlay-line[data-color="ArialBlackYellow"] { color: #ffd400; }
+.subtitle-overlay-line[data-color="ArialBlackLightGreen"] { color: #2ecc71; }
+.subtitle-overlay-line[data-color="ArialBlackLightOrange"] { color: #f39c12; }
 
 /* Below md the six-column table becomes one card per subtitle: no horizontal scrolling */
 @media (max-width: 767.98px) {
