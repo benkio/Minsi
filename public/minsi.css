@@ -313,3 +313,16 @@ body {
   line-height: 1;
   pointer-events: none;
 }
+
+/* Start/End of a subtitle row: room for at least seven digits next to the "set to current" button.
+   The spinner arrows are hidden: they take width and cover the last digits (arrow keys still step). */
+#subtitleTable input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+#subtitleTable input[type="number"]::-webkit-inner-spin-button,
+#subtitleTable input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
