@@ -18,8 +18,8 @@ spec :: Spec Unit
 spec = do
   describe "config defaults (minsi.allium)" do
     -- obligation: config-default.current_version
-    it "config-default.current_version is 4.5" $
-      currentVersion `shouldEqual` "4.5"
+    it "config-default.current_version is 4.6" $
+      currentVersion `shouldEqual` "4.6"
 
     -- obligation: config-default.min_range_gap_ms
     it "config-default.min_range_gap_ms is 100" $
