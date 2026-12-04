@@ -193,46 +193,49 @@ body {
   gap: 0.5rem;
 }
 
-/* Subtitle editor: live preview of font, colour, size and position */
-.subtitle-preview {
+/* Subtitle overlay on the result video (Video output only; see SubtitleRowEnhancements).
+   Sizes are the burn-in pixel sizes scaled against a 720 px high frame: an approximation. */
+.subtitle-overlay {
+  position: absolute;
+  inset: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  max-width: 11rem;
-  margin: 0.25rem auto 0;
-  padding: 0.25rem;
-  overflow: hidden;
-  border-radius: 0.25rem;
-  background: #222;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2% 4% 12%;
+  pointer-events: none;
+  container-type: size;
 }
 
-.subtitle-preview-text {
+.subtitle-overlay-top,
+.subtitle-overlay-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
+}
+
+.subtitle-overlay-line {
+  --sub-size: 36;
   font-family: Impact, "Arial Narrow Bold", sans-serif;
-  font-size: 0.7rem;
+  font-size: calc(var(--sub-size) * 100cqh / 720);
   line-height: 1.1;
   text-align: center;
   text-transform: uppercase;
   overflow-wrap: anywhere;
   color: #fff;
-  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  text-shadow: -0.04em -0.04em 0 #000, 0.04em -0.04em 0 #000, -0.04em 0.04em 0 #000, 0.04em 0.04em 0 #000;
 }
 
-/* The preview follows the row's selects (no script needed: option values are matched with :has) */
-tr:has(option[value="ImpactBlack"]:checked) .subtitle-preview-text {
+.subtitle-overlay-line[data-size="24"] { --sub-size: 24; }
+.subtitle-overlay-line[data-size="48"] { --sub-size: 48; }
+.subtitle-overlay-line[data-color="ImpactBlack"] {
   color: #000;
-  text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff;
+  text-shadow: -0.04em -0.04em 0 #fff, 0.04em -0.04em 0 #fff, -0.04em 0.04em 0 #fff, 0.04em 0.04em 0 #fff;
 }
-tr:has(option[value^="ArialBlack"]:checked) .subtitle-preview-text {
-  font-family: "Arial Black", Arial, sans-serif;
-}
-tr:has(option[value="ArialBlackYellow"]:checked) .subtitle-preview-text { color: #ffeb3b; }
-tr:has(option[value="ArialBlackLightGreen"]:checked) .subtitle-preview-text { color: #90ee90; }
-tr:has(option[value="ArialBlackLightOrange"]:checked) .subtitle-preview-text { color: #ffb347; }
-tr:has(option[value="24"]:checked) .subtitle-preview-text { font-size: 0.5rem; }
-tr:has(option[value="48"]:checked) .subtitle-preview-text { font-size: 0.9rem; }
-tr:has(option[value="Top"]:checked) .subtitle-preview { align-items: flex-start; }
+.subtitle-overlay-line[data-color^="ArialBlack"] { font-family: "Arial Black", Arial, sans-serif; }
+.subtitle-overlay-line[data-color="ArialBlackYellow"] { color: #ffeb3b; }
+.subtitle-overlay-line[data-color="ArialBlackLightGreen"] { color: #90ee90; }
+.subtitle-overlay-line[data-color="ArialBlackLightOrange"] { color: #ffb347; }
 
 /* Below md the six-column table becomes one card per subtitle: no horizontal scrolling */
 @media (max-width: 767.98px) {

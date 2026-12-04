@@ -473,13 +473,17 @@
             class="card shadow-sm sticky-result-video d-none"
             id="videoRowId"
           >
-            <div class="card-body p-0">
+            <div class="card-body p-0 position-relative">
               <video
                 id="resultVideo"
                 class="w-100 bg-dark result-video"
                 controls
               ></video>
               <audio id="resultAudio" class="w-100 d-none" controls></audio>
+              <div id="subtitleOverlay" class="subtitle-overlay d-none" aria-hidden="true">
+                <div id="subtitleOverlayTop" class="subtitle-overlay-top"></div>
+                <div id="subtitleOverlayBottom" class="subtitle-overlay-bottom"></div>
+              </div>
             </div>
             <p class="text-muted small text-center mb-1 mt-2 px-3">
               Press <kbd>?</kbd> for keyboard shortcuts
@@ -614,7 +618,6 @@
             maxlength="30"
           ></textarea>
           <div class="small text-end"><span class="subtitle-char-counter text-muted" aria-live="off">0/30</span></div>
-          <div class="subtitle-preview" aria-hidden="true"><span class="subtitle-preview-text"></span></div>
         </td>
         <td data-label="Font &amp; Color">
           <select class="form-select form-select-sm">
