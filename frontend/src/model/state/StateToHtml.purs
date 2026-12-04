@@ -3,6 +3,7 @@ module Model.State.StateToHtml where
 import Prelude
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
+import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
 
 import Components.HTMLTableElement (setRows)
 import Dom.HTMLTableRowElement (setTableCellValue)
@@ -96,6 +97,7 @@ applySubtitlesToHtml subtitles (HtmlInputs { subtitleTable, subtitleRow }) = do
   newRows <- traverse (cloneAndFillSubtitleRow subtitleTemplateRow) subtitles
   setRows newRows subtitleTable
   traverse_ addRemoveSubtitleListenerToRow newRows
+  refreshSubtitleDecorations subtitleTable
 
 millisecondsInputString :: Milliseconds -> String
 millisecondsInputString (Milliseconds n) = show $ floor n

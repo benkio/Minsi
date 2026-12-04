@@ -528,6 +528,7 @@
                         id="setSubtitleStartButton"
                         type="button"
                         class="btn btn-sm btn-outline-primary"
+                        title="Set the top row's Start to the current position"
                       >
                         Start
                       </button>
@@ -537,14 +538,15 @@
                         id="setSubtitleEndButton"
                         type="button"
                         class="btn btn-sm btn-outline-primary"
+                        title="Set the top row's End to the current position"
                       >
                         End
                       </button>
                     </th>
-                    <th>Value (Max 30 chars)</th>
-                    <th style="width: 7em">Font & Color</th>
-                    <th style="width: 5em">Size</th>
-                    <th style="width: 7em">Position</th>
+                    <th class="subtitle-col-label">Text (max 30 chars)</th>
+                    <th style="width: 7em" class="subtitle-col-label">Font &amp; Color</th>
+                    <th style="width: 5em" class="subtitle-col-label">Size</th>
+                    <th style="width: 7em" class="subtitle-col-label">Position</th>
                     <th style="width: 1em" class="text-center">
                       <div class="d-flex justify-content-center gap-1">
                         <button
@@ -579,34 +581,42 @@
 
     <template id="subtitleRow">
       <tr>
-        <td>
-          <input
-            type="number"
-            value="0"
-            step="50"
-            class="form-control form-control-sm"
-            inputmode="numeric"
-            required
-          />
+        <td data-label="Start (ms)">
+          <div class="input-group input-group-sm">
+            <input
+              type="number"
+              value="0"
+              step="50"
+              class="form-control form-control-sm"
+              inputmode="numeric"
+              required
+            />
+            <button type="button" class="btn btn-outline-secondary setSubtitleRowStartButton" title="Set Start to the current position of the result" aria-label="Set Start to the current position">⏱</button>
+          </div>
         </td>
-        <td>
-          <input
-            type="number"
-            value="101"
-            step="50"
-            class="form-control form-control-sm"
-            inputmode="numeric"
-            required
-          />
+        <td data-label="End (ms)">
+          <div class="input-group input-group-sm">
+            <input
+              type="number"
+              value="101"
+              step="50"
+              class="form-control form-control-sm"
+              inputmode="numeric"
+              required
+            />
+            <button type="button" class="btn btn-outline-secondary setSubtitleRowEndButton" title="Set End to the current position of the result" aria-label="Set End to the current position">⏱</button>
+          </div>
         </td>
-        <td>
+        <td data-label="Text">
           <textarea
             class="form-control form-control-sm"
             rows="1"
             maxlength="30"
           ></textarea>
+          <div class="small text-end"><span class="subtitle-char-counter text-muted" aria-live="off">0/30</span></div>
+          <div class="subtitle-preview" aria-hidden="true"><span class="subtitle-preview-text"></span></div>
         </td>
-        <td>
+        <td data-label="Font &amp; Color">
           <select class="form-select form-select-sm">
             <optgroup label="Impact">
               <option value="ImpactWhite" selected>White</option>
@@ -619,17 +629,17 @@
             </optgroup>
           </select>
         </td>
-        <td>
+        <td data-label="Size">
           <select class="form-select form-select-sm">
-            <option>24</option>
-            <option selected>36</option>
-            <option>48</option>
+            <option value="24">24</option>
+            <option value="36" selected>36</option>
+            <option value="48">48</option>
           </select>
         </td>
-        <td>
+        <td data-label="Position">
           <select class="form-select form-select-sm">
-            <option>Top</option>
-            <option selected>Bottom</option>
+            <option value="Top">Top</option>
+            <option value="Bottom" selected>Bottom</option>
           </select>
         </td>
         <td class="text-center">

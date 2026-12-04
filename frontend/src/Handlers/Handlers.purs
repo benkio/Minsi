@@ -26,6 +26,7 @@ import Handlers.Inputs.ShiftVideoSyncHandler (setShiftVideoSyncHandler)
 import Handlers.Subtitles.AddSubtitleButtonHandler (setAddSubtitleButtonHandler)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (setRemoveSubtitleButtonHandler)
 import Handlers.Subtitles.SubtitleRangeValidationHandler (setSubtitleRangeValidationHandler)
+import Handlers.Subtitles.SubtitleRowEnhancements (setSubtitleRowEnhancementHandlers)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (setSortSubtitlesButtonHandler)
 import Handlers.Subtitles.SubtitleTimeButtonsHandler (setSubtitleTimeButtonsHandlers)
 import Handlers.Inputs.TextInputValidationHandler (setTextInputValidationHandlers)
@@ -47,6 +48,7 @@ setupEventHandlers = do
   setSortSubtitlesButtonHandler
   setRemoveSubtitleButtonHandler
   setSubtitleTimeButtonsHandlers
+  setSubtitleRowEnhancementHandlers
   setVideoSourceHandler
   setInputSourceHandler
   setApplyAvailabilityHandlers
