@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile)
-import Components.HtmlIdAndClasses (autoEndAttribute)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
 import Data.Lens (view)
 import Control.Monad.Loops (whileM_)
 import Data.Int (floor, toNumber)
@@ -57,7 +57,10 @@ initializeCutInputs startTime = launchAff_ $ do
       durationMs = durationSeconds * 1000.0
       startTimeMs = toNumber startTime * 1000.0
     HI.setMax (show (floor durationMs)) cutStart
-    HI.setValue (show (floor startTimeMs)) cutStart
+    restoredStart <- getAttribute draftRestoredAttribute (HI.toElement cutStart)
+    -- a Start restored from the saved draft is kept; any later video starts from its own start time
+    when (restoredStart == Nothing) (HI.setValue (show (floor startTimeMs)) cutStart)
+    removeAttribute draftRestoredAttribute (HI.toElement cutStart)
     HI.setMax (show (floor durationMs)) cutEnd
     replaceDefaultEnd durationMs cutEnd
     refreshCutRangeSummary

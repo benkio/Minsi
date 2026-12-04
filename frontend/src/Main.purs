@@ -7,6 +7,7 @@ import Effect.Aff (runAff_)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
+import Handlers.Global.DraftHandler (restoreDraft, setDraftHandlers)
 import Handlers.Handlers (setupEventHandlers)
 import Startup.StartupChecks (runStartupChecks)
 
@@ -19,3 +20,5 @@ program = do
   log "Setup Handlers 🏁"
   liftEffect setupEventHandlers
   log "Setup Handlers ✅"
+  liftEffect restoreDraft
+  liftEffect setDraftHandlers

@@ -911,6 +911,13 @@
             >
               Copy to clipboard
             </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary"
+              id="clipboardOutputModalDownloadButton"
+            >
+              Download file
+            </button>
           </div>
         </div>
       </div>
@@ -938,6 +945,17 @@
             ></button>
           </div>
           <div class="modal-body">
+            <div class="mb-3">
+              <label for="importStateModalFile" class="form-label small">
+                Load a JSON file (it fills the box below; check it, then import)
+              </label>
+              <input
+                type="file"
+                class="form-control form-control-sm"
+                id="importStateModalFile"
+                accept=".json,application/json"
+              />
+            </div>
             <label
               for="importStateModalTextarea"
               class="form-label visually-hidden"

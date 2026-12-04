@@ -19,7 +19,7 @@ import Data.Time.Duration (Milliseconds(..))
 import Data.Tuple (Tuple(..), fst)
 import Dom.HTMLDivElement (addClass, hasClass, removeClass)
 import Data.Traversable (traverse, traverse_)
-import Data.Array (zip)
+import Data.Array (length, zip)
 import Dom.HTMLTableRowElement (getStartInput, getTableCellValue, setTableCellValue)
 import Effect (Effect)
 import Effect.Class (liftEffect)
@@ -31,7 +31,13 @@ import Handlers.Inputs.LoopbackSpeedHandler (loopbackSpeedListener)
 import Handlers.Inputs.ReverseLoopHandler (reverseLoopListener)
 import Handlers.Inputs.ShiftVideoSyncHandler (shiftVideoSyncListener)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (sortSubtitlesButtonEventListener)
+import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow, restoreRow)
 import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
+import Components.HTMLTableElement (getTBody)
+import Handlers.Global.DraftHandler (restoreDraft, saveDraft)
+import Web.DOM.Node (nextSibling)
+import Web.HTML.HTMLTableRowElement as HTR
+import Web.HTML.HTMLTableSectionElement as HTS
 import Dom.Window (getDocument)
 import Web.DOM.HTMLCollection as HC
 import Web.DOM.NonElementParentNode (getElementById)
@@ -44,7 +50,7 @@ import Model.State.State (DurationRange(..), State(..))
 import Model.State.ValidatedState (getValidatedState)
 import Test.Components.HtmlComponentsSpec (loadIndexHtmlIntoDom)
 import Test.Spec (Spec, describe, it)
-import Test.Spec.Assertions (shouldEqual)
+import Test.Spec.Assertions (fail, shouldEqual)
 import Web.DOM.Element (getAttribute, setAttribute, toParentNode)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.HTMLInputElement as HI
@@ -328,6 +334,58 @@ spec = do
       makeEvent "click" >>= setResultCutStartButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
       HI.value (view _cutStart c) >>= (_ `shouldEqual` "10000")
       uploadFlag >>= (_ `shouldEqual` true)
+
+  describe "undo of a subtitle row removal" do
+    it "puts the removed row back where it was" $ liftEffect do
+      freshPage
+      press "="
+      press "="
+      c <- loadComponents
+      let table = view _subtitleTable c
+      rowsBefore <- getRows table
+      case rowsBefore of
+        [ top, second ] -> do
+          setTableCellValue "Start" "111" top
+          setTableCellValue "Start" "222" second
+          tbody <- getTBody table
+          next <- nextSibling (HTR.toNode top)
+          removeFirstSubtitleRow table
+          rows >>= (_ `shouldEqual` 1)
+          rowStarts >>= (_ `shouldEqual` [ Just 222.0 ])
+          restoreRow (HTR.toNode top) (HTS.toNode tbody) next
+          rows >>= (_ `shouldEqual` 2)
+          rowStarts >>= (_ `shouldEqual` [ Just 111.0, Just 222.0 ])
+          -- undoing twice does not duplicate the row
+          restoreRow (HTR.toNode top) (HTS.toNode tbody) next
+          rows >>= (_ `shouldEqual` 2)
+        other -> fail ("expected two rows, got " <> show (length other))
+
+  describe "saved draft" do
+    it "restores the saved fields after they were changed" $ liftEffect do
+      freshPage
+      c <- loadComponents
+      HI.setValue "pino_Saved" (view _filename c)
+      HI.setValue "Pino Scotto" (view _artist c)
+      HI.setValue "a title" (view _title c)
+      HI.setValue "1500" (view _cutStart c)
+      HI.setValue "4500" (view _cutEnd c)
+      HI.setValue "2" (view _loopbackSpeed c)
+      HI.setValue "-200" (view _shiftVideoSync c)
+      HI.setChecked true (view _reverseLoop c)
+      saveDraft
+      HI.setValue "other" (view _filename c)
+      HI.setValue "" (view _artist c)
+      HI.setValue "0" (view _cutStart c)
+      HI.setChecked false (view _reverseLoop c)
+      restoreDraft
+      HI.value (view _filename c) >>= (_ `shouldEqual` "pino_Saved")
+      HI.value (view _artist c) >>= (_ `shouldEqual` "Pino Scotto")
+      HI.value (view _title c) >>= (_ `shouldEqual` "a title")
+      HI.value (view _cutStart c) >>= (_ `shouldEqual` "1500")
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` "4500")
+      HI.value (view _loopbackSpeed c) >>= (_ `shouldEqual` "2")
+      HI.value (view _shiftVideoSync c) >>= (_ `shouldEqual` "-200")
+      HI.checked (view _reverseLoop c) >>= (_ `shouldEqual` true)
 
   describe "subtitle overlay on the result video" do
     it "follows the row's position and font, and is only drawn for the Video output" $ liftEffect do
