@@ -520,6 +520,29 @@
 
           <!-- Subtitles table (under result video, same column) -->
           <div class="mt-4 d-none" id="subtitlesRowId">
+            <div class="input-group input-group-sm mb-2" style="max-width: 22em">
+              <label class="input-group-text" for="shiftSubtitlesInput">Shift all (ms)</label>
+              <input
+                id="shiftSubtitlesInput"
+                type="number"
+                value="0"
+                step="50"
+                inputmode="numeric"
+                class="form-control"
+                aria-describedby="shiftSubtitlesHelp"
+              />
+              <button
+                id="shiftSubtitlesButton"
+                type="button"
+                class="btn btn-outline-primary"
+                title="Move every subtitle start and end by this many milliseconds (negative = earlier)"
+              >
+                Shift
+              </button>
+            </div>
+            <p id="shiftSubtitlesHelp" class="form-text mt-0 mb-2">
+              Moves every row by the same amount; negative = earlier. Rows stop at 0 and the clip end.
+            </p>
             <div class="table-responsive">
               <table
                 class="table table-bordered table-sm bg-white shadow-sm align-middle"

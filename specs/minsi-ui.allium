@@ -612,6 +612,35 @@ rule SortSubtitleRows {
         -- Latest start ends up at the top, matching where new rows are added.
 }
 
+rule ShiftSubtitles {
+    when: ShiftSubtitles(user, delta_ms)
+    let gap = core/config.min_range_gap_ms
+    let max = form.cut.length_ms
+    ensures:
+        for r in form.subtitle_rows:
+            if delta_ms < 0:
+                r.start_ms = max(0, r.start_ms + delta_ms)
+                r.end_ms = max(max(0, r.start_ms + delta_ms) + gap + 1, r.end_ms + delta_ms)
+            else:
+                r.end_ms = min(max, r.end_ms + delta_ms)
+                r.start_ms = min(min(max, r.end_ms + delta_ms) - gap - 1, r.start_ms + delta_ms)
+
+    @guidance
+        -- "Shift all (ms)" bar above the subtitle table: a signed number of
+        -- milliseconds and a Shift button, applied to every row at once to
+        -- fix subtitles that are out of sync with the voice. Rows keep a
+        -- valid span (start < end - gap). A row that reaches a wall shrinks
+        -- towards it while the other edge keeps moving, down to the minimal
+        -- span (0 to gap+1 on the left, max-gap-1 to max on the right, where
+        -- max is the clip length), and then stays put on further shifts in
+        -- that direction. Shifting back moves it again. A shift of 0, an
+        -- empty or non-numeric amount and an empty table change nothing.
+        -- Rows are edited in place (subtitle rows are not part of the
+        -- draft, and there is no undo for a shift: shifting by the opposite
+        -- amount reverses it unless a row was held at a wall). The subtitle
+        -- overlay is notified of each changed time like a manual edit.
+}
+
 rule SetTopSubtitleTime {
     when: SetTopSubtitleTime(user, which)
     let top = top_row(form.subtitle_rows)
@@ -881,6 +910,7 @@ surface Workbench {
         RemoveSubtitleRow(user, row)
         RemoveTopSubtitleRow(user)
         SortSubtitleRows(user)
+        ShiftSubtitles(user, delta_ms)
         SetTopSubtitleTime(user, which)
         TrimStartFromResult(user) when form.results_visible
         TrimEndFromResult(user) when form.results_visible
