@@ -29,6 +29,7 @@ import Handlers.Subtitles.RemoveSubtitleButtonHandler (setRemoveSubtitleButtonHa
 import Handlers.Subtitles.SubtitleRangeValidationHandler (setSubtitleRangeValidationHandler)
 import Handlers.Subtitles.SubtitleRowEnhancements (setSubtitleRowEnhancementHandlers)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (setSortSubtitlesButtonHandler)
+import Handlers.Subtitles.ShiftSubtitlesHandler (setShiftSubtitlesHandler)
 import Handlers.Subtitles.SubtitleTimeButtonsHandler (setSubtitleTimeButtonsHandlers)
 import Handlers.Inputs.RecentArtists (setRecentArtistsHandler)
 import Handlers.Inputs.TextInputValidationHandler (setTextInputValidationHandlers)
@@ -48,6 +49,7 @@ setupEventHandlers = do
   setAddSubtitleButtonHandler
   setSubtitleRangeValidationHandler
   setSortSubtitlesButtonHandler
+  setShiftSubtitlesHandler
   setRemoveSubtitleButtonHandler
   setSubtitleTimeButtonsHandlers
   setSubtitleRowEnhancementHandlers
