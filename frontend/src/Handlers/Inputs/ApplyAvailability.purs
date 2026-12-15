@@ -38,6 +38,13 @@ processingLabel = "Processing…"
 noSourceHint :: String
 noSourceHint = "Enter a video URL or choose a local file first"
 
+-- | Why Apply is disabled, shown under the button. In local-file mode the file is never
+-- | restored (after an import or a reload), so the user has to pick it again.
+disabledReason :: Boolean -> String
+disabledReason localMode =
+  if localMode then "Choose the local file again to enable Apply"
+  else "Enter a video URL to enable Apply"
+
 -- | Apply is only usable once there is a source to cut: a non-empty video URL, or a chosen
 -- | local file. It also shows what Apply will produce, e.g. `Clip 0:12 → 0:19 · MP4`.
 -- | While a run is in progress the button belongs to `setApplyBusy`, so this leaves it alone.
@@ -52,7 +59,8 @@ refreshApplyAvailability = do
       HB.setDisabled (not hasSource) button
       if hasSource then removeAttribute "title" (HB.toElement button)
       else setAttribute "title" noSourceHint (HB.toElement button)
-    summary <- if hasSource then summaryText doc else pure ""
+    localMode <- isLocalFileMode doc
+    summary <- if hasSource then summaryText doc else pure (disabledReason localMode)
     setText applySummaryId summary doc
 
 -- | Shows the inline "Processing…" state for the run, and restores the button afterwards.
@@ -69,12 +77,15 @@ setApplyBusy busy = do
 
 sourceAvailable :: NonElementParentNode -> Effect Boolean
 sourceAvailable doc = do
+  localMode <- isLocalFileMode doc
+  if localMode then localFileChosen doc else urlEntered doc
+
+isLocalFileMode :: NonElementParentNode -> Effect Boolean
+isLocalFileMode doc = do
   mSelect <- (_ >>= HS.fromElement) <$> getElementById inputSourceId doc
   case mSelect of
     Nothing -> pure false
-    Just select -> do
-      selected <- HS.value select
-      if selected == localFileInputSourceValue then localFileChosen doc else urlEntered doc
+    Just select -> (_ == localFileInputSourceValue) <$> HS.value select
 
 urlEntered :: NonElementParentNode -> Effect Boolean
 urlEntered doc = do
