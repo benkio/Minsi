@@ -441,6 +441,11 @@ rule ApplyStarted {
         -- where it reads "Processing…"; Ctrl/Cmd+Enter does nothing while it
         -- is disabled. With a source and a valid range a summary line under
         -- the button shows the clip, e.g. "Clip 0:12 → 0:19 · MP4".
+        -- While Apply is disabled for lack of a source, that same line
+        -- states why instead: in local-file mode "Choose the local file
+        -- again to enable Apply" (the case after an import, since the file
+        -- is never restored), in URL mode "Enter a video URL to enable
+        -- Apply". The reason disappears as soon as a source is provided.
 }
 
 rule ApplyUploadConfirmed {
