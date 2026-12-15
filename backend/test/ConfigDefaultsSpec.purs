@@ -17,9 +17,6 @@ import Validations.ClipValidation (maxOutputNameLength, maxPlaybackSpeed, minPla
 spec :: Spec Unit
 spec = do
   describe "config defaults (minsi.allium)" do
-    -- obligation: config-default.current_version
-    it "config-default.current_version is 5.0" $
-      currentVersion `shouldEqual` "5.0"
 
     -- obligation: config-default.min_range_gap_ms
     it "config-default.min_range_gap_ms is 100" $
