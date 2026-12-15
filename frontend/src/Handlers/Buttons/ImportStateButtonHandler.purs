@@ -16,7 +16,6 @@ import Web.DOM.NonElementParentNode (getElementById)
 import Web.HTML.HTMLInputElement as HI
 import Effect (Effect)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
-import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E

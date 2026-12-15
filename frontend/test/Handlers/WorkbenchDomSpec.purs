@@ -6,7 +6,7 @@ module Test.Handlers.WorkbenchDomSpec where
 import Prelude
 
 import Components.FormLock (isFormLocked, lockForm, unlockForm)
-import Components.HTMLTableElement (getFirstRow, getRows)
+import Components.HTMLTableElement (getFirstRow, getRows, getTBody)
 import Components.HtmlComponents (HtmlInputs(..), HtmlVisualElements(..), loadComponents, localFileInputSourceValue, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _subtitleTable, _title, _uploadLocalFile, _videoSource, _youtubeUrl)
 import Components.HtmlIdAndClasses (autoEndAttribute, minsiLogId, subtitleOverlayBottomId, subtitleOverlayId, subtitleOverlayTopId, subtitleTableId)
@@ -33,7 +33,6 @@ import Handlers.Inputs.ShiftVideoSyncHandler (shiftVideoSyncListener)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (sortSubtitlesButtonEventListener)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow, restoreRow)
 import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
-import Components.HTMLTableElement (getTBody)
 import Handlers.Global.DraftHandler (restoreDraft, saveDraft)
 import Web.DOM.Node (nextSibling)
 import Web.HTML.HTMLTableRowElement as HTR
