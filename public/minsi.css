@@ -326,3 +326,101 @@ body {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Touch devices and phone widths: 44px minimum targets (WCAG 2.5.5 / Apple HIG), and 16px form text
+   so iOS Safari does not zoom the page when a field is focused. */
+@media (pointer: coarse), (max-width: 991.98px) {
+  body .btn,
+  body .form-control,
+  body .form-select {
+    min-height: 44px;
+  }
+
+  body .btn {
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* keep full-width Bootstrap block buttons and dropdown triggers behaving as before */
+  body .btn.w-100,
+  body .d-grid > .btn {
+    display: flex;
+  }
+
+  body .form-control,
+  body .form-select,
+  body textarea.form-control {
+    font-size: 16px;
+  }
+
+  body .form-control-sm,
+  body .form-select-sm {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  body .btn-close {
+    width: 44px;
+    height: 44px;
+    background-size: 1em;
+    background-position: center;
+    box-sizing: border-box;
+  }
+
+  /* Checkboxes: a bigger box and a label that is part of the tap target.
+     Grid: box | label, with any helper text under the label. */
+  body .form-check {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.5rem;
+    align-items: center;
+    padding-left: 0;
+  }
+
+  body .form-check .form-check-input {
+    float: none;
+    margin: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  body .form-check .form-check-label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  body .form-check > :not(.form-check-input):not(.form-check-label) {
+    grid-column: 2;
+  }
+
+  body .advanced-options-toggle {
+    min-height: 44px;
+  }
+
+  body .dropdown-item {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  button,
+  .btn,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* Subtitle header and row buttons share one line: let the row wrap rather than overflow */
+  #subtitleTable thead th .d-flex {
+    flex-wrap: wrap;
+  }
+
+  /* The playback position next to the cut buttons gets its own line when it does not fit */
+  #playbackPositionYoutube {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
