@@ -47,7 +47,7 @@ The backend must be running (see [root README](../README.md)) so the app can cal
 
 ### Production
 
-After bundling, open **http://localhost:8080** (with the backend running). The backend serves `index.html`, `index.js`, and other files from `public/`.
+After bundling, open **http://localhost:8876** (with the backend running). The backend serves `index.html`, `index.js`, and other files from `public/`.
 
 ## Source layout
 

@@ -6,7 +6,7 @@ import Prelude
 
 import Command.Ffmpeg.Gif (makeGifTimeout)
 import Command.Ffmpeg.Mp3 (extractMp3Timeout)
-import Config (currentVersion)
+import Config (defaultPort, parsePort)
 import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds(..))
 import Model.State.SubtitleConstraints (maxSubtitleCharsPerLine)
@@ -45,3 +45,16 @@ spec = do
     -- obligation: config-default.gif_creation_time_limit
     it "config-default.gif_creation_time_limit is 60 seconds" $
       makeGifTimeout `shouldEqual` Just (Milliseconds 60000.0)
+
+  describe "server port (MINSI_PORT)" do
+    it "defaults to 8876" $
+      defaultPort `shouldEqual` 8876
+
+    it "uses the env value when it is a valid port" $
+      parsePort (Just "9000") `shouldEqual` 9000
+
+    it "falls back to the default when unset, malformed or out of range" do
+      parsePort Nothing `shouldEqual` 8876
+      parsePort (Just "abc") `shouldEqual` 8876
+      parsePort (Just "0") `shouldEqual` 8876
+      parsePort (Just "70000") `shouldEqual` 8876

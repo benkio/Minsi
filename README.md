@@ -79,7 +79,7 @@ You also need **Impact** and **Arial Black** fonts installed if you use subtitle
    spago build
    spago run
    ```
-   Server runs at **http://localhost:8080**.
+   Server runs at **http://localhost:8876**.
 
    Optional local punctuation restoration for transcript generation:
    ```bash
@@ -100,8 +100,8 @@ You also need **Impact** and **Arial Black** fonts installed if you use subtitle
    ```
 
 3. **Use the app**
-   - Open **http://localhost:8080** in your browser.
-  - See **[Instructions](http://localhost:8080/instructions.html)** for how to get video, MP3, GIF, and transcript outputs from a supported video URL.
+   - Open **http://localhost:8876** in your browser.
+  - See **[Instructions](http://localhost:8876/instructions.html)** for how to get video, MP3, GIF, and transcript outputs from a supported video URL.
 
 Output files are written to **`public/output/`** (e.g. `rphjb_Hello.mp4`, `rphjb_Hello.mp3`, `rphjb_HelloGif.mp4`, `rphjb_Hello.md`).
 The output filename must follow the format `prefix_Name`: 1–5 lowercase letters, an underscore, then a capitalized name with letters and numbers. The name must not end in `Gif`.
@@ -126,7 +126,7 @@ The Docker image is published on Docker Hub: [benkio/minsi](https://hub.docker.c
 docker pull benkio/minsi:latest
 ```
 
-#### 2a. Single Script - Port 8080 - With Cookies:
+#### 2a. Single Script - Port 8876 - With Cookies:
 
 Recommended one-command startup (no clone required):
 
@@ -150,7 +150,7 @@ Useful options:
 ./start-minsi.sh --browser firefox --browser chrome --output "$HOME/.config/minsi/cookies.txt"
 ./start-minsi.sh --strict-cookies
 ./start-minsi.sh --no-pull
-./start-minsi.sh --image benkio/minsi:latest --container minsi-app --port 8080
+./start-minsi.sh --image benkio/minsi:latest --container minsi-app --port 8876
 ```
 
 Notes:
@@ -159,27 +159,28 @@ Notes:
 - Minsi now tries `YTDLP_COOKIES_FILE` first, then no cookies, then browser-cookie extraction fallbacks.
 - The startup helper script is at [`./start-minsi.sh`](./start-minsi.sh).
 
-#### 2b. Manual - Port 8080 - No Cookies:
+#### 2b. Manual - Port 8876 - No Cookies:
 
 ```bash
-docker run -d --name minsi-app -p 8080:8080 benkio/minsi:latest
+docker run -d --name minsi-app -p 8876:8876 benkio/minsi:latest
 ```
 
 #### 3. Open the App
 
-Then open **http://localhost:8080** in your browser.
+Then open **http://localhost:8876** in your browser.
 
 The Docker image now includes the local punctuation restoration service used for transcript post-processing, so no extra sidecar container is required.
 
 The image is built for **linux/amd64**. On **ARM** (e.g. Apple Silicon) it runs via emulation. To avoid the platform warning, run with:
-`docker run --platform linux/amd64 -d --name minsi-app -p 8080:8080 benkio/minsi:latest`.
+`docker run --platform linux/amd64 -d --name minsi-app -p 8876:8876 benkio/minsi:latest`.
 
 Useful commands:
 
 - **See logs:** `docker logs -f minsi-app`
 - **Stop:** `docker stop minsi-app`
 - **Remove:** `docker rm minsi-app`
-- **Run on a different port:** `docker run -d --name minsi-app -p 3000:8080 benkio/minsi:latest` → open `http://localhost:3000`
+- **Run on a different port:** `docker run -d --name minsi-app -p 3000:8876 benkio/minsi:latest` → open `http://localhost:3000`
+- **Change the in-container port:** set `MINSI_PORT` (default `8876`), e.g. `docker run -d --name minsi-app -e MINSI_PORT=9000 -p 9000:9000 benkio/minsi:latest`
 
 Optional env overrides (container):
 - `MINSI_PUNCTUATION_SERVICE_URL` (default `http://127.0.0.1:8090/restore`)
@@ -203,7 +204,7 @@ Recreate the container so it uses the new image:
 ```bash
 docker stop minsi-app
 docker rm minsi-app
-docker run -d --name minsi-app -p 8080:8080 benkio/minsi:latest
+docker run -d --name minsi-app -p 8876:8876 benkio/minsi:latest
 ```
 
 ### Build the image locally (optional)

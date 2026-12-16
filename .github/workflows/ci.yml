@@ -125,13 +125,13 @@ jobs:
           tags: minsi:ci
           cache-from: type=gha
       - name: Run Docker container
-        run: docker run -d --name minsi -p 8080:8080 --network host minsi:ci
+        run: docker run -d --name minsi -p 8876:8876 --network host minsi:ci
       - name: Wait for server to be ready
         run: >
           echo "Waiting for server to become ready..."
 
           for i in $(seq 1 60); do
-            if curl -sf -o /dev/null -w "%{http_code}" http://localhost:8080/checkDependencies -X POST 2>/dev/null | grep -q 200; then
+            if curl -sf -o /dev/null -w "%{http_code}" http://localhost:8876/checkDependencies -X POST 2>/dev/null | grep -q 200; then
               echo "✓ Server is ready"
               exit 0
             fi
@@ -149,7 +149,7 @@ jobs:
       - name: Call CheckDependencies endpoint
         run: >
           HTTP_STATUS=$(curl -s -o /tmp/response.txt -w "%{http_code}" -X POST
-          http://localhost:8080/checkDependencies)
+          http://localhost:8876/checkDependencies)
 
           echo "HTTP status: $HTTP_STATUS"
 

@@ -49,7 +49,7 @@ Optional local service for punctuation/capitalization restoration (mainly for lo
    ```bash
    spago run
    ```
-   Listens on **http://localhost:8080**.
+   Listens on **http://localhost:8876**.
 
 3. **Format:**
    ```bash
@@ -66,5 +66,5 @@ Optional local service for punctuation/capitalization restoration (mainly for lo
 
 ### Configuration
 
-- **Port:** 8080 (set in `Main.purs`).
+- **Port:** 8876 by default; override with the `MINSI_PORT` environment variable (see `Config.purs`).
 - **Static root:** `../public/` (ensure the frontend is built and output is in `public/` before running).

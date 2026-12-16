@@ -19,7 +19,7 @@ Options:
   --strict-cookies         Fail startup if cookies export fails
   --image <image>          Docker image to run (default: benkio/minsi:latest)
   --container <name>       Container name (default: minsi-app)
-  --port <port>            Host port mapped to container 8080 (default: 8080)
+  --port <port>            Host port mapped to container 8876 (default: 8876)
   -h, --help               Show this help
 
 Notes:
@@ -35,7 +35,7 @@ NO_PULL=false
 STRICT_COOKIES=false
 IMAGE="benkio/minsi:latest"
 CONTAINER_NAME="minsi-app"
-HOST_PORT="8080"
+HOST_PORT="8876"
 declare -a BROWSERS=()
 
 while [[ $# -gt 0 ]]; do
@@ -147,7 +147,7 @@ echo "Recreating container: ${CONTAINER_NAME}"
 docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
 
 echo "Starting Minsi with Docker..."
-DOCKER_ARGS=( -d --name "${CONTAINER_NAME}" -p "${HOST_PORT}:8080" )
+DOCKER_ARGS=( -d --name "${CONTAINER_NAME}" -p "${HOST_PORT}:8876" )
 
 if [[ -s "$OUTPUT_FILE" ]]; then
   DOCKER_ARGS+=( -v "${OUTPUT_FILE}:/run/secrets/minsi-cookies.txt:ro" )

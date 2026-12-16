@@ -1,16 +1,16 @@
 # Backend API Calls
-# Server runs on http://localhost:8080
+# Server runs on http://localhost:8876
 
 # Verifies that required software and fonts are available
 # @name checkDependencies
-POST http://localhost:8080/checkDependencies
+POST http://localhost:8876/checkDependencies
 Content-Type: application/json
 
 ###
 
 # Verifies that required software and fonts are available
 # @name status
-POST http://localhost:8080/status
+POST http://localhost:8876/status
 Content-Type: application/json
 
 { "filename": "test.mp4" }
@@ -19,7 +19,7 @@ Content-Type: application/json
 
 # Processes video cutting request
 # @name compute
-POST http://localhost:8080/compute
+POST http://localhost:8876/compute
 Content-Type: application/json
 
 {
