@@ -215,6 +215,40 @@ From the project root:
 docker build --platform linux/amd64,linux/arm64  -t benkio/minsi:latest .
 ```
 
+## Using Minsi from your phone
+
+Minsi runs on your PC; the phone only needs a browser. The server listens on all network interfaces (port **8876**), so any device that can reach the PC on that port can use it. This is for your local network or a private tailnet only: **do not expose the port to the public internet** (Minsi has no authentication).
+
+### 1. Allow port 8876 through the PC firewall
+
+Only needed if the PC's firewall blocks incoming connections. Allow **TCP 8876** from your local network only.
+
+- **Windows** (PowerShell as Administrator):
+  `New-NetFirewallRule -DisplayName "Minsi" -Direction Inbound -Protocol TCP -LocalPort 8876 -Action Allow -Profile Private`
+- **Linux (ufw)**: `sudo ufw allow from 192.168.0.0/16 to any port 8876 proto tcp` (adjust the subnet to yours)
+- **macOS**: System Settings → Network → Firewall. Allow incoming connections for Docker (or Node, if you run it without Docker).
+
+Docker Desktop publishes the port on all interfaces by default (`-p 8876:8876`). Do not change it to `-p 127.0.0.1:8876:8876`, which would make it reachable only from the PC itself.
+
+### 2. Same Wi-Fi
+
+1. Connect the phone to the same Wi-Fi network as the PC.
+2. Find the PC's LAN IP: `ipconfig` (Windows), `ip addr` (Linux) or `ipconfig getifaddr en0` (macOS).
+3. On the phone open `http://<pc-lan-ip>:8876`, e.g. `http://192.168.1.20:8876`.
+
+If it does not load, check the firewall rule above and that the router does not isolate Wi-Fi clients ("AP/client isolation" on guest networks).
+
+### 3. From anywhere with Tailscale
+
+[Tailscale](https://tailscale.com/) (free personal plan, open-source clients, built on WireGuard) creates a private network between your devices, so the phone can reach the PC from mobile data or any other Wi-Fi without opening ports on your router.
+
+1. Install Tailscale on the PC and on the phone ([downloads](https://tailscale.com/download)).
+2. Log in with the **same account** on both devices.
+3. Find the PC's tailnet address: the MagicDNS name (e.g. `my-pc.tailnet-name.ts.net`) or the `100.x.y.z` IP shown in the Tailscale app, or run `tailscale ip -4` on the PC.
+4. On the phone (with Tailscale connected) open `http://<magicdns-name-or-100.x.y.z>:8876`.
+
+The Tailscale interface may be treated as a separate network by the PC firewall; allow TCP 8876 there as well (on Windows, a rule with `-Profile Any` or `Public`, restricted to the Tailscale range `100.64.0.0/10`).
+
 ## Publish Docker Image
 
 A GitHub Actions workflow (**Publish Docker Image**) can build and push the image to Docker Hub.
