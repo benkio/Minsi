@@ -9,7 +9,7 @@ import Data.Lens (view)
 import Effect (Effect)
 import Effect.Aff (runAff_)
 import Effect.Console (log)
-import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (copyTextToClipboardAff, getClipboardOrThrow)
+import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (copyTextToClipboardAff)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Web.DOM.Element (toEventTarget)
@@ -35,6 +35,5 @@ copyResultPosition = do
   media <- getMediaElement components
   positionSeconds <- currentTime media
   let positionText = secondsToMillisText positionSeconds
-  cb <- getClipboardOrThrow
-  runAff_ genericErrorsHandlerEither (copyTextToClipboardAff cb positionText)
+  runAff_ genericErrorsHandlerEither (copyTextToClipboardAff positionText)
   log ("[ResultMedia] copied current position (" <> positionText <> " ms) to clipboard")

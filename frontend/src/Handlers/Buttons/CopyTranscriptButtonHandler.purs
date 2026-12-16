@@ -14,7 +14,7 @@ import Effect.Aff (Aff, attempt, runAff_)
 import Effect.Exception (message)
 import Effect.Class (liftEffect)
 import Endpoints.Transcript (callTranscript)
-import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (copyTextToClipboardAff, getClipboardOrThrow)
+import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (copyTextToClipboardAff)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.State.State (State(..))
@@ -60,7 +60,7 @@ copyTranscriptFromBackendAff requestedFilename = do
     $ liftEffect
     $ throwMinsiError (InvalidInput "copyTranscriptButton" "Selected transcript changed while copying. Please retry.")
   -- Any clipboard problem is a transcript copy failure; the dialog follows only a successful write.
-  clipboardOutcome <- attempt (liftEffect getClipboardOrThrow >>= \cb -> copyTextToClipboardAff cb markdown)
+  clipboardOutcome <- attempt (copyTextToClipboardAff markdown)
   either
     (\err -> liftEffect $ throwMinsiError (TranscriptCopyFailed (message err)))
     pure
