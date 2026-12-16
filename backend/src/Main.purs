@@ -2,6 +2,7 @@ module Main where
 
 import Prelude
 
+import Config (serverPort)
 import Effect (Effect)
 import Effect.Console (log)
 import Job.CleanupOutput (runCleanupJob)
@@ -15,11 +16,10 @@ main :: Effect Unit
 main = do
   store <- initStore
   runCleanupJob store
-  let
-    port = Port 8080
-    app = buildApp store
-  _ <- listenHttp app port \_ -> do
-    log $ "Server listening on http://localhost:8080"
+  port <- serverPort
+  let app = buildApp store
+  _ <- listenHttp app (Port port) \_ -> do
+    log $ "Server listening on http://localhost:" <> show port
   pure unit
 
 buildApp :: Store -> App
