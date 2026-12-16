@@ -11,6 +11,10 @@ export const helmet = helmetPkg({
       "frame-src": ["'self'", "https://www.youtube.com"],
         "img-src": ["'self'", "data:", "https://i.ytimg.com", "https://i.gifer.com"],
       "media-src": ["'self'", "blob:"],
+      // Minsi is served over plain HTTP (localhost, LAN, tailnet). Upgrading requests to HTTPS makes
+      // browsers on a non-localhost origin (e.g. a phone on http://192.168.x.x) fail to load the
+      // page's own CSS, JS and images. Helmet removes the directive when it is null.
+      "upgrade-insecure-requests": null,
     },
   },
 });
