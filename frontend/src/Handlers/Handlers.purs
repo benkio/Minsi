@@ -16,6 +16,7 @@ import Handlers.Buttons.ImportStateButtonHandler (setImportStateButtonHandler)
 import Handlers.Buttons.ImportStateModalImportButtonHandler (setImportStateModalImportButtonHandler)
 import Handlers.InputVideo.InputSourceHandler (setInputSourceHandler)
 import Handlers.InputVideo.InputVideoHandler (setVideoHandlers)
+import Handlers.ResultMedia.TouchFocusHandler (setTouchFocusHandler)
 import Handlers.Global.KeyboardHandler (setKeyboardHandlers)
 import Handlers.Inputs.LoopbackSpeedHandler (setLoopbackSpeedHandler)
 import Handlers.Inputs.ReverseLoopHandler (setReverseLoopHandler)
@@ -46,6 +47,7 @@ setupEventHandlers = do
   setCopyResultPositionButtonHandler
   setApplyButtonHandler
   setKeyboardHandlers
+  setTouchFocusHandler
   setAddSubtitleButtonHandler
   setSubtitleRangeValidationHandler
   setSortSubtitlesButtonHandler
