@@ -249,6 +249,15 @@ If it does not load, check the firewall rule above and that the router does not 
 
 The Tailscale interface may be treated as a separate network by the PC firewall; allow TCP 8876 there as well (on Windows, a rule with `-Profile Any` or `Public`, restricted to the Tailscale range `100.64.0.0/10`).
 
+### Install on the home screen and share links into Minsi
+
+Minsi ships a web app manifest and icons, so the phone browser can add it to the home screen (Android Chrome: menu → *Install app* / *Add to Home screen*; iOS Safari: Share → *Add to Home Screen*). There is no offline mode: the app still needs the server.
+
+The manifest also declares a **Web Share Target**. Once Minsi is installed as an app, *Share* on a YouTube video lists Minsi, and opening it fills the URL field with the shared link. This has two limits:
+
+- Browsers only offer share targets and install the app (rather than a plain shortcut) in a **secure context**: HTTPS, or `localhost`. Over `http://<pc-lan-ip>:8876` the home-screen shortcut works but Minsi will not appear in the share sheet.
+- iOS Safari does not support share targets at all.
+
 ## Publish Docker Image
 
 A GitHub Actions workflow (**Publish Docker Image**) can build and push the image to Docker Hub.

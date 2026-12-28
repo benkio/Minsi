@@ -244,6 +244,21 @@ rule PageOpened {
         -- confirmation.
 }
 
+rule PageOpenedWithSharedLink {
+    when: PageOpenedWithSharedLink(user, shared_fields)
+    requires: first_link_in(shared_fields) != null
+    ensures: VideoUrlEntered(user: user, url: first_link_in(shared_fields))
+
+    @guidance
+        -- The installed app is a Web Share Target: sharing a link from
+        -- another app opens Minsi with the shared url, text and title. The
+        -- first http(s) link, looked up in that order, is entered as if the
+        -- user had typed it, so it wins over a saved draft's URL and goes
+        -- through the usual validation. Without a link nothing changes.
+        -- Sharing needs a secure context (HTTPS or localhost); over plain
+        -- HTTP on a LAN address the browser never offers Minsi as a target.
+}
+
 rule OutdatedVersionReported {
     when: report: core/UpdateReport.created
     requires: report.update_available
@@ -893,6 +908,7 @@ surface Workbench {
 
     provides:
         PageOpened(user)
+        PageOpenedWithSharedLink(user, shared_fields)
         SourceKindSelected(user, kind)
         VideoUrlEntered(user, url)
         LocalFileChosen(user)

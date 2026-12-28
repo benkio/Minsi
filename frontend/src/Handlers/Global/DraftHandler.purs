@@ -2,6 +2,7 @@ module Handlers.Global.DraftHandler
   ( setDraftHandlers
   , restoreDraft
   , saveDraft
+  , waitForYoutubeApi
   ) where
 
 import Prelude
@@ -135,13 +136,13 @@ restoreDraft = do
           else
             for_ markers \input -> removeAttribute draftRestoredAttribute (HI.toElement input)
     void $ try (showSuccessToast "Restored your last session")
-  where
-  -- whether the YouTube API became ready within the attempts
-  waitForYoutubeApi :: Int -> Aff Boolean
-  waitForYoutubeApi attemptsLeft = do
-    ready <- liftEffect youtubeApiReady
-    if ready then pure true
-    else if attemptsLeft <= 0 then pure false
-    else do
-      delay (Milliseconds 250.0)
-      waitForYoutubeApi (attemptsLeft - 1)
+
+-- | Whether the YouTube API became ready within the attempts
+waitForYoutubeApi :: Int -> Aff Boolean
+waitForYoutubeApi attemptsLeft = do
+  ready <- liftEffect youtubeApiReady
+  if ready then pure true
+  else if attemptsLeft <= 0 then pure false
+  else do
+    delay (Milliseconds 250.0)
+    waitForYoutubeApi (attemptsLeft - 1)
