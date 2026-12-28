@@ -5,9 +5,9 @@ module Handlers.Global.ShareTargetHandler
 
 import Prelude
 
-import Components.HtmlComponents (loadComponents, youtubeUrlInputSourceValue)
-import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _inputSource, _youtubeUrl)
-import Components.HtmlIdAndClasses (draftRestoredAttribute)
+import Components.HtmlComponents (loadComponents, setInputSource, youtubeUrlInputSourceValue)
+import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _youtubeUrl)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
 import Data.Array.NonEmpty (head) as NEA
 import Data.Array (findMap)
 import Data.Foldable (for_)
@@ -22,10 +22,11 @@ import Effect (Effect)
 import Effect.Aff (launchAff_)
 import Effect.Class (liftEffect)
 import Handlers.Global.DraftHandler (waitForYoutubeApi)
+import Handlers.InputVideo.CutButtonsHandlers (defaultCutEnd)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
-import Web.DOM.Element (removeAttribute, toEventTarget)
+import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
+import Web.DOM.Element (removeAttribute, setAttribute, toEventTarget)
 import Web.HTML.HTMLInputElement as HI
-import Web.HTML.HTMLSelectElement as HS
 
 foreign import queryParam :: String -> Effect String
 foreign import clearQuery :: Effect Unit
@@ -49,10 +50,15 @@ applySharedLink = do
     let
       urlInput = view _youtubeUrl components
       markers = [ view _cutStart components, view _cutEnd components ]
-    HS.setValue youtubeUrlInputSourceValue (view _inputSource components)
+    setInputSource youtubeUrlInputSourceValue components.htmlInputs
     HI.setValue url urlInput
     -- the saved draft's cut belongs to its own video, not to the shared one
     for_ markers \input -> removeAttribute draftRestoredAttribute (HI.toElement input)
+    -- and neither is its End: back to the form's default, replaced by the shared video's length once loaded
+    let cutEndInput = view _cutEnd components
+    HI.setValue defaultCutEnd cutEndInput
+    setAttribute autoEndAttribute defaultCutEnd (HI.toElement cutEndInput)
+    refreshCutRangeSummary
     refreshApplyAvailability
     clearQuery
     launchAff_ do

@@ -7,13 +7,13 @@ module Handlers.Global.DraftHandler
 
 import Prelude
 
-import Components.HtmlComponents (loadComponents, youtubeUrlInputSourceValue)
+import Components.HtmlComponents (loadComponents, localFileInputSourceValue, setInputSource, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _inputSource, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _title, _youtubeUrl)
-import Components.HtmlIdAndClasses (draftRestoredAttribute)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
 import Components.Toast (showSuccessToast)
 import Data.Foldable (for_)
 import Data.Lens (view)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), fromMaybe)
 import Dom.Events (dispatchBubbling)
 import Effect (Effect)
 import Effect.Aff (Aff, Milliseconds(..), delay, launchAff_)
@@ -25,7 +25,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Persistence.LocalStore (readItem, writeItem)
-import Web.DOM.Element (removeAttribute, setAttribute, toEventTarget)
+import Web.DOM.Element (getAttribute, removeAttribute, setAttribute, toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Event (EventType(..))
 import Web.HTML (window)
@@ -39,9 +39,13 @@ foreign import youtubeApiReady :: Effect Boolean
 
 -- | The last-used form, kept in the browser so a reload starts where the user left off.
 -- | Raw field values, not a validated state: a half-filled form is worth restoring too.
--- | Subtitle rows and local files are not part of it.
+-- | Subtitle rows and local files are not part of it: in local-file mode the form comes back in that
+-- | mode with no file chosen. `source` and `cutEndAutomatic` are missing in drafts saved before they
+-- | existed, which then restore as the web URL source and a user-edited End.
 type Draft =
-  { url :: String
+  { source :: Maybe String
+  , cutEndAutomatic :: Maybe Boolean
+  , url :: String
   , filename :: String
   , artist :: String
   , title :: String
@@ -81,22 +85,24 @@ saveDraft :: Effect Unit
 saveDraft = void $ try do
   components <- loadComponents
   mode <- HS.value (view _inputSource components)
-  -- a local file cannot be restored, so only the web URL mode is remembered
-  when (mode == youtubeUrlInputSourceValue) do
-    url <- HI.value (view _youtubeUrl components)
-    filename <- HI.value (view _filename components)
-    artist <- HI.value (view _artist components)
-    title <- HI.value (view _title components)
-    cutStart <- HI.value (view _cutStart components)
-    cutEnd <- HI.value (view _cutEnd components)
-    loopbackSpeed <- HI.value (view _loopbackSpeed components)
-    shiftVideoSync <- HI.value (view _shiftVideoSync components)
-    reverseLoop <- HI.checked (view _reverseLoop components)
-    writeItem draftKey
-      ( writeJSON
-          ( { url, filename, artist, title, cutStart, cutEnd, loopbackSpeed, shiftVideoSync, reverseLoop } :: Draft
-          )
-      )
+  url <- HI.value (view _youtubeUrl components)
+  filename <- HI.value (view _filename components)
+  artist <- HI.value (view _artist components)
+  title <- HI.value (view _title components)
+  cutStart <- HI.value (view _cutStart components)
+  cutEnd <- HI.value (view _cutEnd components)
+  loopbackSpeed <- HI.value (view _loopbackSpeed components)
+  shiftVideoSync <- HI.value (view _shiftVideoSync components)
+  reverseLoop <- HI.checked (view _reverseLoop components)
+  autoEnd <- getAttribute autoEndAttribute (HI.toElement (view _cutEnd components))
+  let
+    source = Just mode
+    cutEndAutomatic = Just (autoEnd == Just cutEnd)
+  writeItem draftKey
+    ( writeJSON
+        ( { source, cutEndAutomatic, url, filename, artist, title, cutStart, cutEnd, loopbackSpeed, shiftVideoSync, reverseLoop } :: Draft
+        )
+    )
 
 -- | Puts the saved draft back into the form. Call after the handlers are set up.
 restoreDraft :: Effect Unit
@@ -112,13 +118,20 @@ restoreDraft = do
     HI.setValue draft.title (view _title components)
     HI.setValue draft.cutStart cutStartInput
     HI.setValue draft.cutEnd (view _cutEnd components)
+    -- an automatic End keeps being replaced by the length of the next video loaded
+    when (fromMaybe false draft.cutEndAutomatic) $
+      setAttribute autoEndAttribute draft.cutEnd (HI.toElement (view _cutEnd components))
     HI.setValue draft.loopbackSpeed (view _loopbackSpeed components)
     HI.setValue draft.shiftVideoSync (view _shiftVideoSync components)
     HI.setChecked draft.reverseLoop (view _reverseLoop components)
     HI.setValue draft.url urlInput
+    let localFileMode = draft.source == Just localFileInputSourceValue
+    -- switch the source first: Apply availability depends on it (no file is chosen after a restore)
+    when localFileMode $ setInputSource localFileInputSourceValue components.htmlInputs
     refreshCutRangeSummary
     refreshApplyAvailability
-    when (draft.url /= "") do
+    -- no video is loaded in local-file mode: the file has to be chosen again
+    when (draft.url /= "" && not localFileMode) do
       -- loading the video would otherwise reset Start and End to the video's own values; the marker
       -- holds the URL they belong to
       let

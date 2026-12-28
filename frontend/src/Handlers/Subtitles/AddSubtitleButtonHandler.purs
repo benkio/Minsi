@@ -86,6 +86,7 @@ cloneFirstRow firstRow subtitleTable media = do
   fontColor <- getTableCellValue "FontColor" firstRow
   log $ "Subtitle row clone - Set new row to Font/Color to " <> fontColor
   setTableCellValue "FontColor" fontColor clonedRow
+  setTableCellValue "Content" "" clonedRow
   size <- getTableCellValue "Size" firstRow
   log $ "Subtitle row clone - Set new row size to " <> size
   setTableCellValue "Size" size clonedRow

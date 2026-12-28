@@ -6,7 +6,7 @@ import Prelude
 
 import Command.Ffmpeg.Gif (makeGifTimeout)
 import Command.Ffmpeg.Mp3 (extractMp3Timeout)
-import Config (defaultPort, parsePort)
+import Config (currentVersion, defaultPort, parsePort)
 import Data.Maybe (Maybe(..))
 import Data.Time.Duration (Milliseconds(..))
 import Model.State.SubtitleConstraints (maxSubtitleCharsPerLine)
@@ -17,6 +17,12 @@ import Validations.ClipValidation (maxOutputNameLength, maxPlaybackSpeed, minPla
 spec :: Spec Unit
 spec = do
   describe "config defaults (minsi.allium)" do
+    -- obligation: config-default.current_version
+    -- current_version has no default: the build supplies it, so only its presence is checked
+    -- (pinning the value would break at every release).
+    it "config-default.current_version is supplied by the build: not empty and not the unknown version" do
+      (currentVersion /= "") `shouldEqual` true
+      (currentVersion /= "unknown") `shouldEqual` true
 
     -- obligation: config-default.min_range_gap_ms
     it "config-default.min_range_gap_ms is 100" $
