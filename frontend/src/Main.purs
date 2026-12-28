@@ -8,6 +8,7 @@ import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Handlers.Global.DraftHandler (restoreDraft, setDraftHandlers)
+import Handlers.Global.ShareTargetHandler (applySharedLink)
 import Handlers.Handlers (setupEventHandlers)
 import Startup.StartupChecks (runStartupChecks)
 
@@ -21,4 +22,5 @@ program = do
   liftEffect setupEventHandlers
   log "Setup Handlers ✅"
   liftEffect restoreDraft
+  liftEffect applySharedLink
   liftEffect setDraftHandlers
