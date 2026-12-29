@@ -19,8 +19,8 @@ spec = do
       json `shouldEqual` """{"missedDependencies":["ffmpeg","yt-dlp"]}"""
 
     it "encodes ConfigResponse" do
-      let json = writeJSON ({ autosubEnabled: false, autosubMaxSeconds: 25 } :: ConfigResponse)
-      json `shouldEqual` """{"autosubMaxSeconds":25,"autosubEnabled":false}"""
+      let json = writeJSON ({ autosubProvider: "off", autosubEnabled: false, autosubMaxSeconds: 25 } :: ConfigResponse)
+      json `shouldEqual` """{"autosubProvider":"off","autosubMaxSeconds":25,"autosubEnabled":false}"""
 
     it "encodes TranscriptResponse" do
       let json = writeJSON ({ markdown: "hello" } :: TranscriptResponse)
