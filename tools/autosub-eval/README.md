@@ -31,3 +31,19 @@ python3 -I tools/autosub-eval/label_timing.py --write    # out/reviewed.json -> 
 - Clips whose Gif has no clean minsi subtitles (text from the source video) are listed in `EXCLUDED` in `label_timing.py` and replaced by `REPLACEMENTS`.
 - `timing-truth.json` was then **corrected by hand by the owner** on some clips (missed rows, shifted times) and is the source of truth. `--write` refuses to overwrite it without `--force`.
 - Rows were first read **by eye by an AI**, not by the owner. Rows shorter than 1 s with no candidate could be missed, so spot-check the file before relying on it. Times are on the Gif timeline.
+
+## Provider adapters (#183)
+
+`providers.py`: every adapter returns `list[Word(text, start, end)]` on the clip's own timeline (the interface the feature will reuse). Offline unit tests: `python3 -I -m unittest`.
+
+```
+GEMINI_API_KEY=...     python3 -I providers.py gemini clip.mp3
+WHISPER_MODEL=ggml-large-v3.bin python3 -I providers.py local clip.mp3
+python3 -I providers.py ytdlp NAME --sources sources.json   # {NAME: {"url", "start", "duration"}}
+```
+
+- OpenRouter is not used: audio requests need a paid balance (HTTP 402, at least $0.50), even for its free model.
+- `gemini`: **verified live.** Gemini Transcribe 1, verbatim mode with word timestamps, free tier only: use a key without billing enabled so it cannot charge (Google may use free-tier content to improve its products). Custom vocabulary cannot be combined with word timestamps, so no prompt.
+- `local`: whisper.cpp (`whisper-cli`), one word per segment. **Verified live** with `nix-shell -p whisper-cpp ffmpeg` and `ggml-small.bin` (`WHISPER_MODEL=...`).
+- `ytdlp`: YouTube captions, only for clips with a known source video. The corpus tags carry no source URL, so the owner supplies `sources.json`; without an entry the adapter reports `unavailable`.
+- A provider that cannot handle a clip raises `Unavailable` (no key, no source, tool missing), which the evaluation (#184) records as "not run" rather than a failure.
