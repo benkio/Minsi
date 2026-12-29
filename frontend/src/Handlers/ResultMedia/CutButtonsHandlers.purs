@@ -20,7 +20,7 @@ import Model.RenderedResult (getRenderedResult)
 import Model.ResultTrim (trimEndFromResult, trimStartFromResult)
 import Model.ValidationErrors (toMap)
 import Validations.DurationRangeValidation (durationRangeValidation)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -47,8 +47,8 @@ setResultCutButtonsHandlers = genericErrorsHandler $ do
 setResultCutStartButtonEvL :: HTMLMediaElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 setResultCutStartButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErrorsHandler do
   log "[ResultMedia] set result cut start button clicked"
-  start <- valueAsNumber cutStartId cutStart
-  end <- valueAsNumber cutEndId cutEnd
+  start <- flooredValueAsNumber cutStartId cutStart
+  end <- flooredValueAsNumber cutEndId cutEnd
   currentTime <- currentTime media
   rendered <- getRenderedResult
   let newStart = trimStartFromResult (fromMaybe { cutStartMs: start, cutEndMs: end, playbackSpeed: 1.0 } rendered) (currentTime * 1000.0)
@@ -60,8 +60,8 @@ setResultCutStartButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErro
 setResultCutEndButtonEvL :: HTMLMediaElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 setResultCutEndButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErrorsHandler do
   log "[ResultMedia] set result cut end button clicked"
-  start <- valueAsNumber cutStartId cutStart
-  end <- valueAsNumber cutEndId cutEnd
+  start <- flooredValueAsNumber cutStartId cutStart
+  end <- flooredValueAsNumber cutEndId cutEnd
   currentTime <- currentTime media
   duration <- duration media
   rendered <- getRenderedResult

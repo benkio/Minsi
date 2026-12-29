@@ -27,7 +27,7 @@ import Partial.Unsafe (unsafePartial)
 import Validations.DurationRangeValidation (durationRangeValidation)
 import Validations.MaxCharatersValidation (maxCharsValidation)
 import Validations.NonEmptyValidation (nonEmptyValidation)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber, valueAsNumber)
 import Validations.OutputFilenameValidation (outputFilenameValidation)
 import Validations.PrintableAsciiLatinValidation (printableAsciiLatinValidation)
 import Validations.VideoUrlValidation (videoUrlValidation)
@@ -97,8 +97,8 @@ fromHtmlInputs
 
 cutVideoFromHtmlRange :: HTMLInputElement -> HTMLInputElement -> Effect (V ValidationErrors DurationRange)
 cutVideoFromHtmlRange cutStart cutEnd = do
-  start <- valueAsNumber cutStartId cutStart
-  end <- valueAsNumber cutEndId cutEnd
+  start <- flooredValueAsNumber cutStartId cutStart
+  end <- flooredValueAsNumber cutEndId cutEnd
   pure $ durationRangeValidation cutStartId start end
 
 sourceFromHTMLInput :: HTMLSelectElement -> HTMLInputElement -> HTMLInputElement -> Effect (V ValidationErrors Source)

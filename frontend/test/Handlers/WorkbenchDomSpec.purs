@@ -351,6 +351,52 @@ spec = do
       uploadFlag >>= (_ `shouldEqual` true)
       (isJust <$> getAttribute autoEndAttribute (HI.toElement cutEnd)) >>= (_ `shouldEqual` false)
 
+    -- obligation: rule-success.CutRangeEdited
+    it "rule-success.CutRangeEdited: a typed fractional Start and End are floored in the request and in the recorded result cut" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      HI.setValue "100.9" (view _cutStart c)
+      HI.setValue "1000.5" (view _cutEnd c)
+      State r <- fst <$> getValidatedState "test"
+      r.cutVideo `shouldEqual` DurationRange { start: Milliseconds 100.0, end: Milliseconds 1000.0 }
+      recordRenderedResult (State r)
+      HI.setValue "0" (view _cutStart c)
+      HI.setValue "50000" (view _cutEnd c)
+      media <- getMediaElement c
+      -- position 0 of the result maps to the recorded (floored) cut start
+      makeEvent "click" >>= setResultCutStartButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
+      HI.value (view _cutStart c) >>= (_ `shouldEqual` "100")
+
+    -- obligation: rule-success.ImportState
+    it "rule-success.ImportState: an imported fractional cut is floored in the inputs and in the recorded result cut" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      State r <- fst <$> getValidatedState "test"
+      loadCurrentState (State r { cutVideo = DurationRange { start: Milliseconds 100.7, end: Milliseconds 1000.5 } })
+      HI.value (view _cutStart c) >>= (_ `shouldEqual` "100")
+      HI.setValue "0" (view _cutStart c)
+      HI.setValue "50000" (view _cutEnd c)
+      media <- getMediaElement c
+      -- position 0 of the result maps to the recorded (floored) cut start
+      makeEvent "click" >>= setResultCutStartButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
+      HI.value (view _cutStart c) >>= (_ `shouldEqual` "100")
+
+    -- obligation: rule-success.CutRangeEdited
+    it "rule-success.CutRangeEdited: the Apply summary reads the floored cut, so a range valid only through its fractions is not shown" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      HI.setValue "0.9" (view _cutStart c)
+      HI.setValue "100.95" (view _cutEnd c)
+      refreshApplyAvailability
+      doc <- getDocument
+      mSummary <- getElementById applySummaryId doc
+      summary <- maybe (pure "<missing>") (\el -> Node.textContent (Element.toNode el)) mSummary
+      -- floored the range is 0 .. 100, not more than 100 ms long
+      summary `shouldEqual` ""
+
     -- obligation: rule-success.OutputNameEdited
     it "rule-success.OutputNameEdited: a valid output name edit sets the upload flag" $ liftEffect do
       freshPage
@@ -632,6 +678,25 @@ spec = do
           HI.setValue "5000" input
           makeEvent "click" >>= shiftSubtitlesListener
           topRowValue "End" >>= (_ `shouldEqual` Just 2000.0)
+
+    -- obligation: rule-success.ShiftSubtitles
+    it "rule-success.ShiftSubtitles: the shift bound uses the floored typed cut (End 1000.5, Start 100.9 gives 900)" $ liftEffect do
+      freshPage
+      press "="
+      c <- loadComponents
+      HI.setValue "100.9" (view _cutStart c)
+      HI.setValue "1000.5" (view _cutEnd c)
+      row <- getFirstRow (view _subtitleTable c)
+      setTableCellValue "Start" "100" row
+      setTableCellValue "End" "500" row
+      doc <- getDocument
+      mInput <- (_ >>= HI.fromElement) <$> getElementById shiftSubtitlesInputId doc
+      case mInput of
+        Nothing -> fail "shift input missing"
+        Just input -> do
+          HI.setValue "5000" input
+          makeEvent "click" >>= shiftSubtitlesListener
+          topRowValue "End" >>= (_ `shouldEqual` Just 900.0)
 
     -- obligation: rule-success.ShiftSubtitles
     it "rule-success.ShiftSubtitles: shifting notifies the table once, not twice per row" $ liftEffect do
