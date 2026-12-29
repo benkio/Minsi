@@ -17,8 +17,8 @@ I don't plan to develop new features on this for now. Just fix bugs and keep it 
 
 The intended behaviour of Minsi is written down as Allium specs in [`specs/`](./specs/). They are the source of truth: when code and spec disagree, one of them is a bug.
 
-- [`specs/minsi.allium`](./specs/minsi.allium): the backend (processing service) domain: clip requests and validation, jobs, the incremental pipeline, uploads, output files and retention, transcripts, reset.
-- [`specs/minsi-ui.allium`](./specs/minsi-ui.allium): the web UI: form and validation, the Apply flow, subtitle table, export/import, downloads, reset, outcome reporting. It imports the backend spec as `core`.
+- [`specs/minsi.allium`](./specs/minsi.allium): the backend (processing service) domain: clip requests and validation, jobs, the incremental pipeline, uploads, output files and retention, automatic draft subtitles, transcripts, reset.
+- [`specs/minsi-ui.allium`](./specs/minsi-ui.allium): the web UI: form and validation, the Apply flow, subtitle table, automatic draft subtitles, export/import, downloads, reset, outcome reporting. It imports the backend spec as `core`.
 
 ### Reading them
 
@@ -46,7 +46,7 @@ allium analyse specs/minsi.allium specs/minsi-ui.allium
 
 ### Tests derived from the specs
 
-Tests live in `backend/test`, `shared/test` and `frontend/test`. A test description starts with the obligation id it covers, for example `rule-failure.ClipPipelineFails.1`. Obligations without a test (91 at the time of writing) are recorded with a reason in [`specs/witness/minsi-alignment.ledger.json`](./specs/witness/minsi-alignment.ledger.json). The independent attestation of the alignment is in [`specs/witness/minsi-alignment.witness.json`](./specs/witness/minsi-alignment.witness.json). [`specs/ALIGNMENT-MILESTONE.md`](./specs/ALIGNMENT-MILESTONE.md) tracks the alignment work.
+Tests live in `backend/test`, `shared/test` and `frontend/test`. A test description starts with the obligation id it covers, for example `rule-failure.ClipPipelineFails.1`. Obligations without a test (136 at the time of writing) are recorded with a reason in [`specs/witness/minsi-alignment.ledger.json`](./specs/witness/minsi-alignment.ledger.json). The independent attestation of the alignment is in [`specs/witness/minsi-alignment.witness.json`](./specs/witness/minsi-alignment.witness.json). [`specs/ALIGNMENT-MILESTONE.md`](./specs/ALIGNMENT-MILESTONE.md) tracks the alignment work.
 
 Run the builds and tests of all three projects with:
 
@@ -187,6 +187,20 @@ Optional env overrides (container):
 - `MINSI_PUNCTUATION_HOST` (default `127.0.0.1`)
 - `MINSI_PUNCTUATION_PORT` (default `8090`)
 - `MINSI_PUNCTUATION_LOCAL_FILES_ONLY=true` to force offline-cache-only model loading
+- `MINSI_AUTOSUB_PROVIDER` = `off` (default) | `gemini` | `ytdlp` | `local`
+- `MINSI_GEMINI_API_KEY` — required when `MINSI_AUTOSUB_PROVIDER=gemini`
+- `MINSI_AUTOSUB_MAX_SECONDS` (default `25`) — longest clip a draft is generated for
+
+#### Automatic subtitle drafts (opt-in)
+
+Automatic draft subtitles are **off by default**. Set `MINSI_AUTOSUB_PROVIDER` to enable and select a free provider:
+
+- `off` (default): the UI shows no auto-subtitle control and `POST /autosub` answers `disabled`.
+- `gemini` (recommended default when enabling): remote transcription on the free Gemini tier; needs `MINSI_GEMINI_API_KEY` (free-tier key without billing). No image change.
+- `ytdlp`: uses existing captions from the video through the bundled `yt-dlp`; no API key or model, only available for web-URL videos with captions.
+- `local`: opt-in whisper.cpp `large-v3-turbo` (~1.6 GB model) bundled in the image; requires building a local image with the model. The published image does **not** change unless `local` is chosen.
+
+`MINSI_AUTOSUB_MAX_SECONDS` (default `25`) limits which clips can get a draft; longer clips are refused. Unknown or unset provider values leave the feature off. The browser reads the non-secret settings (`autosubEnabled`, `autosubMaxSeconds`) from `GET /config`.
 
 ### Updating the image
 

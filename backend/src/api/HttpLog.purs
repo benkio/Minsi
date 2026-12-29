@@ -41,6 +41,17 @@ respondJsonPost route status body =
       *> sendJson (_parseJson bodyStr)
       *> end
 
+respondJsonGet :: forall a. WriteForeign a => String -> Int -> a -> Handler
+respondJsonGet route status body =
+  let
+    bodyStr = writeJSON body
+    bodyStrForLog = truncate 2000 bodyStr
+  in
+    liftEffect (log $ "[HTTP] <-- GET " <> route <> " " <> show status <> " body=" <> bodyStrForLog)
+      *> setStatus status
+      *> sendJson (_parseJson bodyStr)
+      *> end
+
 respondEmptyPost :: String -> Int -> Handler
 respondEmptyPost route status =
   logOutgoingPost route status *> setStatus status *> end

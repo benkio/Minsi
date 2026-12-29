@@ -8,6 +8,11 @@ type StatusResponse = { status :: String, description :: String }
 
 type CheckDependenciesResponse = { missedDependencies :: Array String }
 
+type ConfigResponse =
+  { autosubEnabled :: Boolean
+  , autosubMaxSeconds :: Int
+  }
+
 type TranscriptResponse = { markdown :: String }
 
 type UpdateCheckResponse =
