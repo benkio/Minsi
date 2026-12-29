@@ -39,7 +39,7 @@
     "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
     "frontend/test/Handlers/ShareTargetSpec.purs": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67"
   },
-  "reconciliation": "313 obligations, 175 covered, 138 uncovered",
+  "reconciliation": "313 obligations, 177 covered, 136 uncovered",
   "last_results": {
     "weed": {
       "phase": "weed",
@@ -51,7 +51,7 @@
     },
     "propagate": {
       "phase": "propagate",
-      "summary": "313 obligations, 175 covered, 138 uncovered",
+      "summary": "313 obligations, 177 covered, 136 uncovered",
       "failing_generated_tests_at_propagate_time": 0,
       "failing_generated_tests_now": 0
     }
@@ -200,6 +200,11 @@
       "reconciliation": "313 obligations, 175 covered, 138 uncovered",
       "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
       "reason": "issue #186 (spec-first): added automatic draft subtitles to specs/minsi.allium and specs/minsi-ui.allium (AutoSubProviderKind, TimedWord, DraftRow, AutoSubProvider contract, config defaults, AutoSubEngine/AutoSubExecution surface, four draft rules and ProcessingApi.GenerateAutoSubDraft; UI visibility/cap derived values, SubtitleRow.confidence/low_confidence, draft request/fill/failure rules and Workbench/PlatformCallbacks entries). 47 new obligations (32 core + 15 UI), all recorded uncovered in .allium-loop/minsi-alignment.coverage.json with spec-only reasons; implementation and spec-derived tests follow in #187-#191. No existing obligation id removed or changed status; 0 test files touched, hashes unchanged. allium check and analyse on both specs: 0 diagnostics, 0 findings. Per spec: minsi.allium 142/91/51, minsi-ui.allium 171/84/87."
+    },
+    {
+      "reconciliation": "313 obligations, 177 covered, 136 uncovered",
+      "previous_reconciliation": "313 obligations, 175 covered, 138 uncovered",
+      "reason": "issue #187 (configuration and off switch): added MINSI_AUTOSUB_PROVIDER (off|ytdlp|gemini|local, default off), MINSI_GEMINI_API_KEY and MINSI_AUTOSUB_MAX_SECONDS (default 25) in backend/src/Config.purs; GET /config exposes autosubEnabled and autosubMaxSeconds to the UI (loaded at startup, off by default) and POST /autosub answers disabled when off; README documents the env overrides and the no-image-change note for non-local providers. Two spec obligations newly covered by generated tests in backend/test/ConfigAutoSubSpec.purs: config-default.autosub_provider and config-default.autosub_max_seconds. Remaining 136 uncovered obligations unchanged. spago test passes for backend (253), frontend (196) and shared (175)."
     }
   ]
 }

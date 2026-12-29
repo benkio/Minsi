@@ -1,6 +1,6 @@
 module Test.Contracts.ApiSpec where
 
-import Contracts.Api (CheckDependenciesResponse, StatusResponse, TranscriptResponse, UpdateCheckResponse)
+import Contracts.Api (CheckDependenciesResponse, ConfigResponse, StatusResponse, TranscriptResponse, UpdateCheckResponse)
 import Data.Either (Either(..))
 import Prelude
 import Test.Spec (Spec, describe, it)
@@ -17,6 +17,10 @@ spec = do
     it "encodes CheckDependenciesResponse" do
       let json = writeJSON ({ missedDependencies: [ "ffmpeg", "yt-dlp" ] } :: CheckDependenciesResponse)
       json `shouldEqual` """{"missedDependencies":["ffmpeg","yt-dlp"]}"""
+
+    it "encodes ConfigResponse" do
+      let json = writeJSON ({ autosubProvider: "off", autosubEnabled: false, autosubMaxSeconds: 25 } :: ConfigResponse)
+      json `shouldEqual` """{"autosubProvider":"off","autosubMaxSeconds":25,"autosubEnabled":false}"""
 
     it "encodes TranscriptResponse" do
       let json = writeJSON ({ markdown: "hello" } :: TranscriptResponse)

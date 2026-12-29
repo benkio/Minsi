@@ -104,7 +104,7 @@ entity ClipForm {
     cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be more than 100 ms after Start" else: clock(cut.length_ms)
     -- Automatic subtitle drafts are offered only when a provider is enabled,
     -- and only for clips within the service's length cap.
-    autosub_enabled: core/config.autosub_provider != off
+    autosub_enabled: core/active.provider != off
     autosub_within_cap: cut.length_ms <= core/config.autosub_max_seconds * 1000
 }
 
@@ -843,6 +843,18 @@ rule SetSubtitleRowTime {
 
 -- Automatic draft subtitles --------------------------------------------------------
 
+rule AutoSubProviderChosen {
+    when: AutoSubProviderChosen(user, provider)
+    ensures: AutoSubProviderSelectionSent(user: user, provider: provider)
+
+    @guidance
+        -- A provider selector in the header offers off (the default), gemini,
+        -- ytdlp and local. Changing it sends the choice to
+        -- core/SelectAutoSubProvider and shows the updated active provider.
+        -- The selector is available even while auto drafts are off, so the
+        -- user can turn the feature on or off at any time.
+}
+
 rule AutoSubDraftRequested {
     when: GenerateDraftClicked(user)
     requires: form.autosub_enabled
@@ -854,7 +866,7 @@ rule AutoSubDraftRequested {
     ensures: AutoSubDraftGenerationRequested(user: user)
 
     @guidance
-        -- "Generate draft" is shown only while core/config.autosub_provider is
+        -- "Generate draft" is shown only while core/active.provider is
         -- not off. It is disabled, with an explanation naming the
         -- core/config.autosub_max_seconds cap, when the cut is longer than
         -- that cap; it is also disabled while the form is invalid, has no
@@ -1194,8 +1206,10 @@ surface Workbench {
             row.low_confidence
         form.autosub_enabled
         form.autosub_within_cap
+        core/active.provider
 
     provides:
+        AutoSubProviderChosen(user, provider)
         PageOpened(user)
         PageOpenedWithSharedLink(user, shared_fields)
         SourceKindSelected(user, kind)

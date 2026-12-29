@@ -76,6 +76,9 @@ sortSubtitlesId = "sortSubtitlesButton"
 videoSourceId :: String
 videoSourceId = "videoSource"
 
+autosubProviderId :: String
+autosubProviderId = "autosubProviderSelect"
+
 downloadAllButtonId :: String
 downloadAllButtonId = "downloadAllButton"
 

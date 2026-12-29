@@ -2,7 +2,9 @@ module Config where
 
 import Data.Int (fromString)
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String (toLower, trim)
 import Effect (Effect)
+import Effect.Console (log)
 import Node.Process (lookupEnv)
 import Prelude
 
@@ -25,3 +27,78 @@ parsePort raw = case raw >>= fromString of
 -- | HTTP port, overridable with the MINSI_PORT environment variable.
 serverPort :: Effect Int
 serverPort = parsePort <$> lookupEnv "MINSI_PORT"
+
+-- | Automatic draft subtitle providers. Only free providers are offered;
+-- | 'AutoSubOff' is the default and disables the feature completely.
+data AutoSubProvider
+  = AutoSubOff
+  | AutoSubYtdlp
+  | AutoSubGemini
+  | AutoSubLocal
+
+derive instance Eq AutoSubProvider
+
+instance Show AutoSubProvider where
+  show = case _ of
+    AutoSubOff -> "off"
+    AutoSubYtdlp -> "ytdlp"
+    AutoSubGemini -> "gemini"
+    AutoSubLocal -> "local"
+
+type AutoSubConfig =
+  { provider :: AutoSubProvider
+  , geminiApiKey :: Maybe String
+  , maxSeconds :: Int
+  }
+
+-- | Longest clip a draft is generated for, in seconds (owner decision in #185).
+defaultAutoSubMaxSeconds :: Int
+defaultAutoSubMaxSeconds = 25
+
+-- | Strict parse of a provider name for runtime selection: Nothing for
+-- | anything other than off, ytdlp, gemini or local (case-insensitive).
+parseAutoSubProviderInput :: String -> Maybe AutoSubProvider
+parseAutoSubProviderInput raw = case toLower <<< trim $ raw of
+  "off" -> Just AutoSubOff
+  "ytdlp" -> Just AutoSubYtdlp
+  "gemini" -> Just AutoSubGemini
+  "local" -> Just AutoSubLocal
+  _ -> Nothing
+
+-- | MINSI_AUTOSUB_PROVIDER: off (default), ytdlp, gemini or local.
+-- | Absent or unrecognised values leave auto subtitles off.
+parseAutoSubProvider :: Maybe String -> AutoSubProvider
+parseAutoSubProvider raw = case raw >>= parseAutoSubProviderInput of
+  Just provider -> provider
+  Nothing -> AutoSubOff
+
+-- | MINSI_AUTOSUB_MAX_SECONDS: positive integer, default 25.
+parseAutoSubMaxSeconds :: Maybe String -> Int
+parseAutoSubMaxSeconds raw = case raw >>= fromString of
+  Just s | s > 0 -> s
+  _ -> defaultAutoSubMaxSeconds
+
+-- | MINSI_GEMINI_API_KEY: absent or blank means no key.
+parseGeminiApiKey :: Maybe String -> Maybe String
+parseGeminiApiKey raw = case trim <$> raw of
+  Just key | key /= "" -> Just key
+  _ -> Nothing
+
+-- | Runtime automatic subtitle settings, read from the environment.
+autoSubConfig :: Effect AutoSubConfig
+autoSubConfig = do
+  rawProvider <- lookupEnv "MINSI_AUTOSUB_PROVIDER"
+  let
+    provider = parseAutoSubProvider rawProvider
+    normalized = toLower <<< trim <$> rawProvider
+  case rawProvider of
+    Just _ | provider == AutoSubOff && normalized /= Just "off" ->
+      log $ "[Config] Unknown MINSI_AUTOSUB_PROVIDER=" <> show rawProvider <> "; auto subtitles are off"
+    _ -> pure unit
+  apiKey <- parseGeminiApiKey <$> lookupEnv "MINSI_GEMINI_API_KEY"
+  maxSeconds <- parseAutoSubMaxSeconds <$> lookupEnv "MINSI_AUTOSUB_MAX_SECONDS"
+  pure
+    { provider
+    , geminiApiKey: apiKey
+    , maxSeconds
+    }
