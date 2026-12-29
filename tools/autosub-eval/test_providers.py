@@ -40,6 +40,17 @@ class OpenRouterTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(providers.Unavailable):
             providers.openrouter(self.mp3)
 
+    def test_paid_models_are_refused_without_a_request(self):
+        def post(*a):
+            raise AssertionError("must not call the network")
+        with self.assertRaises(providers.Unavailable):
+            providers.openrouter(self.mp3, model="openai/whisper-large-v3", api_key="k", post=post)
+
+    def test_default_model_is_free(self):
+        seen = {}
+        providers.openrouter(self.mp3, api_key="k", post=lambda u, b, h: seen.update(b) or {"words": [{"word": "a", "start": 0, "end": 1}]})
+        self.assertTrue(seen["model"].endswith(":free"))
+
     def test_response_without_words_is_an_error(self):
         with self.assertRaises(RuntimeError):
             providers.parse_openrouter({"text": "ciao"})

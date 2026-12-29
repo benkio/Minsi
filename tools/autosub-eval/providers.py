@@ -3,13 +3,12 @@
 Every adapter returns the same thing, a list of timed `Word`s on the clip's own timeline, so the
 evaluation (and later the feature) can swap providers without caring where words come from.
 
-  python3 -I providers.py openrouter clip.mp3 [--model openai/whisper-large-v3] [--prompt "names..."]
+  python3 -I providers.py openrouter clip.mp3 [--model X:free] [--prompt "names..."]
   python3 -I providers.py gemini clip.mp3
   python3 -I providers.py local clip.mp3 --whisper-model ggml-large-v3.bin
   python3 -I providers.py ytdlp NAME --sources sources.json
 
-- openrouter: Whisper through OpenRouter's /audio/transcriptions (key in OPENROUTER_API_KEY). The only free
-                OpenRouter STT model, `fish-audio/transcribe-2-pro:free`, is selected with --model.
+- openrouter: free OpenRouter speech-to-text only (`fish-audio/transcribe-2-pro:free`); paid models are refused.
 - gemini:     Gemini Transcribe (key in GEMINI_API_KEY), free tier available.
 - local:      whisper.cpp (`whisper-cli`), one word per segment. No torch.
 - ytdlp:      YouTube captions for clips with a known source (`sources.json`, see `ytdlp`).
@@ -29,8 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/audio/transcriptions"
-DEFAULT_MODEL = "openai/whisper-large-v3"
-TURBO_MODEL = "openai/whisper-large-v3-turbo"
+FREE_MODEL = "fish-audio/transcribe-2-pro:free"  # the only free OpenRouter STT model; paid models are refused
 
 
 @dataclass(frozen=True)
@@ -68,9 +66,11 @@ def parse_openrouter(response):
     return [Word(w["word"].strip(), float(w["start"]), float(w["end"])) for w in words if w["word"].strip()]
 
 
-def openrouter(mp3, language="it", prompt=None, model=DEFAULT_MODEL, api_key=None, post=_post):
-    """Whisper via OpenRouter. `prompt` is only forwarded when the request is routed to OpenAI,
-    Groq, Together or Azure. Billed per second of audio."""
+def openrouter(mp3, language="it", prompt=None, model=FREE_MODEL, api_key=None, post=_post):
+    """OpenRouter speech-to-text, free models only: a model id without the `:free` suffix is
+    refused, so this adapter can never cost money. `prompt` support depends on the provider."""
+    if not model.endswith(":free"):
+        raise Unavailable(f"{model} is not a free model; paid models are disabled (no cost allowed)")
     key = api_key or os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise Unavailable("OPENROUTER_API_KEY is not set")
@@ -199,7 +199,7 @@ def main(argv=None):
     ap.add_argument("target", help="mp3 path (openrouter, local) or clip name (ytdlp)")
     ap.add_argument("--language", default="it")
     ap.add_argument("--prompt")
-    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--model", default=FREE_MODEL, help="openrouter: must be a :free model")
     ap.add_argument("--whisper-model")
     ap.add_argument("--sources", default="sources.json", help="ytdlp: {clip name: {url, start, duration}}")
     args = ap.parse_args(argv)
