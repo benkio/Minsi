@@ -1,0 +1,787 @@
+{
+  "source": "burned-in *Gif.mp4 subtitles: detector candidates plus a 1 s frame grid, checked by eye (by an AI, not the owner)",
+  "unit": "seconds on the Gif timeline (Gif and mp3 durations can differ by ~0.05 s)",
+  "resolution_s": 0.04,
+  "row": "start = first frame the row was seen; lower_bound = null when the preceding candidate frame shows the row is absent (start precise to one frame), else the true start is in (lower_bound, start]",
+  "limits": "rows shorter than 1 s with no detector candidate could be missed; clips may start with text at 0.0",
+  "clips": [
+    {
+      "name": "abar_AmiciziaConHitler",
+      "gif_duration": 5.16,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 0.52,
+          "lower_bound": null
+        },
+        {
+          "start": 1.68,
+          "lower_bound": null
+        },
+        {
+          "start": 2.24,
+          "lower_bound": null
+        },
+        {
+          "start": 3.56,
+          "lower_bound": null
+        },
+        {
+          "start": 4.68,
+          "lower_bound": null
+        },
+        {
+          "start": 5.04,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "abar_MedioevoEpocaViolenta",
+      "gif_duration": 30.864,
+      "rows": [
+        {
+          "start": 0.3,
+          "lower_bound": null
+        },
+        {
+          "start": 0.968,
+          "lower_bound": null
+        },
+        {
+          "start": 1.668,
+          "lower_bound": null
+        },
+        {
+          "start": 2.736,
+          "lower_bound": null
+        },
+        {
+          "start": 3.537,
+          "lower_bound": null
+        },
+        {
+          "start": 4.905,
+          "lower_bound": null
+        },
+        {
+          "start": 6.006,
+          "lower_bound": 5.138
+        },
+        {
+          "start": 8.008,
+          "lower_bound": 7.007
+        },
+        {
+          "start": 8.675,
+          "lower_bound": null
+        },
+        {
+          "start": 10.01,
+          "lower_bound": 9.042
+        },
+        {
+          "start": 10.944,
+          "lower_bound": null
+        },
+        {
+          "start": 11.812,
+          "lower_bound": null
+        },
+        {
+          "start": 13.48,
+          "lower_bound": null
+        },
+        {
+          "start": 15.015,
+          "lower_bound": 14.014
+        },
+        {
+          "start": 15.482,
+          "lower_bound": null
+        },
+        {
+          "start": 16.35,
+          "lower_bound": null
+        },
+        {
+          "start": 16.884,
+          "lower_bound": null
+        },
+        {
+          "start": 18.819,
+          "lower_bound": null
+        },
+        {
+          "start": 19.286,
+          "lower_bound": null
+        },
+        {
+          "start": 20.921,
+          "lower_bound": null
+        },
+        {
+          "start": 21.855,
+          "lower_bound": null
+        },
+        {
+          "start": 22.99,
+          "lower_bound": null
+        },
+        {
+          "start": 23.59,
+          "lower_bound": null
+        },
+        {
+          "start": 24.925,
+          "lower_bound": null
+        },
+        {
+          "start": 25.792,
+          "lower_bound": null
+        },
+        {
+          "start": 26.994,
+          "lower_bound": 26.093
+        },
+        {
+          "start": 27.494,
+          "lower_bound": null
+        },
+        {
+          "start": 29.096,
+          "lower_bound": null
+        },
+        {
+          "start": 30.13,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "abar_Peccati",
+      "gif_duration": 18.752,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 0.734,
+          "lower_bound": null
+        },
+        {
+          "start": 1.001,
+          "lower_bound": 0.734
+        },
+        {
+          "start": 1.535,
+          "lower_bound": null
+        },
+        {
+          "start": 2.603,
+          "lower_bound": null
+        },
+        {
+          "start": 3.437,
+          "lower_bound": null
+        },
+        {
+          "start": 3.837,
+          "lower_bound": null
+        },
+        {
+          "start": 4.638,
+          "lower_bound": null
+        },
+        {
+          "start": 5.405,
+          "lower_bound": null
+        },
+        {
+          "start": 6.24,
+          "lower_bound": null
+        },
+        {
+          "start": 7.007,
+          "lower_bound": 6.506
+        },
+        {
+          "start": 8.775,
+          "lower_bound": null
+        },
+        {
+          "start": 9.643,
+          "lower_bound": null
+        },
+        {
+          "start": 11.111,
+          "lower_bound": null
+        },
+        {
+          "start": 11.879,
+          "lower_bound": null
+        },
+        {
+          "start": 15.015,
+          "lower_bound": 14.715
+        },
+        {
+          "start": 16.016,
+          "lower_bound": 15.382
+        },
+        {
+          "start": 16.316,
+          "lower_bound": null
+        },
+        {
+          "start": 17.718,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "orl_Candela",
+      "gif_duration": 17.5,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 0.567,
+          "lower_bound": null
+        },
+        {
+          "start": 2.933,
+          "lower_bound": null
+        },
+        {
+          "start": 3.567,
+          "lower_bound": null
+        },
+        {
+          "start": 4.4,
+          "lower_bound": null
+        },
+        {
+          "start": 5.067,
+          "lower_bound": null
+        },
+        {
+          "start": 5.6,
+          "lower_bound": null
+        },
+        {
+          "start": 6.933,
+          "lower_bound": null
+        },
+        {
+          "start": 8.367,
+          "lower_bound": null
+        },
+        {
+          "start": 9.1,
+          "lower_bound": null
+        },
+        {
+          "start": 10.333,
+          "lower_bound": null
+        },
+        {
+          "start": 11.433,
+          "lower_bound": null
+        },
+        {
+          "start": 12.567,
+          "lower_bound": null
+        },
+        {
+          "start": 13.6,
+          "lower_bound": null
+        },
+        {
+          "start": 15.1,
+          "lower_bound": null
+        },
+        {
+          "start": 15.7,
+          "lower_bound": null
+        },
+        {
+          "start": 17.0,
+          "lower_bound": 16.0
+        }
+      ]
+    },
+    {
+      "name": "orl_Promesse",
+      "gif_duration": 11.84,
+      "rows": [
+        {
+          "start": 0.32,
+          "lower_bound": null
+        },
+        {
+          "start": 1.64,
+          "lower_bound": null
+        },
+        {
+          "start": 3.2,
+          "lower_bound": null
+        },
+        {
+          "start": 4.56,
+          "lower_bound": null
+        },
+        {
+          "start": 5.8,
+          "lower_bound": null
+        },
+        {
+          "start": 7.04,
+          "lower_bound": null
+        },
+        {
+          "start": 8.56,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "pino_PoveriPirla",
+      "gif_duration": 41.867,
+      "rows": [
+        {
+          "start": 0.833,
+          "lower_bound": null
+        },
+        {
+          "start": 1.967,
+          "lower_bound": null
+        },
+        {
+          "start": 3.033,
+          "lower_bound": null
+        },
+        {
+          "start": 4.067,
+          "lower_bound": null
+        },
+        {
+          "start": 7.733,
+          "lower_bound": null
+        },
+        {
+          "start": 9.0,
+          "lower_bound": 8.8
+        },
+        {
+          "start": 10.733,
+          "lower_bound": null
+        },
+        {
+          "start": 11.6,
+          "lower_bound": null
+        },
+        {
+          "start": 13.333,
+          "lower_bound": null
+        },
+        {
+          "start": 15.567,
+          "lower_bound": null
+        },
+        {
+          "start": 20.667,
+          "lower_bound": null
+        },
+        {
+          "start": 22.667,
+          "lower_bound": null
+        },
+        {
+          "start": 23.8,
+          "lower_bound": null
+        },
+        {
+          "start": 25.233,
+          "lower_bound": null
+        },
+        {
+          "start": 26.167,
+          "lower_bound": null
+        },
+        {
+          "start": 28.0,
+          "lower_bound": 27.867
+        },
+        {
+          "start": 29.867,
+          "lower_bound": null
+        },
+        {
+          "start": 31.5,
+          "lower_bound": null
+        },
+        {
+          "start": 32.5,
+          "lower_bound": null
+        },
+        {
+          "start": 40.533,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "pino_Scemo",
+      "gif_duration": 11.0,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 1.833,
+          "lower_bound": null
+        },
+        {
+          "start": 3.233,
+          "lower_bound": null
+        },
+        {
+          "start": 3.967,
+          "lower_bound": null
+        },
+        {
+          "start": 6.533,
+          "lower_bound": null
+        },
+        {
+          "start": 7.767,
+          "lower_bound": null
+        },
+        {
+          "start": 9.733,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "pino_SoQuiPerTe",
+      "gif_duration": 17.333,
+      "rows": [
+        {
+          "start": 0.633,
+          "lower_bound": null
+        },
+        {
+          "start": 2.067,
+          "lower_bound": null
+        },
+        {
+          "start": 3.8,
+          "lower_bound": null
+        },
+        {
+          "start": 4.833,
+          "lower_bound": null
+        },
+        {
+          "start": 6.267,
+          "lower_bound": null
+        },
+        {
+          "start": 8.367,
+          "lower_bound": null
+        },
+        {
+          "start": 9.733,
+          "lower_bound": null
+        },
+        {
+          "start": 11.567,
+          "lower_bound": null
+        },
+        {
+          "start": 13.0,
+          "lower_bound": 12.733
+        },
+        {
+          "start": 15.467,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "rphjb_Basta2",
+      "gif_duration": 36.8,
+      "rows": [
+        {
+          "start": 0.28,
+          "lower_bound": null
+        },
+        {
+          "start": 2.2,
+          "lower_bound": null
+        },
+        {
+          "start": 4.96,
+          "lower_bound": null
+        },
+        {
+          "start": 11.52,
+          "lower_bound": null
+        },
+        {
+          "start": 13.28,
+          "lower_bound": null
+        },
+        {
+          "start": 15.36,
+          "lower_bound": null
+        },
+        {
+          "start": 16.88,
+          "lower_bound": null
+        },
+        {
+          "start": 18.36,
+          "lower_bound": null
+        },
+        {
+          "start": 23.36,
+          "lower_bound": null
+        },
+        {
+          "start": 28.48,
+          "lower_bound": null
+        },
+        {
+          "start": 29.56,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "rphjb_PesciolinoRosso2",
+      "gif_duration": 10.277,
+      "rows": [
+        {
+          "start": 0.334,
+          "lower_bound": null
+        },
+        {
+          "start": 1.969,
+          "lower_bound": null
+        },
+        {
+          "start": 3.604,
+          "lower_bound": null
+        },
+        {
+          "start": 5.639,
+          "lower_bound": null
+        },
+        {
+          "start": 6.74,
+          "lower_bound": null
+        },
+        {
+          "start": 8.008,
+          "lower_bound": 7.774
+        }
+      ]
+    },
+    {
+      "name": "sgar_NonMiDeviDisturbare",
+      "gif_duration": 4.304,
+      "rows": [
+        {
+          "start": 0.267,
+          "lower_bound": null
+        },
+        {
+          "start": 2.636,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "sgar_SpremuteTerrorista",
+      "gif_duration": 19.52,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 1.76,
+          "lower_bound": null
+        },
+        {
+          "start": 3.28,
+          "lower_bound": null
+        },
+        {
+          "start": 4.56,
+          "lower_bound": null
+        },
+        {
+          "start": 5.8,
+          "lower_bound": null
+        },
+        {
+          "start": 7.72,
+          "lower_bound": null
+        },
+        {
+          "start": 8.8,
+          "lower_bound": null
+        },
+        {
+          "start": 10.68,
+          "lower_bound": null
+        },
+        {
+          "start": 12.04,
+          "lower_bound": null
+        },
+        {
+          "start": 13.36,
+          "lower_bound": null
+        },
+        {
+          "start": 15.84,
+          "lower_bound": null
+        },
+        {
+          "start": 17.4,
+          "lower_bound": null
+        },
+        {
+          "start": 18.36,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "ytai_BelSogno",
+      "gif_duration": 9.6,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 1.467,
+          "lower_bound": null
+        },
+        {
+          "start": 4.0,
+          "lower_bound": null
+        },
+        {
+          "start": 5.0,
+          "lower_bound": null
+        },
+        {
+          "start": 6.867,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "ytai_ComputerNuovo",
+      "gif_duration": 17.733,
+      "rows": [
+        {
+          "start": 0.267,
+          "lower_bound": null
+        },
+        {
+          "start": 2.167,
+          "lower_bound": null
+        },
+        {
+          "start": 2.567,
+          "lower_bound": null
+        },
+        {
+          "start": 6.033,
+          "lower_bound": null
+        },
+        {
+          "start": 7.533,
+          "lower_bound": null
+        },
+        {
+          "start": 9.0,
+          "lower_bound": 8.433
+        },
+        {
+          "start": 10.033,
+          "lower_bound": null
+        },
+        {
+          "start": 13.3,
+          "lower_bound": null
+        },
+        {
+          "start": 15.0,
+          "lower_bound": 14.467
+        },
+        {
+          "start": 15.733,
+          "lower_bound": null
+        },
+        {
+          "start": 17.0,
+          "lower_bound": 16.667
+        }
+      ]
+    },
+    {
+      "name": "ytai_MiRisparmiateUnaSpesa",
+      "gif_duration": 21.067,
+      "rows": [
+        {
+          "start": 1.133,
+          "lower_bound": null
+        },
+        {
+          "start": 3.567,
+          "lower_bound": null
+        },
+        {
+          "start": 5.0,
+          "lower_bound": 4.2
+        },
+        {
+          "start": 7.067,
+          "lower_bound": null
+        },
+        {
+          "start": 9.0,
+          "lower_bound": 8.433
+        },
+        {
+          "start": 10.0,
+          "lower_bound": 9.433
+        },
+        {
+          "start": 10.733,
+          "lower_bound": null
+        },
+        {
+          "start": 13.3,
+          "lower_bound": null
+        }
+      ]
+    }
+  ]
+}
