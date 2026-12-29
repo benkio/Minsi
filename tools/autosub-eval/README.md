@@ -47,3 +47,13 @@ python3 -I providers.py ytdlp NAME --sources sources.json   # {NAME: {"url", "st
 - `local`: whisper.cpp (`whisper-cli`), one word per segment. **Verified live** with `nix-shell -p whisper-cpp ffmpeg` and `ggml-small.bin` (`WHISPER_MODEL=...`).
 - `ytdlp`: YouTube captions, only for clips with a known source video. The corpus tags carry no source URL, so the owner supplies `sources.json`; without an entry the adapter reports `unavailable`.
 - A provider that cannot handle a clip raises `Unavailable` (no key, no source, tool missing), which the evaluation (#184) records as "not run" rather than a failure.
+
+## Evaluation run (#184)
+
+```
+nix-shell -p whisper-cpp ffmpeg --run "WHISPER_MODEL_DIR=~/models python3 -I tools/autosub-eval/evaluate.py run local-small local-turbo+vocab"
+GEMINI_API_KEY=... python3 -I tools/autosub-eval/evaluate.py run gemini
+python3 -I tools/autosub-eval/evaluate.py report     # -> report.md
+```
+
+Results and the gate comparison are in `report.md`. Per-clip outputs stay in `out/eval/` (git-ignored). Free providers only.
