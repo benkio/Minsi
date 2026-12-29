@@ -24,10 +24,19 @@ def gif_of(clip):
     return Path(clip["mp3"]).with_name(clip["name"] + "Gif.mp4")
 
 
+# Clips dropped after review: their Gif has no clean minsi-made subtitles to read.
+EXCLUDED = {"abar_Peccati": "text is part of the source video, not minsi subtitles",
+            "abar_MedioevoEpocaViolenta": "text is part of the source video, not minsi subtitles"}
+# Drawn from the same pool of usable clips to replace them (picked by hand after checking the Gif).
+REPLACEMENTS = ["sgar_SchiumaDaBarbaCatullo", "sgar_SonoUnTerroristaCocaCola"]
+
+
 def choose(eval_set, size, seed):
+    """The stratified sample of `size` clips, with EXCLUDED clips swapped for REPLACEMENTS."""
     clips = [corpus.Clip(**{k: c[k] for k in corpus.Clip.__dataclass_fields__}) for c in eval_set["clips"]]
     usable = [c for c in clips if c.duration <= MAX_SECONDS and Path(c.mp3).with_name(c.name + "Gif.mp4").is_file()]
-    return corpus.stratified_sample(usable, size, seed)
+    picked = [c for c in corpus.stratified_sample(usable, size, seed) if c.name not in EXCLUDED]
+    return picked + [c for c in usable if c.name in REPLACEMENTS]
 
 
 TRUTH_HEADER = {

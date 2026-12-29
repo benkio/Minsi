@@ -40,210 +40,6 @@
       ]
     },
     {
-      "name": "abar_MedioevoEpocaViolenta",
-      "gif_duration": 30.864,
-      "rows": [
-        {
-          "start": 0.3,
-          "lower_bound": null
-        },
-        {
-          "start": 0.968,
-          "lower_bound": null
-        },
-        {
-          "start": 1.668,
-          "lower_bound": null
-        },
-        {
-          "start": 2.736,
-          "lower_bound": null
-        },
-        {
-          "start": 3.537,
-          "lower_bound": null
-        },
-        {
-          "start": 4.905,
-          "lower_bound": null
-        },
-        {
-          "start": 6.006,
-          "lower_bound": 5.138
-        },
-        {
-          "start": 8.008,
-          "lower_bound": 7.007
-        },
-        {
-          "start": 8.675,
-          "lower_bound": null
-        },
-        {
-          "start": 10.01,
-          "lower_bound": 9.042
-        },
-        {
-          "start": 10.944,
-          "lower_bound": null
-        },
-        {
-          "start": 11.812,
-          "lower_bound": null
-        },
-        {
-          "start": 13.48,
-          "lower_bound": null
-        },
-        {
-          "start": 15.015,
-          "lower_bound": 14.014
-        },
-        {
-          "start": 15.482,
-          "lower_bound": null
-        },
-        {
-          "start": 16.35,
-          "lower_bound": null
-        },
-        {
-          "start": 16.884,
-          "lower_bound": null
-        },
-        {
-          "start": 18.819,
-          "lower_bound": null
-        },
-        {
-          "start": 19.286,
-          "lower_bound": null
-        },
-        {
-          "start": 20.921,
-          "lower_bound": null
-        },
-        {
-          "start": 21.855,
-          "lower_bound": null
-        },
-        {
-          "start": 22.99,
-          "lower_bound": null
-        },
-        {
-          "start": 23.59,
-          "lower_bound": null
-        },
-        {
-          "start": 24.925,
-          "lower_bound": null
-        },
-        {
-          "start": 25.792,
-          "lower_bound": null
-        },
-        {
-          "start": 26.994,
-          "lower_bound": 26.093
-        },
-        {
-          "start": 27.494,
-          "lower_bound": null
-        },
-        {
-          "start": 29.096,
-          "lower_bound": null
-        },
-        {
-          "start": 30.13,
-          "lower_bound": null
-        }
-      ]
-    },
-    {
-      "name": "abar_Peccati",
-      "gif_duration": 18.752,
-      "rows": [
-        {
-          "start": 0.0,
-          "lower_bound": null
-        },
-        {
-          "start": 0.734,
-          "lower_bound": null
-        },
-        {
-          "start": 1.001,
-          "lower_bound": 0.734
-        },
-        {
-          "start": 1.535,
-          "lower_bound": null
-        },
-        {
-          "start": 2.603,
-          "lower_bound": null
-        },
-        {
-          "start": 3.437,
-          "lower_bound": null
-        },
-        {
-          "start": 3.837,
-          "lower_bound": null
-        },
-        {
-          "start": 4.638,
-          "lower_bound": null
-        },
-        {
-          "start": 5.405,
-          "lower_bound": null
-        },
-        {
-          "start": 6.24,
-          "lower_bound": null
-        },
-        {
-          "start": 7.007,
-          "lower_bound": 6.506
-        },
-        {
-          "start": 8.775,
-          "lower_bound": null
-        },
-        {
-          "start": 9.643,
-          "lower_bound": null
-        },
-        {
-          "start": 11.111,
-          "lower_bound": null
-        },
-        {
-          "start": 11.879,
-          "lower_bound": null
-        },
-        {
-          "start": 15.015,
-          "lower_bound": 14.715
-        },
-        {
-          "start": 16.016,
-          "lower_bound": 15.382
-        },
-        {
-          "start": 16.316,
-          "lower_bound": null
-        },
-        {
-          "start": 17.718,
-          "lower_bound": null
-        }
-      ]
-    },
-    {
       "name": "orl_Candela",
       "gif_duration": 17.5,
       "rows": [
@@ -780,6 +576,114 @@
         {
           "start": 13.3,
           "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "sgar_SchiumaDaBarbaCatullo",
+      "gif_duration": 17.433,
+      "rows": [
+        {
+          "start": 0.0,
+          "lower_bound": null
+        },
+        {
+          "start": 1.8,
+          "lower_bound": null
+        },
+        {
+          "start": 5.0,
+          "lower_bound": 4.6
+        },
+        {
+          "start": 5.767,
+          "lower_bound": null
+        },
+        {
+          "start": 6.967,
+          "lower_bound": null
+        },
+        {
+          "start": 7.967,
+          "lower_bound": null
+        },
+        {
+          "start": 9.0,
+          "lower_bound": 8.0
+        },
+        {
+          "start": 10.033,
+          "lower_bound": null
+        },
+        {
+          "start": 11.167,
+          "lower_bound": null
+        },
+        {
+          "start": 12.267,
+          "lower_bound": null
+        },
+        {
+          "start": 13.5,
+          "lower_bound": null
+        },
+        {
+          "start": 14.4,
+          "lower_bound": null
+        },
+        {
+          "start": 15.667,
+          "lower_bound": null
+        },
+        {
+          "start": 16.433,
+          "lower_bound": null
+        }
+      ]
+    },
+    {
+      "name": "sgar_SonoUnTerroristaCocaCola",
+      "gif_duration": 20.12,
+      "rows": [
+        {
+          "start": 0.4,
+          "lower_bound": null
+        },
+        {
+          "start": 0.84,
+          "lower_bound": null
+        },
+        {
+          "start": 3.72,
+          "lower_bound": null
+        },
+        {
+          "start": 5.76,
+          "lower_bound": null
+        },
+        {
+          "start": 11.2,
+          "lower_bound": null
+        },
+        {
+          "start": 13.44,
+          "lower_bound": null
+        },
+        {
+          "start": 14.6,
+          "lower_bound": null
+        },
+        {
+          "start": 15.88,
+          "lower_bound": null
+        },
+        {
+          "start": 17.24,
+          "lower_bound": null
+        },
+        {
+          "start": 19.0,
+          "lower_bound": 18.0
         }
       ]
     }

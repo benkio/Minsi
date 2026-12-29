@@ -28,4 +28,5 @@ python3 -I tools/autosub-eval/label_timing.py --write    # out/reviewed.json -> 
 
 - `timing.py` thresholds a thin per-clip band (`bands.json`, default bottom third) to the light outlined text and reports where the mask swaps. Colour, font, position and fps vary per clip, so the detector only proposes candidates.
 - Each sheet holds the candidates plus one frame per second, stamped with the real PTS. A row seen on a candidate frame is precise to one frame (25-30 fps). A row first seen on a grid frame carries `lower_bound`: its start lies in `(lower_bound, start]`.
+- Clips whose Gif has no clean minsi subtitles (text from the source video) are listed in `EXCLUDED` in `label_timing.py` and replaced by `REPLACEMENTS`.
 - Rows were read **by eye by an AI**, not by the owner. Rows shorter than 1 s with no candidate could be missed, so spot-check the file before relying on it. Times are on the Gif timeline.
