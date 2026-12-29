@@ -17,7 +17,8 @@
     "PARKED: instance Eq Subtitle (shared/src/Model/State/State.purs) is a style-equivalence (font, colour, screen position), not the structural equality the spec value Subtitle implies; owner decision pending, no behavioural impact (uncovered obligation value-equality.Subtitle)",
     "PARKED: AddSubtitleRow deep-clones the top row's textarea; needs a browser to verify the new row's text is empty",
     "PARKED: GET /output/:name/:kind sends no CORS header (transport, outside the spec); HEAD check works only same-origin",
-    "PARKED: possible future improvement: reset could also stop server-side computation (owner idea, not specified)"
+    "PARKED: possible future improvement: reset could also stop server-side computation (owner idea, not specified)",
+    "PARKED: autosub_end_pad_ms (100 ms) and autosub_low_confidence (0.5) are spec defaults for the unspecific 'small end pad' (#188) and 'low confidence' (#190); owner may adjust when implementing."
   ],
   "generated_test_hashes": {
     "backend/test/Support/TempOutput.purs": "sha256:9d21f1b57a7a674a69fa41387bbfd1c225488e1104830109be498c1926a8f776",
@@ -38,7 +39,7 @@
     "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
     "frontend/test/Handlers/ShareTargetSpec.purs": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67"
   },
-  "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+  "reconciliation": "313 obligations, 175 covered, 138 uncovered",
   "last_results": {
     "weed": {
       "phase": "weed",
@@ -50,7 +51,7 @@
     },
     "propagate": {
       "phase": "propagate",
-      "summary": "266 obligations, 175 covered, 91 uncovered",
+      "summary": "313 obligations, 175 covered, 138 uncovered",
       "failing_generated_tests_at_propagate_time": 0,
       "failing_generated_tests_now": 0
     }
@@ -194,6 +195,11 @@
       "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
       "reason": "recount against allium plan of both specs (110 + 156 ids, same id sets as HEAD; allium diff of minsi-ui.allium against HEAD reports only M entity-fields.ClipForm, which stays uncovered with its unmappable-construct reason, the form having no data type in the code). rule-success.ImportState and rule-success.CutRangeEdited were already covered and gain one floored-cut test each. No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 192); allium check and analyse on both specs: 0 diagnostics, 0 findings. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
       "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "reconciliation": "313 obligations, 175 covered, 138 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "issue #186 (spec-first): added automatic draft subtitles to specs/minsi.allium and specs/minsi-ui.allium (AutoSubProviderKind, TimedWord, DraftRow, AutoSubProvider contract, config defaults, AutoSubEngine/AutoSubExecution surface, four draft rules and ProcessingApi.GenerateAutoSubDraft; UI visibility/cap derived values, SubtitleRow.confidence/low_confidence, draft request/fill/failure rules and Workbench/PlatformCallbacks entries). 47 new obligations (32 core + 15 UI), all recorded uncovered in .allium-loop/minsi-alignment.coverage.json with spec-only reasons; implementation and spec-derived tests follow in #187-#191. No existing obligation id removed or changed status; 0 test files touched, hashes unchanged. allium check and analyse on both specs: 0 diagnostics, 0 findings. Per spec: minsi.allium 142/91/51, minsi-ui.allium 171/84/87."
     }
   ]
 }

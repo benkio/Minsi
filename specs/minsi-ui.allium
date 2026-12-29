@@ -3,14 +3,16 @@
 --
 -- Scope: user-visible behaviour of the Minsi web UI (single page).
 -- Includes: the clip form and its live validation, the Apply flow (upload,
---   submit, progress, results), subtitle table editing, result preview
---   helpers, export/import of the form, downloads, transcript copy, reset,
---   start-up checks, and outcome reporting (toasts, blocking dialog, log).
+--   submit, progress, results), subtitle table editing, automatic draft
+--   subtitle generation (visibility, length cap, confirmation, review flags),
+--   result preview helpers, export/import of the form, downloads, transcript
+--   copy, reset, start-up checks, and outcome reporting (toasts, blocking
+--   dialog, log).
 -- Excludes:
 --   - Layout, styling, Bootstrap widgets, accessibility markup details
 --   - The YouTube embed player mechanics
 --   - The rotating "historical event" trivia shown in the loading dialog
---   - Processing semantics (see minsi.allium)
+--   - Processing semantics and provider internals (see minsi.allium)
 
 use "./minsi.allium" as core
 
@@ -100,6 +102,10 @@ entity ClipForm {
     -- FormLockedWhileRunning guarantee).
     locked: ApplyRuns.any(r => r.status in { uploading, computing })
     cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be more than 100 ms after Start" else: clock(cut.length_ms)
+    -- Automatic subtitle drafts are offered only when a provider is enabled,
+    -- and only for clips within the service's length cap.
+    autosub_enabled: core/config.autosub_provider != off
+    autosub_within_cap: cut.length_ms <= core/config.autosub_max_seconds * 1000
 }
 
 -- One row of the subtitle table. rank 0 is the top row.
@@ -113,8 +119,10 @@ entity SubtitleRow {
     color: core/SubtitleColor
     font_size: Integer
     screen_position: core/ScreenPosition
+    confidence: Decimal?            -- lowest word confidence for a generated draft row; null for manual rows
 
     timing_valid: core/is_valid_range(start_ms, end_ms)
+    low_confidence: confidence != null and confidence < core/config.autosub_low_confidence
 }
 
 -- One press of Apply, from upload/submit to outcome.
@@ -833,6 +841,76 @@ rule SetSubtitleRowTime {
         -- keeps whole times whole).
 }
 
+-- Automatic draft subtitles --------------------------------------------------------
+
+rule AutoSubDraftRequested {
+    when: GenerateDraftClicked(user)
+    requires: form.autosub_enabled
+    requires: form.autosub_within_cap
+    requires: form.is_valid
+    requires: form.has_source
+    requires: not form.locked
+    requires: form.subtitle_rows.count = 0 or user_confirms("Replace the existing subtitle rows with the generated draft?")
+    ensures: AutoSubDraftGenerationRequested(user: user)
+
+    @guidance
+        -- "Generate draft" is shown only while core/config.autosub_provider is
+        -- not off. It is disabled, with an explanation naming the
+        -- core/config.autosub_max_seconds cap, when the cut is longer than
+        -- that cap; it is also disabled while the form is invalid, has no
+        -- source or is locked by an Apply run. Clicking it sends the current
+        -- source and cut (the same request shape as Apply) to the service.
+        -- Existing subtitle rows are never overwritten without confirmation:
+        -- when the table has rows, the user must confirm replacement first.
+        -- The generated draft is not part of the saved browser draft and
+        -- never submits a clip request.
+}
+
+rule AutoSubDraftFilled {
+    when: AutoSubDraftReceived(platform, rows)
+    requires: form.autosub_enabled
+    ensures:
+        for row in form.subtitle_rows:
+            not exists row
+    ensures:
+        for row in rows:
+            SubtitleRow.created(
+                form: form,
+                rank: rank_by_start_descending(rows, row),
+                start_ms: row.subtitle.position.start_ms,
+                end_ms: row.subtitle.position.end_ms,
+                text: row.subtitle.text,
+                font: row.subtitle.font,
+                color: row.subtitle.color,
+                font_size: row.subtitle.font_size,
+                screen_position: row.subtitle.screen_position,
+                confidence: row.confidence
+            )
+    ensures:
+        form.results_visible = true
+        form.subtitles_panel_visible = not form.reverse_loop
+
+    @guidance
+        -- Rows replace the table (after the confirmation above), sorted
+        -- latest start first, and carry each draft row's confidence (the
+        -- lowest confidence among its words, or null when the provider gives
+        -- none). Rows with low_confidence are visibly flagged for review;
+        -- manual rows have no confidence and are never flagged. Result panels
+        -- are revealed so the draft can be reviewed and edited before Apply.
+}
+
+rule AutoSubDraftFailureReported {
+    when: AutoSubDraftRejected(platform, message)
+    ensures: RaisedError.created(kind: error_response, message: message)
+
+    @guidance
+        -- A disabled provider, a clip over the length cap, a missing key,
+        -- model or captions, a provider error or a timeout is reported through
+        -- the usual error path (sticky critical toast, MINSI log entry,
+        -- complaint sound). The subtitle table is left unchanged and remains
+        -- editable; the message explains why no draft was produced.
+}
+
 -- Result preview helpers -----------------------------------------------------------
 
 -- The preview position is mapped back to source time through the cut and
@@ -1112,6 +1190,10 @@ surface Workbench {
         form.results_visible
         form.subtitles_panel_visible
         form.subtitle_rows
+        for row in form.subtitle_rows:
+            row.low_confidence
+        form.autosub_enabled
+        form.autosub_within_cap
 
     provides:
         PageOpened(user)
@@ -1129,6 +1211,7 @@ surface Workbench {
         ReverseLoopToggled(user, enabled)
         Apply(user) when form.has_source
         SubtitleTableEdited(user, edited_text_field)
+        GenerateDraftClicked(user) when form.autosub_enabled
         AddSubtitleRow(user)
         RemoveSubtitleRow(user, row)
         UndoSubtitleRowRemoval(user, row)
@@ -1184,6 +1267,13 @@ surface Workbench {
         -- Every failure surfaces as a blocking dialog (fatal), a sticky
         -- critical toast plus log entry (critical) or an auto-hiding error
         -- toast plus log entry (standard).
+
+    @guarantee AutoSubDraftNeverOverwritesSilently
+        -- The "Generate draft" control exists only while a provider is
+        -- enabled and is disabled with an explanation for clips over
+        -- core/config.autosub_max_seconds. Filling the subtitle table never
+        -- replaces existing rows without confirmation, and a failure leaves
+        -- the table unchanged while reporting the reason.
 }
 
 surface PlatformCallbacks {
@@ -1200,4 +1290,6 @@ surface PlatformCallbacks {
         TranscriptCopied(platform, markdown)
         TranscriptCopyFailed(platform, reason)
         TranscriptFetchRejected(platform, requested_name, message)
+        AutoSubDraftReceived(platform, rows)
+        AutoSubDraftRejected(platform, message)
 }
