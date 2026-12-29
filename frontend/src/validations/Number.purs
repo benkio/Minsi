@@ -1,6 +1,6 @@
 module Validations.Number where
 
-import Data.Number (isNaN)
+import Data.Number (floor, isNaN)
 import Effect (Effect)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Prelude
@@ -13,3 +13,7 @@ valueAsNumber label el =
         if isNaN numOrNan then throwMinsiError (InvalidInput label "[Number] Conversion to Number failed with NaN")
         else pure numOrNan
     )
+
+-- | `valueAsNumber` in whole milliseconds (floored): the value the request carries for a subtitle cell.
+flooredValueAsNumber :: String -> HIE.HTMLInputElement -> Effect Number
+flooredValueAsNumber label el = floor <$> valueAsNumber label el

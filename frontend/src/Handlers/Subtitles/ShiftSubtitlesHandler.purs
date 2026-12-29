@@ -1,17 +1,18 @@
 module Handlers.Subtitles.ShiftSubtitlesHandler
   ( setShiftSubtitlesHandler
+  , shiftSubtitlesListener
+  , shiftSubtitlesInputId
   ) where
 
 import Prelude
 
 import Components.HTMLTableElement (getRows)
 import Components.HtmlComponents (loadComponents)
-import Components.HtmlComponents.Lenses (_subtitleTable)
+import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _subtitleTable)
 import Conversion.SubtitleShift (shiftRange)
-import Data.Foldable (for_, traverse_)
+import Data.Foldable (for_)
 import Data.Lens (view)
-import Data.Maybe (Maybe, fromMaybe)
-import Data.Number (fromString, infinity, isNaN)
+import Data.Number (infinity, isNaN)
 import Dom.Events (dispatchBubbling)
 import Dom.HTMLTableRowElement (getEndInput, getStartInput)
 import Dom.Window (getDocument)
@@ -24,6 +25,7 @@ import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
 import Web.HTML.HTMLInputElement as HI
+import Web.HTML.HTMLTableElement as HT
 
 shiftSubtitlesButtonId :: String
 shiftSubtitlesButtonId = "shiftSubtitlesButton"
@@ -48,22 +50,20 @@ shiftSubtitlesListener _ = genericErrorsHandler do
     unless (isNaN delta || delta == 0.0) do
       log $ "[ShiftSubtitles] Shifting all rows by " <> show delta <> " ms"
       components <- loadComponents
-      rows <- getRows (view _subtitleTable components)
+      let table = view _subtitleTable components
+      cutStart <- HI.valueAsNumber (view _cutStart components)
+      cutEnd <- HI.valueAsNumber (view _cutEnd components)
+      -- the current cut length bounds the rows; an unreadable cut leaves them unbounded
+      let maxMs = if isNaN cutStart || isNaN cutEnd then infinity else cutEnd - cutStart
+      rows <- getRows table
       for_ rows \row -> do
         startInput <- getStartInput row
         endInput <- getEndInput row
         start <- HI.valueAsNumber startInput
         end <- HI.valueAsNumber endInput
-        maxMs <- maxOf endInput
         unless (isNaN start || isNaN end) do
           let shifted = shiftRange maxMs delta { start, end }
           HI.setValue (show shifted.start) startInput
           HI.setValue (show shifted.end) endInput
-          -- Script changes fire no events: notify the overlay and the row validation.
-          traverse_ (dispatchBubbling "input" <<< HI.toEventTarget) [ startInput, endInput ]
-
--- | The clip length, set as the inputs' `max` once a result exists; unbounded before that.
-maxOf :: HI.HTMLInputElement -> Effect Number
-maxOf input = do
-  raw <- HI.max input
-  pure (fromMaybe infinity (fromString raw :: Maybe Number))
+      -- Script changes fire no events: one change notifies the overlay, the row validation and the draft.
+      dispatchBubbling "change" (toEventTarget (HT.toElement table))

@@ -6,7 +6,7 @@ import Effect (Effect)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Prelude (bind, identity, pure, show, ($), (<#>), (<>), (>>=), (>>>))
 import Components.HtmlIdAndClasses (subtitleTableId)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber)
 import Web.DOM.Element (Element, toParentNode)
 import Web.DOM.ParentNode (QuerySelector(..), querySelector)
 import Web.HTML.HTMLInputElement as HI
@@ -45,7 +45,7 @@ getInputValueFromCell cell = do
   let parentNode = toParentNode element
   elementMaybe <- querySelector (QuerySelector "input") parentNode
   let inputMaybe = elementMaybe >>= HI.fromElement
-  maybe (pure Nothing) (\input -> valueAsNumber subtitleTableId input <#> floor >>> Just) inputMaybe
+  maybe (pure Nothing) (\input -> flooredValueAsNumber subtitleTableId input <#> floor >>> Just) inputMaybe
 
 getTextAreaValueFromCell :: HTC.HTMLTableCellElement -> Effect String
 getTextAreaValueFromCell cell = do

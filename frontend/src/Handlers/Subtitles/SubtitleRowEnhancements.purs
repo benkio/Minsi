@@ -20,6 +20,7 @@ import Data.Number as Number
 import Data.String.CodeUnits (length)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
+import Dom.HTMLMediaElement (currentPositionMs)
 import Dom.HTMLTableRowElement (getEndInput, getStartInput, getTableCellValue)
 import Dom.Window (getDocument)
 import Effect (Effect)
@@ -175,7 +176,7 @@ rowButtonListener _ ev = genericErrorsHandler $ void $ runMaybeT do
     lift do
       components <- loadComponents
       media <- getMediaElement components
-      seconds <- currentTime media
+      positionMs <- currentPositionMs media
       -- same value the header Start/End buttons write
       input <- if isStart then getStartInput row else getEndInput row
-      setValue (show (seconds * 1000.0)) input
+      setValue (show positionMs) input

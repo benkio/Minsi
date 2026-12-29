@@ -24,7 +24,8 @@ import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
 import Web.HTML.HTMLButtonElement as HB
-import Web.HTML.HTMLMediaElement (HTMLMediaElement, currentTime)
+import Dom.HTMLMediaElement (currentPositionMs)
+import Web.HTML.HTMLMediaElement (HTMLMediaElement)
 import Web.HTML.HTMLTableElement as HT
 import Web.HTML.HTMLTableRowElement as HTR
 import Web.HTML.HTMLTableSectionElement as HTS
@@ -73,8 +74,7 @@ cloneFirstRow firstRow subtitleTable media = do
   clonedRowNode <- deepClone (HTR.toNode firstRow)
   clonedRow <- maybe (throwMinsiError (HTMLElementNotFound "ClonedRow")) pure (fromNode clonedRowNode >>= HTR.fromElement)
   log "Subtitle row clone - get current media value (ms)"
-  endSeconds <- currentTime media
-  let endValueMs = endSeconds * 1000.0
+  endValueMs <- currentPositionMs media
   log $ "Subtitle row clone - Set End Last row to " <> show endValueMs
   setTableCellValue "End" (show endValueMs) firstRow
   let newStartValue = show $ endValueMs + 100.0
@@ -86,6 +86,7 @@ cloneFirstRow firstRow subtitleTable media = do
   fontColor <- getTableCellValue "FontColor" firstRow
   log $ "Subtitle row clone - Set new row to Font/Color to " <> fontColor
   setTableCellValue "FontColor" fontColor clonedRow
+  setTableCellValue "Content" "" clonedRow
   size <- getTableCellValue "Size" firstRow
   log $ "Subtitle row clone - Set new row size to " <> size
   setTableCellValue "Size" size clonedRow

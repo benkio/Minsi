@@ -7,6 +7,7 @@ import Control.Monad.Loops (iterateUntilM)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Maybe.Trans (MaybeT(..), runMaybeT)
 import Data.Foldable (traverse_)
+import Components.FormLock (isFormLocked)
 import Components.Toast (showActionToast)
 import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Effect (Effect)
@@ -91,8 +92,9 @@ removeRowFromDom tableRow = do
 -- | Puts a removed row back before the sibling it had (or at the end when that sibling is gone).
 restoreRow :: Node -> Node -> Maybe Node -> Effect Unit
 restoreRow rowNode parent next = do
+  locked <- isFormLocked
   alreadyBack <- isJust <$> parentNode rowNode
-  unless alreadyBack do
+  unless (locked || alreadyBack) do
     anchorStillThere <- maybe (pure false) (Node.contains parent) next
     case next of
       Just anchor | anchorStillThere -> insertBefore rowNode anchor parent

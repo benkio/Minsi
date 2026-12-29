@@ -254,6 +254,8 @@ config {
     mp3_extraction_time_limit: Duration = 5.seconds
     gif_creation_time_limit: Duration = 60.seconds
     unknown_version: String = "unknown"
+    -- The running Minsi release; supplied by the build, no default.
+    current_version: String
 }
 
 ------------------------------------------------------------

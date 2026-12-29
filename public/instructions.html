@@ -210,6 +210,22 @@
                 <li><strong>[</strong> / <strong>]</strong> — Set subtitle start/end from current result media position (fallback)</li>
               </ul>
 
+              <h5 class="mt-4 mb-2">9. Using Minsi from a phone</h5>
+              <p class="text-muted small mb-2">
+                Open the address of the PC running Minsi in the phone browser
+                (e.g. <code>http://&lt;pc-lan-ip&gt;:8876</code>, or its Tailscale
+                address away from home). The README explains the firewall and
+                Tailscale setup. Only use it on your own network or tailnet:
+                Minsi has no login.
+              </p>
+              <ul class="small mb-3">
+                <li>The layout and controls adapt to touch screens; the keyboard shortcuts above need a hardware keyboard.</li>
+                <li><strong>Local File</strong> opens the phone’s file picker, so you can choose a video from device storage, not only the gallery.</li>
+                <li><strong>📋 Copy position</strong> also works over plain <code>http://</code>, where browsers block the normal clipboard.</li>
+                <li><strong>Add to Home Screen</strong> in the browser menu installs Minsi as an app icon. It still needs the server to be reachable.</li>
+                <li>On Android, once installed over <code>https://</code> (or <code>localhost</code>), <strong>Share</strong> on a YouTube video lists Minsi and fills the URL field with the shared link. Over plain <code>http://</code> on a LAN address, and on iOS, the share sheet does not offer Minsi.</li>
+              </ul>
+
               <hr class="my-4" />
               <p class="text-muted small mb-2">
                 <strong>Validation:</strong> The app checks that the video URL is non-empty and from a supported host, the output filename follows the <code>prefix_Name</code> format, artist and title contain only allowed characters, the clip range is valid (end &gt; start + 100 ms), and subtitle times (if any) fall within the clip. Errors appear in the <strong>Minsi Log</strong> (left panel) or in a modal for critical failures.

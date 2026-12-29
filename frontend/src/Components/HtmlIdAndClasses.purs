@@ -30,6 +30,12 @@ cutEndClockId = "cutEndClock"
 autoEndAttribute :: String
 autoEndAttribute = "data-auto-end"
 
+-- | Set on End when the user chose it (typed or dragged, taken from the preview, a result trim, a state
+-- | import or a restored draft that was not automatic): later URLs keep it, even when it equals the
+-- | default or the tracked automatic length.
+explicitEndAttribute :: String
+explicitEndAttribute = "data-explicit-end"
+
 -- | Set on Start when a saved draft filled the form: the next loaded video must not reset it.
 draftRestoredAttribute :: String
 draftRestoredAttribute = "data-draft-restored"

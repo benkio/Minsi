@@ -13,7 +13,7 @@ import Components.HtmlComponents.Lenses (_sortSubtitlesButton, _subtitleTable)
 import Components.HtmlIdAndClasses (subtitleTableId)
 import Data.Lens (view)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -39,7 +39,7 @@ sortSubtitlesButtonEventListener table _ = genericErrorsHandler do
     traverse
       ( \row -> do
           startInput <- getStartInput row
-          start <- valueAsNumber subtitleTableId startInput
+          start <- flooredValueAsNumber subtitleTableId startInput
           pure { row, start }
       )
       rows

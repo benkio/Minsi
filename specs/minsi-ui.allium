@@ -68,7 +68,7 @@ entity ClipForm {
     video_url: String
     local_file_chosen: Boolean
     cut: core/MediaRange
-    cut_end_is_automatic: Boolean   -- End was filled from the video length, not by the user
+    cut_end_is_automatic: Boolean   -- End holds config.default_cut_end_ms or the auto-filled video length, not a value the user set
     reverse_loop: Boolean
     playback_speed: Decimal
     audio_shift_ms: Integer
@@ -92,6 +92,12 @@ entity ClipForm {
     -- such a request), so the form is invalid while both are present.
     reverse_loop_conflict: reverse_loop and subtitle_rows.count > 0
     is_valid: output_name_valid and not reverse_loop_conflict and form_is_valid(this)
+    -- Apply needs a source: a non-empty URL in web-URL mode, a chosen file
+    -- in local-file mode.
+    has_source: (source_kind = web_url and trim(video_url) != "") or (source_kind = local_file and local_file_chosen)
+    -- True while an Apply run is uploading or computing (see the
+    -- FormLockedWhileRunning guarantee).
+    locked: ApplyRuns.any(r => r.status in { uploading, computing })
     cut_summary: if not core/is_valid_range(cut.start_ms, cut.end_ms): "End must be more than 100 ms after Start" else: clock(cut.length_ms)
 }
 
@@ -171,6 +177,7 @@ entity TextDialog {
 
 config {
     toast_autohide: Duration = 5.seconds
+    undo_toast_autohide: Duration = 8.seconds        -- the "Undo" toast outlives the normal one
     log_entry_lifetime: Duration = 5.seconds
     text_dialog_autohide: Duration = 5.seconds
     loading_dialog_linger: Duration = 1.second
@@ -179,6 +186,7 @@ config {
     new_row_start_offset_ms: Integer = 100
     new_row_end_offset_ms: Integer = 201
     seek_step_ms: Integer = 500
+    default_cut_end_ms: Integer = 100000             -- End on a fresh page, before any video length is known
 }
 
 ------------------------------------------------------------
@@ -232,8 +240,8 @@ rule TextDialogAutoHides {
 rule PageOpened {
     when: PageOpened(user)
     ensures:
-        form.source_kind = web_url
-        form.video_url = ""
+        if saved_draft() = null:
+            form.source_kind = web_url
     ensures: StartupChecksRequested(user: user)
 
     @guidance
@@ -244,9 +252,48 @@ rule PageOpened {
         -- confirmation.
 }
 
+rule DraftRestored {
+    when: PageOpened(user)
+    let draft = saved_draft()
+    requires: draft != null
+    ensures:
+        form.source_kind = draft.source_kind
+        form.video_url = draft.video_url
+        form.local_file_chosen = false
+        form.output_name = draft.output_name
+        form.artist = draft.artist
+        form.title = draft.title
+        form.cut = draft.cut
+        form.cut_end_is_automatic = draft.cut_end_is_automatic
+        form.playback_speed = draft.playback_speed
+        form.audio_shift_ms = draft.audio_shift_ms
+        form.reverse_loop = draft.reverse_loop
+    ensures: Toast.created(kind: success, message: "Restored your last session", sticky: false, shown_at: now)
+
+    @guidance
+        -- The page keeps one draft of the form settings in the browser:
+        -- source kind, video URL, output name, artist, title, cut start and
+        -- end, whether End was automatic, playback speed, audio shift and
+        -- reverse loop. Subtitle rows and the local file itself are never
+        -- part of it. The draft is saved in both web-URL and local-file
+        -- mode; a local-file draft comes back in local-file mode with no
+        -- file chosen, so the user chooses the file again. It is saved once
+        -- the form has gone 500 ms without edits, and also when the page is
+        -- hidden or left (pagehide / visibilitychange), so the last edit is
+        -- not lost.
+        -- When the restored URL loads, the restored cut is kept: unlike
+        -- VideoUrlEntered, start is not reset to the URL's t= offset. A
+        -- shared link replaces this (see PageOpenedWithSharedLink).
+}
+
 rule PageOpenedWithSharedLink {
     when: PageOpenedWithSharedLink(user, shared_fields)
     requires: first_link_in(shared_fields) != null
+    ensures:
+        form.source_kind = web_url
+        form.video_url = first_link_in(shared_fields)
+        form.cut.end_ms = config.default_cut_end_ms
+        form.cut_end_is_automatic = true
     ensures: VideoUrlEntered(user: user, url: first_link_in(shared_fields))
 
     @guidance
@@ -255,6 +302,19 @@ rule PageOpenedWithSharedLink {
         -- first http(s) link, looked up in that order, is entered as if the
         -- user had typed it, so it wins over a saved draft's URL and goes
         -- through the usual validation. Without a link nothing changes.
+        -- A shared link starts a different video, so a restored draft's cut
+        -- does not carry over: End goes back to automatic (the video
+        -- length) and Start comes from the URL, as for any entered URL.
+        -- The URL is put in the field at once, but VideoUrlEntered only
+        -- happens once the YouTube player API is ready (it waits up to about
+        -- 15 seconds); if the API never becomes ready the URL sits in the
+        -- field without having been entered.
+        -- The switch to web-URL mode happens at once, before waiting for the
+        -- API: the URL is written to the field, the source becomes web_url,
+        -- End is reset to config.default_cut_end_ms and marked automatic,
+        -- and the cut summary and Apply state refresh. So the source is
+        -- web_url with the default End even if VideoUrlEntered never
+        -- happens; when it does, End is replaced by the video length.
         -- Sharing needs a secure context (HTTPS or localhost); over plain
         -- HTTP on a LAN address the browser never offers Minsi as a target.
 }
@@ -291,9 +351,10 @@ rule VideoUrlEntered {
 
     @guidance
         -- The preview embeds the video starting at the URL's t= offset.
-        -- End is replaced by the real video length only while it still holds
-        -- the page default or a previously auto-filled length; a value the
-        -- user picked is kept.
+        -- End is replaced by the real video length only while it is
+        -- automatic, i.e. it still holds config.default_cut_end_ms or a
+        -- previously auto-filled length; a value the user picked, a trimmed
+        -- End or an imported End is kept.
 }
 
 rule InvalidVideoUrlEntered {
@@ -362,8 +423,17 @@ rule OutputNameEdited {
     ensures:
         if core/is_valid_output_name(name):
             form.needs_upload = true
+        else if length(name) > core/config.max_output_name_length:
+            RaisedError.created(kind: invalid_input, message: output_name_length_message(name))
         else:
-            RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name, not ending in Gif")
+            RaisedError.created(kind: invalid_input, message: "Format must be: prefix_Name (1-5 lowercase letters, underscore, then capitalized letters/numbers; must not end in 'Gif')")
+
+    @guidance
+        -- An invalid name gets one of two messages. A name longer than
+        -- max_output_name_length characters gets the length message,
+        -- "Length must be max 50 chars. Got: N" (N is the name's length,
+        -- 50 is max_output_name_length), whatever its format. Every other
+        -- invalid name gets the Format message.
 }
 
 rule ArtistEdited {
@@ -376,6 +446,12 @@ rule ArtistEdited {
     ensures:
         if trim(artist) = "" or not is_printable_latin(artist):
             RaisedError.created(kind: invalid_input, message: "artist")
+
+    @guidance
+        -- The page remembers recently used artists in the browser (the
+        -- newest 8, duplicates ignoring case) and offers them as
+        -- suggestions ahead of the built-in ones. A suggestion has no
+        -- effect on the output name unless it is a KnownArtist.
 }
 
 rule TitleEdited {
@@ -451,8 +527,9 @@ rule ApplyStarted {
         -- non-closable and has no timer of its own: it stays until the run
         -- reaches succeeded or failed (including the status polling timeout).
         -- Ctrl/Cmd+Enter triggers Apply from anywhere on the page.
-        -- The Apply button is disabled until there is a source (a non-empty
-        -- video URL or a chosen local file), and while a run is in progress,
+        -- The Apply button is disabled until the form has a source
+        -- (form.has_source: a non-empty video URL in web-URL mode or a
+        -- chosen local file in local-file mode), and while a run is in progress,
         -- where it reads "Processing…"; Ctrl/Cmd+Enter does nothing while it
         -- is disabled. With a source and a valid range a summary line under
         -- the button shows the clip, e.g. "Clip 0:12 → 0:19 · MP4".
@@ -561,6 +638,11 @@ rule SubtitleTableEdited {
     @guidance
         -- Typing subtitle text never triggers timing validation; timing and
         -- style edits re-validate every row and report the first bad row.
+        -- For mp4 output only, a subtitle overlay is drawn over the result
+        -- video: the rows whose span contains the playback position, plus
+        -- the row being edited. Each text cell shows an n/30 character
+        -- counter (counted in UTF-16 units), red at 30 or more. The overlay
+        -- is a preview only and does not change the output.
 }
 
 rule AddSubtitleRow {
@@ -592,14 +674,27 @@ rule AddSubtitleRow {
 rule RemoveSubtitleRow {
     when: RemoveSubtitleRow(user, row)
     ensures: not exists row
+    ensures: SubtitleTableEdited(user: user, edited_text_field: false)
 
     @guidance
-        -- Both the button and the "-" shortcut show an "Undo" toast for a
-        -- few seconds; undoing puts the same row back in its place.
-        -- Separately from the rules, the page remembers the last-used web
-        -- URL and settings (not subtitle rows or local files) in the
-        -- browser and restores them on load, and remembers recently used
-        -- artists for the artist suggestions.
+        -- Both the button and the "-" shortcut show an "Undo" toast that
+        -- stays for undo_toast_autohide (longer than the normal
+        -- toast_autohide); see UndoSubtitleRowRemoval.
+}
+
+rule UndoSubtitleRowRemoval {
+    when: UndoSubtitleRowRemoval(user, row)
+    requires: not form.locked
+    ensures: SubtitleRowRestored(form: form, row: row)
+    ensures: SubtitleTableEdited(user: user, edited_text_field: false)
+
+    @guidance
+        -- Undo puts the same row back (same times, text and style) before
+        -- the sibling it had when removed, or at the bottom of the table if
+        -- that sibling is gone. Removing or restoring a row re-validates
+        -- every row's timing, as a timing edit does (SubtitleTableEdited).
+        -- The undo is offered for undo_toast_autohide after the removal.
+        -- It is not possible while an Apply run is in progress.
 }
 
 rule RemoveTopSubtitleRow {
@@ -607,9 +702,13 @@ rule RemoveTopSubtitleRow {
     let top = top_row(form.subtitle_rows)
     requires: exists top
     ensures: not exists top
+    ensures: SubtitleTableEdited(user: user, edited_text_field: false)
 
     @guidance
-        -- Shortcut "-". Like "=", "/" and "\", it stays active inside the
+        -- Shortcut "-". Like RemoveSubtitleRow, removing the top row
+        -- re-validates every row's timing and shows the same "Undo" toast
+        -- for undo_toast_autohide; see UndoSubtitleRowRemoval.
+        -- Like "=", "/" and "\", it stays active inside the
         -- subtitle table, including the subtitle text cells, so subtitles
         -- can be edited without the mouse. This is deliberate: typing one
         -- of these four characters in a subtitle text cell triggers the
@@ -654,6 +753,12 @@ rule ShiftSubtitles {
         -- draft, and there is no undo for a shift: shifting by the opposite
         -- amount reverses it unless a row was held at a wall). The subtitle
         -- overlay is notified of each changed time like a manual edit.
+        -- The upper bound is the current form cut length (form.cut.length_ms),
+        -- not the cut of the last result. When the cut inputs are empty or
+        -- non-numeric there is no upper bound: rows are not capped on the
+        -- right. A row whose own start or end is unreadable (empty or
+        -- non-numeric) is skipped and left unchanged. A shift re-validates
+        -- the rows' timing once for the whole table, not once per row.
 }
 
 rule SetTopSubtitleTime {
@@ -673,6 +778,39 @@ rule SetTopSubtitleTime {
         -- (see RemoveTopSubtitleRow).
 }
 
+rule SetSubtitleRowTime {
+    when: SetSubtitleRowTime(user, row, which)
+    ensures:
+        if which = start:
+            row.start_ms = form.result_position_ms
+        else:
+            row.end_ms = form.result_position_ms
+
+    @guidance
+        -- Each row card has Set Start and Set End buttons that take the
+        -- result preview position, like SetTopSubtitleTime does for the top
+        -- row.
+        -- result_position_ms is the result preview playback position in
+        -- whole milliseconds, rounded down (floor). Every row time taken
+        -- from it (here, in SetTopSubtitleTime through the header Set Start
+        -- and Set End buttons and the "/" and "\" shortcuts, and in
+        -- AddSubtitleRow) is therefore a whole number of milliseconds, and
+        -- so is the copied position. The result trims are the exception:
+        -- in their formulas below, result_position_ms stands for the exact
+        -- (unfloored) playback position, which is mapped through the cut
+        -- and speed and then rounded once with round_to_ms. The result can
+        -- therefore differ from mapping the floored position by a few
+        -- milliseconds at high playback speeds.
+        -- Live row validation, sorting and the request (and so Apply, Export
+        -- and Download All) read each row time the same way, as a whole
+        -- number of milliseconds rounded down, so they always agree. A
+        -- fractional value typed into a time cell is rounded down by all of
+        -- them: start 1000.6 and end 1100.9 are read as 1000 and 1100. The
+        -- subtitle overlay and ShiftSubtitles read the cell text as typed
+        -- (they only drive a preview and a bulk edit; a whole shift amount
+        -- keeps whole times whole).
+}
+
 -- Result preview helpers -----------------------------------------------------------
 
 -- The preview position is mapped back to source time through the cut and
@@ -681,7 +819,9 @@ rule SetTopSubtitleTime {
 -- repeating a trim at the same frame gives the same value. Audio shift and
 -- reverse loop offsets are not part of the mapping. The mapped position is
 -- rounded to the nearest whole millisecond (round_to_ms) before it is
--- validated and assigned, because cut endpoints are integers.
+-- validated and assigned, because cut endpoints are integers. In these
+-- formulas result_position_ms is the exact playback position, not the
+-- floored one used for subtitle row times and the copied position.
 rule TrimStartFromResult {
     when: TrimStartFromResult(user)
     let new_start = round_to_ms(form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed)
@@ -699,9 +839,16 @@ rule TrimEndFromResult {
     ensures:
         if core/is_valid_range(form.cut.start_ms, new_end):
             form.cut.end_ms = new_end
+            form.cut_end_is_automatic = false
             form.needs_upload = true
         else:
             RaisedError.created(kind: invalid_input, message: "start >= end - 100")
+
+    @guidance
+        -- A trimmed End is never automatic, like CutPointTakenFromPreview,
+        -- even when its value happens to equal the tracked auto-filled
+        -- length or config.default_cut_end_ms, so a later URL change keeps
+        -- the trimmed value.
 }
 
 rule CopyPlaybackPosition {
@@ -724,6 +871,8 @@ rule ClipboardWriteSucceeds {
 
     @guidance
         -- A failure to show this toast is not reported as a copy failure.
+        -- Copying also works on plain http://<lan-ip>, where the async
+        -- clipboard API is unavailable, through a fallback copy.
 }
 
 rule ClipboardWriteFails {
@@ -783,6 +932,28 @@ rule ExportState {
     ensures: TextDialog.created(content: request_json(form), shown_at: now)
 }
 
+rule DownloadTextDialogContent {
+    when: DownloadTextDialogContent(user, dialog)
+    ensures: TextFileDownloadStarted(content: dialog.content)
+
+    @guidance
+        -- The text dialog's download button saves its content as a file:
+        -- minsi-state.json for an export, <name>.md for a transcript.
+}
+
+rule CopyTextDialogContent {
+    when: CopyTextDialogContent(user, dialog)
+    ensures: ClipboardWriteRequested(text: dialog.content)
+
+    @guidance
+        -- The text dialog's "Copy to clipboard" button copies its content
+        -- through the same clipboard write as CopyPlaybackPosition: success
+        -- shows the "Copied to clipboard" success toast
+        -- (ClipboardWriteSucceeds); failure raises clipboard_unavailable,
+        -- critical, with a message starting "Could not copy to clipboard: "
+        -- (ClipboardWriteFails).
+}
+
 rule ImportStateMalformed {
     when: ImportState(user, json)
     requires: not is_clip_request_json(json)
@@ -802,8 +973,13 @@ rule ImportState {
     ensures:
         form.results_visible = true
         form.subtitles_panel_visible = not form.reverse_loop
+    ensures: form.cut_end_is_automatic = false
 
     @guidance
+        -- The imported End is never automatic, even when its value happens
+        -- to equal the tracked auto-filled length or
+        -- config.default_cut_end_ms, so a later URL change keeps the
+        -- imported End.
         -- The result panels are revealed even when no outputs exist for the
         -- imported output name; by design the user sees them empty and runs
         -- Apply. The revealed results are assumed to have been rendered
@@ -811,6 +987,10 @@ rule ImportState {
         -- those values (result_cut and result_playback_speed are replaced).
         -- A local-file source cannot re-select the file: the form switches
         -- to local-file mode with no file chosen (the effect above).
+        -- The JSON can be pasted or loaded from a file. A file read that
+        -- finishes after a newer file choice, an edit of the text or a
+        -- reset of the dialog is ignored; opening the dialog clears the
+        -- file picker.
 }
 
 -- Downloads ------------------------------------------------------------------------
@@ -920,19 +1100,23 @@ surface Workbench {
         PlaybackSpeedEdited(user, speed)
         AudioShiftEdited(user, shift_ms)
         ReverseLoopToggled(user, enabled)
-        Apply(user)
+        Apply(user) when form.has_source
         SubtitleTableEdited(user, edited_text_field)
         AddSubtitleRow(user)
         RemoveSubtitleRow(user, row)
+        UndoSubtitleRowRemoval(user, row)
         RemoveTopSubtitleRow(user)
         SortSubtitleRows(user)
         ShiftSubtitles(user, delta_ms)
         SetTopSubtitleTime(user, which)
+        SetSubtitleRowTime(user, row, which)
         TrimStartFromResult(user) when form.results_visible
         TrimEndFromResult(user) when form.results_visible
         CopyPlaybackPosition(user)
         CopyTranscript(user)
         ExportState(user)
+        DownloadTextDialogContent(user, dialog)
+        CopyTextDialogContent(user, dialog)
         ImportState(user, json)
         DownloadAllOutputs(user)
         DownloadFullVideo(user)

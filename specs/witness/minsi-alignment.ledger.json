@@ -24,33 +24,37 @@
     "backend/test/Support/Fixtures.purs": "sha256:dcacbee27f92d41142e2331e27789578f3e865742c44c79053bec3937c5cd5c2",
     "backend/test/Job/JobLifecycleSpec.purs": "sha256:3137b745ab0b135cc9d965e4442ae561da6e603b3727f690363fa3902e3d324e",
     "backend/test/Job/OutputExpirySpec.purs": "sha256:9c6aa370ccdde1261a142949b24b67fe6f06faf0db530eaaf315c5efaf0c8752",
-    "backend/test/Controller/UploadLocalVideoSpec.purs": "sha256:9842c847baa89dde87419ea65f51ede9d17801c1c6f012465032712c782b6e18",
+    "backend/test/Controller/UploadLocalVideoSpec.purs": "sha256:00d697e506e95f3c9c58b3326cbbc6a5f5bc30074625b4241ca6c6fbef9d22e9",
     "backend/test/Controller/ResetEverythingSpec.purs": "sha256:4638ff29341984ed7377ad6dbf21bfaf460a7925c79d9e95652305b7a6230e38",
     "backend/test/Controller/OutputRetrievalSpec.purs": "sha256:2274f665d1185536948aa3b90541c21a06289a2d5b49e1c03ce9edae58fd0af0",
     "backend/test/Compute/PlanningFlowSpec.purs": "sha256:41e8cc9a0cb12d71420ec28e847171c97ea28c7b6e0e84c26a791b60439ef396",
-    "backend/test/ConfigDefaultsSpec.purs": "sha256:fee526f517638d52ad45f8f56710b1dd59d916b0286edd3b4adb25669ceaf2fc",
+    "backend/test/ConfigDefaultsSpec.purs": "sha256:6e75f71c83e40b3687e6500603b83903291017d175be4e118b642cda6724a934",
     "shared/test/Model/SpecValueTypesSpec.purs": "sha256:1966f0679d2b686913aab59d6fe7ba85e1930e29884acbe081a9e687e36f053e",
     "shared/test/Validations/SharedClipValidationContractSpec.purs": "sha256:53bc2d785999870e353fcfb7ad2d30cdea24e6fee3817fc9e3411ce3302c5b62",
     "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
     "frontend/test/Model/FormValidityRulesSpec.purs": "sha256:a441961d8eb9f445d515acc9a38cec1e22b456c2009b67203b0df6e982e89a9c",
     "frontend/test/Endpoints/ApplyTimeoutsSpec.purs": "sha256:fbb07c2424fa32a817696afba0b6c5805f726a624428ae22a40e7c1bda9b1500",
-    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:048d963eb6bbcc1326bf632868283c45fc7d0edf4dbf0fd086cd96a89cf4c3c8",
-    "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:cb394199d42f6dbb30dfef4d8360f65bda4101e25183bcff34563d862cd230c5"
+    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+    "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
+    "frontend/test/Handlers/ShareTargetSpec.purs": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67"
   },
-  "reconciliation": "252 obligations, 156 covered, 96 uncovered",
+  "reconciliation": "266 obligations, 175 covered, 91 uncovered",
   "last_results": {
     "weed": {
       "phase": "weed",
       "mode": "check",
-      "verdict": "clean",
-      "scope": "changes since 378b6be (ClipPipelineSucceeds / ClipPipelineCompleted(engine, job, request, plan) / PipelineExecution surface / ResetEverything guidance vs ComputeController, Pipeline, InMemoryDB, CleanupOutput)",
-      "divergences": [],
-      "summary": "Clean: formal clauses and guidance agree and match the code. Earlier full passes: 8 -> 4 -> 3 divergences, all resolved or decided by the owner; scoped passes: 1 -> 0."
+      "verdict": "dirty",
+      "scope": "full: specs/minsi.allium + specs/minsi-ui.allium vs backend/, shared/, frontend/ (working tree on feat/176-specs-tests-docs-aligned), both directions",
+      "divergences": [
+        "result_duration_ms is declared Integer, but TrimEndFromResult uses the exact fractional media duration (ResultMedia/CutButtonsHandlers.purs:66-68); the trim result can differ by a few ms at high speed",
+        "'cut endpoints are integers' and 'a whole shift amount keeps whole times whole' do not hold for a hand-typed fractional cut value, which is read unfloored into the request, the result cut and the shift bound"
+      ],
+      "summary": "History in #176: full passes found 15, 6, 4, 2, 1 divergences, then a pass with 0 divergences, then (after the whole-ms row-time change) 1, 1 and 1 wording divergences about rounding, all fixed. The last full pass left 2 rounding-abstraction items, both low impact and both waiting for an owner decision: floor the cut inputs and use whole-ms durations in code, or accept the spec's whole-number abstraction for typed fractional cuts and the exact media duration. Everything else (explicit/automatic End on every setter, source_kind, has_source, drafts, undo, shift, whole-ms row times) matches."
     },
     "propagate": {
       "phase": "propagate",
-      "summary": "252 obligations, 156 covered, 96 uncovered",
-      "failing_generated_tests_at_propagate_time": 3,
+      "summary": "266 obligations, 175 covered, 91 uncovered",
+      "failing_generated_tests_at_propagate_time": 0,
       "failing_generated_tests_now": 0
     }
   },
@@ -63,6 +67,112 @@
       "old_hash": "sha256:c95437997cd5960fa7e3686bd6dda9150f191aaa424d578c628f12aff22180e5",
       "new_hash": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
       "reason": "owner asked to inline isTranscriptRejection into callTranscript; the status-mapping assertion in rule-entity-creation.TranscriptFetchRejected.1 lost its seam and was removed (kind, severity and message assertions kept)"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:048d963eb6bbcc1326bf632868283c45fc7d0edf4dbf0fd086cd96a89cf4c3c8",
+      "new_hash": "sha256:95974453b7565e4d143220973ca3960b3815568f346141b5868af878e7ad7bee",
+      "reason": "issue #176 (spec additions DraftRestored, UndoSubtitleRowRemoval, SetSubtitleRowTime, DownloadTextDialogContent, ClipForm.has_source, undo_toast_autohide, PageOpenedWithSharedLink): earlier tests (undo, saved draft, overlay, clone/undo-lock/shift/draft-detail tests from #132, 2f54c0e and the #176 code fix) re-titled with the obligation ids they cover; the local-file draft test also asserts no file is chosen; new tests for rule-entity-creation.DraftRestored.1, rule-failure.DraftRestored.1, rule-success.RemoveSubtitleRow (table re-validation), rule-success.UndoSubtitleRowRemoval via the toast's Undo, rule-success.SetSubtitleRowTime, rule-success.DownloadTextDialogContent, derived.ClipForm.has_source, rule-success/rule-failure PageOpenedWithSharedLink, config-default.toast_autohide and config-default.undo_toast_autohide; helpers rowValues and applyEnabled added. No assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:cb394199d42f6dbb30dfef4d8360f65bda4101e25183bcff34563d862cd230c5",
+      "new_hash": "sha256:e281a0bc299496290dc76fd16de2faa748c3cfbf3edd7c7e2b580639b9204f11",
+      "reason": "issue #176: new jsdom helpers only (row button click, element click, localStorage clear, page URL, fake chosen file, YouTube API and Bootstrap Toast stand-ins, download spy); existing helpers unchanged."
+    },
+    {
+      "file": "backend/test/ConfigDefaultsSpec.purs",
+      "old_hash": "sha256:fee526f517638d52ad45f8f56710b1dd59d916b0286edd3b4adb25669ceaf2fc",
+      "new_hash": "sha256:6e75f71c83e40b3687e6500603b83903291017d175be4e118b642cda6724a934",
+      "reason": "cae00c2 removed config current_version and its value-pinning test ('is 4.5'); 98b5220 added the MINSI_PORT tests; issue #176 re-adds current_version without a default (supplied by the build), so its test now checks presence (not empty, not 'unknown') instead of a pinned value."
+    },
+    {
+      "file": "backend/test/Controller/UploadLocalVideoSpec.purs",
+      "old_hash": "sha256:9842c847baa89dde87419ea65f51ede9d17801c1c6f012465032712c782b6e18",
+      "new_hash": "sha256:00d697e506e95f3c9c58b3326cbbc6a5f5bc30074625b4241ca6c6fbef9d22e9",
+      "reason": "c36a974 (issue #154, before this baseline was last written but not recorded): added the rejection of upload names with an empty base name (.hidden.mp4); recorded during the #176 propagate run, no assertion removed."
+    },
+    {
+      "file": "frontend/test/Handlers/ShareTargetSpec.purs",
+      "old_hash": null,
+      "new_hash": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67",
+      "reason": "issue #176: added to the baseline; its extractSharedUrl tests (from #195) re-titled with rule-success.PageOpenedWithSharedLink and rule-failure.PageOpenedWithSharedLink.1, assertions unchanged."
+    },
+    {
+      "reconciliation": "264 obligations, 169 covered, 95 uncovered",
+      "previous_reconciliation": "252 obligations, 156 covered, 96 uncovered",
+      "reason": "issue #176 recount against allium plan of both specs (110 + 154 ids). The earlier count missed the two PageOpenedWithSharedLink obligations added by #195 and still counted config-default.current_version removed by cae00c2. The ten ids added by #176 are covered (config-default.current_version, config-default.undo_toast_autohide, derived.ClipForm.has_source, rule-success.DraftRestored, rule-failure.DraftRestored.1, rule-entity-creation.DraftRestored.1, rule-success.UndoSubtitleRowRemoval, rule-failure.UndoSubtitleRowRemoval.1, rule-success.SetSubtitleRowTime, rule-success.DownloadTextDialogContent), as are rule-success.PageOpenedWithSharedLink, rule-failure.PageOpenedWithSharedLink.1 and config-default.toast_autohide (a Bootstrap Toast stand-in in jsdom now observes the 5 s and 8 s delays).",
+      "uncovered_reason_changed": {
+        "rule-success.PageOpened": "infrastructure-gap: StartupChecksRequested goes through Startup.CheckUpdates/CheckDependencies, which call the backend with fetch directly (no injectable client). The rule's form effect (web-URL source when there is no saved draft) is covered by rule-failure.DraftRestored.1, and the errors each check creates by rule-entity-creation.*."
+      },
+      "uncovered_unchanged_reasons": "the other 94 uncovered obligations keep the reasons recorded at the 54f0502 propagate run (.allium-loop/minsi-alignment.coverage.json); entity-fields.ClipForm, rule-success.SubtitleTableEdited and rule-failure.SubtitleTableEdited.1 changed text in the spec but their reasons still hold"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:95974453b7565e4d143220973ca3960b3815568f346141b5868af878e7ad7bee",
+      "new_hash": "sha256:39c2f1e93604e83e84c760d6bcdc3f3048554109f21b12db9abc2ecf2ddd1e22",
+      "reason": "issue #176 follow-up: after the last ledger update two tests were added (rule-success.DraftRestored: a restored local-file draft with a URL has Apply disabled with the choose-file reason; rule-success.PageOpenedWithSharedLink: a draft in local-file mode shows the URL field and hides the file picker, cut summary follows the reset End). This propagate run adds: rule-success.OutputNameEdited length branch (names over max_output_name_length get 'Length must be max 50 chars. Got: N' whatever the format, a short bad name gets the Format message, upload flag untouched), rule-success.RemoveTopSubtitleRow ('-' re-validates the table and shows the 8 s Undo toast that puts the row back), rule-success.CopyTextDialogContent (+ rule-success.ClipboardWriteSucceeds, rule-entity-creation.ClipboardWriteSucceeds.1: the dialog's Copy to clipboard button writes dialog.content and shows the non-sticky 'Copied to clipboard' toast) and rule-success.ClipboardWriteFails (a refused write raises a critical toast 'Could not copy to clipboard: <reason>'). Imports added. No existing assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:e281a0bc299496290dc76fd16de2faa748c3cfbf3edd7c7e2b580639b9204f11",
+      "new_hash": "sha256:59721b440cdbc08ed52ec983e79d482d9b8bd8f84562fc0422e8af44e1bc34cd",
+      "reason": "this propagate run: new jsdom helpers installClipboardSpy/removeClipboardSpy/clipboardWrites (async Clipboard API stand-in in a secure context, accepting or rejecting); existing helpers unchanged."
+    },
+    {
+      "reconciliation": "265 obligations, 173 covered, 92 uncovered",
+      "previous_reconciliation": "264 obligations, 169 covered, 95 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 155 ids). New id rule-success.CopyTextDialogContent is covered. With the clipboard stand-in, rule-success.ClipboardWriteSucceeds, rule-entity-creation.ClipboardWriteSucceeds.1 and rule-success.ClipboardWriteFails move from uncovered (needs-browser) to covered. The OutputNameEdited length branch and the RemoveTopSubtitleRow re-validation + Undo toast are spec changes to already-covered ids, now exercised by new tests. Per spec: minsi.allium 110/91/19, minsi-ui.allium 155/82/73.",
+      "uncovered_unchanged_reasons": "the other 92 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json",
+      "observation": "in jsdom the MINSI LOG write of a critical error does not complete ('Could not display error' is logged); the ClipboardWriteFails test asserts the critical toast only. Worth a browser check that the log entry appears."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:39c2f1e93604e83e84c760d6bcdc3f3048554109f21b12db9abc2ecf2ddd1e22",
+      "new_hash": "sha256:da82476029adac50e622f6df1ba7e612ac16d48335ee7bd2d48098265eb0a1ff",
+      "reason": "issue #176 follow-up (spec: config default_cut_end_ms, PageOpenedWithSharedLink ensures video_url and cut.end_ms = default, TrimEndFromResult/ImportState never leave End automatic). The code agent added rule-success.TrimEndFromResult (a trimmed End equal to the tracked automatic length is kept by a later URL), rule-success.ImportState x2 (an imported End equal to the page default / to the tracked automatic length is kept by a later URL) and replaceDefaultEnd/setMediaDuration imports. This propagate run adds config-default.default_cut_end_ms (defaultCutEnd is \"100000\" and is the End of a fresh page), a third rule-success.ImportState test (loadCurrentState switches the source to web_url with the imported URL, clears the file input, reveals the result panels with the subtitles panel only without reverse loop, the trim helpers map through the imported cut and speed, End not automatic), and strengthens the first rule-success.PageOpenedWithSharedLink DOM test: the draft End carries the explicit marker beforehand and after applySharedLink the explicit marker is gone (URL and End = defaultCutEnd were already asserted after the same call). No existing assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:59721b440cdbc08ed52ec983e79d482d9b8bd8f84562fc0422e8af44e1bc34cd",
+      "new_hash": "sha256:cbc49a557e2f53fb3dc4c5e3a0844ba243a5d3a928e08d1ad8136226fbba9fd1",
+      "reason": "issue #176 follow-up (code agent): new jsdom helper setMediaDuration (a known duration on the result media element); existing helpers unchanged."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "265 obligations, 173 covered, 92 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids). New id config-default.default_cut_end_ms is covered. rule-success.ImportState moves from uncovered (needs-browser) to covered: its form effects live in Model.State.StateToHtml.loadCurrentState, now exercised directly; the user_confirms requires and the modal click stay in importStateModalImportClick (rule-failure.ImportState.1/.2 remain uncovered, needs-browser). rule-success.TrimEndFromResult was covered by existing ResultTrimSpec tests and now also by a generated DOM test. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the other 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:da82476029adac50e622f6df1ba7e612ac16d48335ee7bd2d48098265eb0a1ff",
+      "new_hash": "sha256:6417896ac01b274b0dc6d819f77a2e491156b35a2a3e366af805612ce0b47e9c",
+      "reason": "issue #176 follow-up (code agent, owner decision: an End set by the user is never automatic, even when it equals the page default or the tracked automatic length). New describe 'an End set by the user is never automatic' with three tests and the markEndExplicit import: rule-success.CutRangeEdited (a fresh-page End is replaced by a later URL, an End typed by hand as 100000 carries the explicit marker and is kept), rule-success.CutPointTakenFromPreview (markEndExplicit removes the automatic marker and the End survives replaceDefaultEnd), rule-success.DraftRestored (a draft round-trip keeps a user-set 100000 End explicit and an untouched End automatic). Pure additions: no existing assertion weakened or removed."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids), no spec change. rule-success.CutRangeEdited and rule-success.DraftRestored were already covered and gain one test each. rule-success.CutPointTakenFromPreview stays uncovered (infrastructure-gap, needs-browser): the new test names it but exercises only markEndExplicit (cut_end_is_automatic = false); the rule's main effects, cut.start_ms/end_ms = preview_position_ms (the YouTube iframe player's current time) and needs_upload = true, live in the YT-player click handler and remain untested. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the other 90 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:6417896ac01b274b0dc6d819f77a2e491156b35a2a3e366af805612ce0b47e9c",
+      "new_hash": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+      "reason": "issue #176 follow-up (whole-ms subtitle row times; the spec's former SetSubtitleRowTime known-divergence note is resolved and removed). Four new tests in describe 'subtitle row time buttons' and new imports (either, elem, isValidRange, flooredValueAsNumber, getEndInput, validateAllRows, foreign setMediaCurrentTime): rule-success.SetSubtitleRowTime (a result position of 1000.6 ms is written as 1000 into the row's Start and End cells), rule-success.SetTopSubtitleTime (same for '/' and '\\'), rule-success.AddSubtitleRow (at 1000.6 ms the closed row ends at 1000 and the new top row spans 1100..1201), rule-success.SetSubtitleRowTime (typed 1000.6/1100.9 read floored as 1000/1100 by live validation, isValidRange false, and Apply's getValidatedState rejects the form). Pure additions: no existing assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:cbc49a557e2f53fb3dc4c5e3a0844ba243a5d3a928e08d1ad8136226fbba9fd1",
+      "new_hash": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
+      "reason": "issue #176 follow-up: new FFI helper setMediaCurrentTime (defines currentTime on the result media element) used by the whole-ms row-time tests in WorkbenchDomSpec.purs. Pure addition: existing helpers unchanged."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids, same id set as before; the minsi-ui.allium edit removing the known-divergence note added or removed no obligation). rule-success.SetSubtitleRowTime, rule-success.SetTopSubtitleTime and rule-success.AddSubtitleRow were already covered and gain the whole-ms tests (two for SetSubtitleRowTime, one each for the others). No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 188); allium check and analyse on both specs: 0 diagnostics, 0 findings. grep -rni 'known divergence' specs/*.allium: no match. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
     }
   ]
 }
