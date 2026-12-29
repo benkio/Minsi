@@ -45,6 +45,11 @@ class WhisperCppTest(unittest.TestCase):
                                  {"text": " mondo", "offsets": {"from": 500, "to": 900}}]}
         self.assertEqual(providers.parse_whispercpp(doc), [Word("ciao", 0.1, 0.4), Word("mondo", 0.5, 0.9)])
 
+    def test_word_probability_is_the_mean_token_probability(self):
+        doc = {"transcription": [{"text": " ciao", "offsets": {"from": 0, "to": 400},
+                                  "tokens": [{"text": " ci", "p": 0.5}, {"text": "ao", "p": 0.9}, {"text": "[_TT_20]", "p": 0.1}]}]}
+        self.assertEqual(providers.parse_whispercpp(doc), [Word("ciao", 0.0, 0.4, 0.7)])
+
     def test_missing_model_is_unavailable(self):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(providers.Unavailable):
             providers.local("a.mp3")

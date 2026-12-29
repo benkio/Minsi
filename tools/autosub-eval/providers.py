@@ -32,6 +32,7 @@ class Word:
     text: str
     start: float  # seconds
     end: float
+    prob: float | None = None  # provider confidence for the word, when it gives one
 
 
 class Unavailable(Exception):
@@ -91,12 +92,14 @@ def gemini(mp3, language="it", model=GEMINI_MODEL, api_key=None, post=_post):
 # --- local (whisper.cpp) ---------------------------------------------------------------------
 
 def parse_whispercpp(doc):
-    """whisper.cpp `-oj -ml 1` output: one word per `transcription` entry, offsets in ms."""
+    """whisper.cpp `-ojf -ml 1` output: one word per `transcription` entry, offsets in ms."""
     out = []
     for seg in doc["transcription"]:
         text = seg["text"].strip()
         if text:
-            out.append(Word(text, seg["offsets"]["from"] / 1000, seg["offsets"]["to"] / 1000))
+            ps = [t["p"] for t in seg.get("tokens", []) if "p" in t and not t["text"].lstrip().startswith("[")]
+            out.append(Word(text, seg["offsets"]["from"] / 1000, seg["offsets"]["to"] / 1000,
+                            round(sum(ps) / len(ps), 4) if ps else None))
     return out
 
 
@@ -108,7 +111,7 @@ def local(mp3, language="it", prompt=None, whisper_model=None, binary="whisper-c
     with tempfile.TemporaryDirectory() as d:
         wav = Path(d) / "a.wav"
         run(["ffmpeg", "-v", "error", "-i", str(mp3), "-ar", "16000", "-ac", "1", str(wav)], check=True)
-        cmd = [binary, "-m", model, "-f", str(wav), "-l", language, "-oj", "-ml", "1", "-sow",
+        cmd = [binary, "-m", model, "-f", str(wav), "-l", language, "-ojf", "-ml", "1", "-sow",
                "-of", str(Path(d) / "out")]
         if prompt:
             cmd += ["--prompt", prompt]
