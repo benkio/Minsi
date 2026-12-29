@@ -8,6 +8,11 @@ import Config (setAutoSubClientConfig)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Endpoints.Config (callConfig)
+import Handlers.Inputs.AutoSubProviderHandler (syncAutoSubProviderSelect)
 
 loadAutoSubConfig :: Aff Unit
-loadAutoSubConfig = callConfig >>= liftEffect <<< setAutoSubClientConfig
+loadAutoSubConfig = do
+  config <- callConfig
+  liftEffect do
+    setAutoSubClientConfig config
+    syncAutoSubProviderSelect

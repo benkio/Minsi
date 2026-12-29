@@ -16,7 +16,11 @@ backendUrl = "/"
 type AutoSubClientConfig = ConfigResponse
 
 defaultAutoSubClientConfig :: AutoSubClientConfig
-defaultAutoSubClientConfig = { autosubEnabled: false, autosubMaxSeconds: 25 }
+defaultAutoSubClientConfig =
+  { autosubProvider: "off"
+  , autosubEnabled: false
+  , autosubMaxSeconds: 25
+  }
 
 autoSubClientConfigRef :: Ref AutoSubClientConfig
 autoSubClientConfigRef = unsafePerformEffect (Ref.new defaultAutoSubClientConfig)

@@ -85,6 +85,19 @@
                 </li>
               </ul>
             </div>
+            <div>
+              <label for="autosubProviderSelect" class="visually-hidden">Automatic subtitle drafts</label>
+              <select
+                id="autosubProviderSelect"
+                class="form-select form-select-sm w-100"
+                title="Automatic subtitle draft provider (off by default)"
+              >
+                <option value="off" selected>Auto subtitles: off</option>
+                <option value="gemini">Auto subtitles: Gemini</option>
+                <option value="ytdlp">Auto subtitles: yt-dlp</option>
+                <option value="local">Auto subtitles: local</option>
+              </select>
+            </div>
             <button
               type="button"
               id="resetButton"

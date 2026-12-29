@@ -55,15 +55,22 @@ type AutoSubConfig =
 defaultAutoSubMaxSeconds :: Int
 defaultAutoSubMaxSeconds = 25
 
+-- | Strict parse of a provider name for runtime selection: Nothing for
+-- | anything other than off, ytdlp, gemini or local (case-insensitive).
+parseAutoSubProviderInput :: String -> Maybe AutoSubProvider
+parseAutoSubProviderInput raw = case toLower <<< trim $ raw of
+  "off" -> Just AutoSubOff
+  "ytdlp" -> Just AutoSubYtdlp
+  "gemini" -> Just AutoSubGemini
+  "local" -> Just AutoSubLocal
+  _ -> Nothing
+
 -- | MINSI_AUTOSUB_PROVIDER: off (default), ytdlp, gemini or local.
 -- | Absent or unrecognised values leave auto subtitles off.
 parseAutoSubProvider :: Maybe String -> AutoSubProvider
-parseAutoSubProvider raw = case toLower <<< trim <$> raw of
-  Just "off" -> AutoSubOff
-  Just "ytdlp" -> AutoSubYtdlp
-  Just "gemini" -> AutoSubGemini
-  Just "local" -> AutoSubLocal
-  _ -> AutoSubOff
+parseAutoSubProvider raw = case raw >>= parseAutoSubProviderInput of
+  Just provider -> provider
+  Nothing -> AutoSubOff
 
 -- | MINSI_AUTOSUB_MAX_SECONDS: positive integer, default 25.
 parseAutoSubMaxSeconds :: Maybe String -> Int

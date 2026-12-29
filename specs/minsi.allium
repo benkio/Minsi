@@ -321,10 +321,12 @@ config {
     unknown_version: String = "unknown"
     -- The running Minsi release; supplied by the build, no default.
     current_version: String
-    -- Automatic draft subtitles: off by default. When enabled, gemini is the
-    -- default (free, remote, no image growth); local (whisper.cpp
-    -- large-v3-turbo, about 1.6 GB model) is opt-in. MINSI_AUTOSUB_PROVIDER
-    -- selects the provider; MINSI_GEMINI_API_KEY is needed for gemini.
+    -- Initial automatic subtitle provider: off by default. The user can
+    -- change the active provider at runtime via SelectAutoSubProvider.
+    -- MINSI_AUTOSUB_PROVIDER sets this starting value; when enabled, gemini
+    -- is the recommended choice (free, remote, no image growth) and needs
+    -- MINSI_GEMINI_API_KEY; local (whisper.cpp large-v3-turbo, about 1.6 GB
+    -- model) is opt-in.
     autosub_provider: AutoSubProviderKind = off
     -- Longest clip a draft is generated for, in seconds (#185).
     autosub_max_seconds: Integer = 25
@@ -346,6 +348,14 @@ config {
 ------------------------------------------------------------
 -- Defaults
 ------------------------------------------------------------
+
+-- The active automatic subtitle provider choice, seeded from
+-- config.autosub_provider and changeable at runtime by the user.
+entity AutoSubSetting {
+    provider: AutoSubProviderKind
+}
+
+default AutoSubSetting active = { provider: config.autosub_provider }
 
 default KnownArtist barbero = { name: "Alessandro Barbero", prefix: "abar_", cover_available: true }
 default KnownArtist orlando = { name: "Alessandro Orlando", prefix: "orl_", cover_available: true }
@@ -643,11 +653,27 @@ rule FetchTranscript {
     ensures: TranscriptReturned(client: client, markdown: content_of(transcript))
 }
 
+-- Automatic subtitle provider selection ----------------------------------------
+
+rule AutoSubProviderSelected {
+    when: SelectAutoSubProvider(client, provider)
+    ensures: active.provider = provider
+    ensures: AutoSubProviderChanged(client: client, provider: provider)
+
+    @guidance
+        -- Off is the default. The browser offers a provider selector with off,
+        -- gemini, ytdlp and local; choosing one posts it to the service, which
+        -- updates the single in-memory provider setting and returns the new
+        -- non-secret configuration. The choice takes effect immediately for
+        -- all clients, without restart or image changes; gemini still requires
+        -- MINSI_GEMINI_API_KEY and local still requires the bundled model.
+}
+
 -- Automatic draft subtitles -----------------------------------------------------
 
 rule AutoSubDraftOff {
     when: GenerateAutoSubDraft(client, request)
-    requires: config.autosub_provider = off
+    requires: active.provider = off
     ensures: AutoSubDraftRejected(client: client, reason: disabled)
 
     @guidance
@@ -658,7 +684,7 @@ rule AutoSubDraftOff {
 
 rule AutoSubDraftTooLong {
     when: GenerateAutoSubDraft(client, request)
-    requires: config.autosub_provider != off
+    requires: active.provider != off
     requires: request.cut.length_ms > config.autosub_max_seconds * 1000
     ensures: AutoSubDraftRejected(client: client, reason: clip_too_long)
 
@@ -670,7 +696,7 @@ rule AutoSubDraftTooLong {
 
 rule AutoSubDraftGenerated {
     when: GenerateAutoSubDraft(client, request)
-    requires: config.autosub_provider != off
+    requires: active.provider != off
     requires: request.cut.length_ms <= config.autosub_max_seconds * 1000
     requires: autosub_words_available(config.autosub_provider, request)
     let rows = group_autosub_words(transcribe_autosub_words(config.autosub_provider, request))
@@ -693,7 +719,7 @@ rule AutoSubDraftGenerated {
 
 rule AutoSubDraftFailed {
     when: GenerateAutoSubDraft(client, request)
-    requires: config.autosub_provider != off
+    requires: active.provider != off
     requires: request.cut.length_ms <= config.autosub_max_seconds * 1000
     requires: not autosub_words_available(config.autosub_provider, request)
     ensures: AutoSubDraftRejected(client: client, reason: provider_failed)
@@ -914,6 +940,7 @@ surface ProcessingApi {
         QueryJobStatus(client, output_name)
         FetchTranscript(client, output_name)
         GenerateAutoSubDraft(client, request)
+        SelectAutoSubProvider(client, provider)
         DownloadOutput(client, output_name, kind)
         StreamFullVideo(client, video_id)
         CheckDependencies(client)
@@ -933,10 +960,10 @@ surface ProcessingApi {
         -- that does not exist is answered with an error.
 
     @guarantee AutoSubDraftIsOptionalAndReviewOnly
-        -- Automatic draft subtitles are off unless configured; when enabled,
-        -- a draft is returned for review without creating a job, changing an
-        -- output file or overwriting existing subtitle rows. Clips longer
-        -- than autosub_max_seconds are refused.
+        -- Automatic draft subtitles are off unless configured or selected by
+        -- the user; when enabled, a draft is returned for review without
+        -- creating a job, changing an output file or overwriting existing
+        -- subtitle rows. Clips longer than autosub_max_seconds are refused.
 }
 
 surface PipelineExecution {
