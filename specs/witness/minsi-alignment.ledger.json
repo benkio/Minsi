@@ -34,27 +34,27 @@
     "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
     "frontend/test/Model/FormValidityRulesSpec.purs": "sha256:a441961d8eb9f445d515acc9a38cec1e22b456c2009b67203b0df6e982e89a9c",
     "frontend/test/Endpoints/ApplyTimeoutsSpec.purs": "sha256:fbb07c2424fa32a817696afba0b6c5805f726a624428ae22a40e7c1bda9b1500",
-    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:39c2f1e93604e83e84c760d6bcdc3f3048554109f21b12db9abc2ecf2ddd1e22",
-    "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:59721b440cdbc08ed52ec983e79d482d9b8bd8f84562fc0422e8af44e1bc34cd",
+    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+    "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
     "frontend/test/Handlers/ShareTargetSpec.purs": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67"
   },
-  "reconciliation": "265 obligations, 173 covered, 92 uncovered",
+  "reconciliation": "266 obligations, 175 covered, 91 uncovered",
   "last_results": {
     "weed": {
       "phase": "weed",
       "mode": "check",
       "verdict": "dirty",
-      "scope": "full passes and a scoped re-check on the #176 working tree (specs vs backend/, shared/, frontend/), after the mobile milestone and the draft/undo/shift work",
+      "scope": "full: specs/minsi.allium + specs/minsi-ui.allium vs backend/, shared/, frontend/ (working tree on feat/176-specs-tests-docs-aligned), both directions",
       "divergences": [
-        "PageOpenedWithSharedLink: the immediate ensures omit video_url and the End reset to the page default (needs a named default End value in the spec)",
-        "TrimEndFromResult/ImportState: cut_end_is_automatic = false is unconditional in the spec, but the code only clears it when the value differs from the tracked auto length or the page default (owner decision: clear the marker in code, or document the edge in the spec)"
+        "result_duration_ms is declared Integer, but TrimEndFromResult uses the exact fractional media duration (ResultMedia/CutButtonsHandlers.purs:66-68); the trim result can differ by a few ms at high speed",
+        "'cut endpoints are integers' and 'a whole shift amount keeps whole times whole' do not hold for a hand-typed fractional cut value, which is read unfloored into the request, the result cut and the shift bound"
       ],
-      "summary": "Full passes in #176 found 15 -> 6 -> 4 divergences, all fixed or decided; the last scoped re-check left the 2 above, both waiting for an owner decision. The witness was not re-run to PASS on this tree."
+      "summary": "History in #176: full passes found 15, 6, 4, 2, 1 divergences, then a pass with 0 divergences, then (after the whole-ms row-time change) 1, 1 and 1 wording divergences about rounding, all fixed. The last full pass left 2 rounding-abstraction items, both low impact and both waiting for an owner decision: floor the cut inputs and use whole-ms durations in code, or accept the spec's whole-number abstraction for typed fractional cuts and the exact media duration. Everything else (explicit/automatic End on every setter, source_kind, has_source, drafts, undo, shift, whole-ms row times) matches."
     },
     "propagate": {
       "phase": "propagate",
-      "summary": "265 obligations, 173 covered, 92 uncovered",
-      "failing_generated_tests_at_propagate_time": 3,
+      "summary": "266 obligations, 175 covered, 91 uncovered",
+      "failing_generated_tests_at_propagate_time": 0,
       "failing_generated_tests_now": 0
     }
   },
@@ -125,6 +125,54 @@
       "reason": "recount against allium plan of both specs (110 + 155 ids). New id rule-success.CopyTextDialogContent is covered. With the clipboard stand-in, rule-success.ClipboardWriteSucceeds, rule-entity-creation.ClipboardWriteSucceeds.1 and rule-success.ClipboardWriteFails move from uncovered (needs-browser) to covered. The OutputNameEdited length branch and the RemoveTopSubtitleRow re-validation + Undo toast are spec changes to already-covered ids, now exercised by new tests. Per spec: minsi.allium 110/91/19, minsi-ui.allium 155/82/73.",
       "uncovered_unchanged_reasons": "the other 92 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json",
       "observation": "in jsdom the MINSI LOG write of a critical error does not complete ('Could not display error' is logged); the ClipboardWriteFails test asserts the critical toast only. Worth a browser check that the log entry appears."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:39c2f1e93604e83e84c760d6bcdc3f3048554109f21b12db9abc2ecf2ddd1e22",
+      "new_hash": "sha256:da82476029adac50e622f6df1ba7e612ac16d48335ee7bd2d48098265eb0a1ff",
+      "reason": "issue #176 follow-up (spec: config default_cut_end_ms, PageOpenedWithSharedLink ensures video_url and cut.end_ms = default, TrimEndFromResult/ImportState never leave End automatic). The code agent added rule-success.TrimEndFromResult (a trimmed End equal to the tracked automatic length is kept by a later URL), rule-success.ImportState x2 (an imported End equal to the page default / to the tracked automatic length is kept by a later URL) and replaceDefaultEnd/setMediaDuration imports. This propagate run adds config-default.default_cut_end_ms (defaultCutEnd is \"100000\" and is the End of a fresh page), a third rule-success.ImportState test (loadCurrentState switches the source to web_url with the imported URL, clears the file input, reveals the result panels with the subtitles panel only without reverse loop, the trim helpers map through the imported cut and speed, End not automatic), and strengthens the first rule-success.PageOpenedWithSharedLink DOM test: the draft End carries the explicit marker beforehand and after applySharedLink the explicit marker is gone (URL and End = defaultCutEnd were already asserted after the same call). No existing assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:59721b440cdbc08ed52ec983e79d482d9b8bd8f84562fc0422e8af44e1bc34cd",
+      "new_hash": "sha256:cbc49a557e2f53fb3dc4c5e3a0844ba243a5d3a928e08d1ad8136226fbba9fd1",
+      "reason": "issue #176 follow-up (code agent): new jsdom helper setMediaDuration (a known duration on the result media element); existing helpers unchanged."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "265 obligations, 173 covered, 92 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids). New id config-default.default_cut_end_ms is covered. rule-success.ImportState moves from uncovered (needs-browser) to covered: its form effects live in Model.State.StateToHtml.loadCurrentState, now exercised directly; the user_confirms requires and the modal click stay in importStateModalImportClick (rule-failure.ImportState.1/.2 remain uncovered, needs-browser). rule-success.TrimEndFromResult was covered by existing ResultTrimSpec tests and now also by a generated DOM test. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the other 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:da82476029adac50e622f6df1ba7e612ac16d48335ee7bd2d48098265eb0a1ff",
+      "new_hash": "sha256:6417896ac01b274b0dc6d819f77a2e491156b35a2a3e366af805612ce0b47e9c",
+      "reason": "issue #176 follow-up (code agent, owner decision: an End set by the user is never automatic, even when it equals the page default or the tracked automatic length). New describe 'an End set by the user is never automatic' with three tests and the markEndExplicit import: rule-success.CutRangeEdited (a fresh-page End is replaced by a later URL, an End typed by hand as 100000 carries the explicit marker and is kept), rule-success.CutPointTakenFromPreview (markEndExplicit removes the automatic marker and the End survives replaceDefaultEnd), rule-success.DraftRestored (a draft round-trip keeps a user-set 100000 End explicit and an untouched End automatic). Pure additions: no existing assertion weakened or removed."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids), no spec change. rule-success.CutRangeEdited and rule-success.DraftRestored were already covered and gain one test each. rule-success.CutPointTakenFromPreview stays uncovered (infrastructure-gap, needs-browser): the new test names it but exercises only markEndExplicit (cut_end_is_automatic = false); the rule's main effects, cut.start_ms/end_ms = preview_position_ms (the YouTube iframe player's current time) and needs_upload = true, live in the YT-player click handler and remain untested. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the other 90 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:6417896ac01b274b0dc6d819f77a2e491156b35a2a3e366af805612ce0b47e9c",
+      "new_hash": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+      "reason": "issue #176 follow-up (whole-ms subtitle row times; the spec's former SetSubtitleRowTime known-divergence note is resolved and removed). Four new tests in describe 'subtitle row time buttons' and new imports (either, elem, isValidRange, flooredValueAsNumber, getEndInput, validateAllRows, foreign setMediaCurrentTime): rule-success.SetSubtitleRowTime (a result position of 1000.6 ms is written as 1000 into the row's Start and End cells), rule-success.SetTopSubtitleTime (same for '/' and '\\'), rule-success.AddSubtitleRow (at 1000.6 ms the closed row ends at 1000 and the new top row spans 1100..1201), rule-success.SetSubtitleRowTime (typed 1000.6/1100.9 read floored as 1000/1100 by live validation, isValidRange false, and Apply's getValidatedState rejects the form). Pure additions: no existing assertion weakened or removed."
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.js",
+      "old_hash": "sha256:cbc49a557e2f53fb3dc4c5e3a0844ba243a5d3a928e08d1ad8136226fbba9fd1",
+      "new_hash": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
+      "reason": "issue #176 follow-up: new FFI helper setMediaCurrentTime (defines currentTime on the result media element) used by the whole-ms row-time tests in WorkbenchDomSpec.purs. Pure addition: existing helpers unchanged."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids, same id set as before; the minsi-ui.allium edit removing the known-divergence note added or removed no obligation). rule-success.SetSubtitleRowTime, rule-success.SetTopSubtitleTime and rule-success.AddSubtitleRow were already covered and gain the whole-ms tests (two for SetSubtitleRowTime, one each for the others). No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 188); allium check and analyse on both specs: 0 diagnostics, 0 findings. grep -rni 'known divergence' specs/*.allium: no match. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
     }
   ]
 }

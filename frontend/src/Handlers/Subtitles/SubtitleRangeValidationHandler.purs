@@ -15,7 +15,7 @@ import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.ValidationErrors (toMap)
 import Validations.DurationRangeValidation (durationRangeValidation)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.Event (target)
 import Web.HTML.HTMLTextAreaElement as HTA
@@ -46,8 +46,8 @@ validateAllRows subtitleTable = genericErrorsHandler do
   validateRow index row = do
     startInput <- getStartInput row
     endInput <- getEndInput row
-    start <- valueAsNumber subtitleTableId startInput
-    end <- valueAsNumber subtitleTableId endInput
+    start <- flooredValueAsNumber subtitleTableId startInput
+    end <- flooredValueAsNumber subtitleTableId endInput
     validation
       (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
       (const (pure unit))

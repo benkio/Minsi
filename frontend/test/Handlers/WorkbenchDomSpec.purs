@@ -9,10 +9,10 @@ import Components.FormLock (isFormLocked, lockForm, unlockForm)
 import Components.HTMLTableElement (getFirstRow, getRows, getTBody)
 import Components.HtmlComponents (setInputSource, HtmlInputs(..), HtmlVisualElements(..), loadComponents, localFileInputSourceValue, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _inputSource, _localFile, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _subtitleTable, _title, _uploadLocalFile, _videoSource, _youtubeUrl)
-import Components.HtmlIdAndClasses (applyId, applySummaryId, cutRangeSummaryId, autoEndAttribute, clipboardOutputModalContentId, clipboardOutputModalCopyClipboardButtonId, clipboardOutputModalDownloadButtonId, downloadFilenameAttribute, draftRestoredAttribute, localFileId, minsiLogId, subtitleOverlayBottomId, subtitleOverlayId, subtitleOverlayTopId, subtitleTableId)
+import Components.HtmlIdAndClasses (applyId, applySummaryId, cutRangeSummaryId, autoEndAttribute, clipboardOutputModalContentId, clipboardOutputModalCopyClipboardButtonId, clipboardOutputModalDownloadButtonId, downloadFilenameAttribute, draftRestoredAttribute, explicitEndAttribute, localFileId, minsiLogId, subtitleOverlayBottomId, subtitleOverlayId, subtitleOverlayTopId, subtitleTableId)
 import Conversion.Time (formatClock)
 import Conversion.OutputFilename (normalizeOutputFilename)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Data.Lens (view)
 import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Monoid (power)
@@ -22,10 +22,12 @@ import Data.String.Pattern (Pattern(..))
 import Data.Time.Duration (Milliseconds(..))
 import Data.Tuple (Tuple(..), fst)
 import Dom.HTMLDivElement (addClass, hasClass, removeClass)
-import Data.Foldable (for_)
+import Data.Foldable (elem, for_)
 import Data.Traversable (traverse, traverse_)
 import Data.Array (length, zip)
-import Dom.HTMLTableRowElement (getStartInput, getTableCellValue, setTableCellValue)
+import Validations.ClipValidation (isValidRange)
+import Validations.Number (flooredValueAsNumber)
+import Dom.HTMLTableRowElement (getEndInput, getStartInput, getTableCellValue, setTableCellValue)
 import Effect (Effect)
 import Effect.Aff (delay)
 import Effect.Class (liftEffect)
@@ -36,6 +38,7 @@ import Handlers.Inputs.CutRangeHandler (rangeToNumberListenerEnd)
 import Handlers.Inputs.LoopbackSpeedHandler (loopbackSpeedListener)
 import Handlers.Inputs.ReverseLoopHandler (reverseLoopListener)
 import Handlers.Inputs.ShiftVideoSyncHandler (shiftVideoSyncListener)
+import Handlers.Subtitles.SubtitleRangeValidationHandler (validateAllRows)
 import Handlers.Subtitles.SortSubtitlesButtonHandler (sortSubtitlesButtonEventListener)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (removeFirstSubtitleRow, restoreRow)
 import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations, setSubtitleRowEnhancementHandlers)
@@ -43,7 +46,8 @@ import Handlers.Global.DraftHandler (restoreDraft, saveDraft)
 import Handlers.Global.ShareTargetHandler (applySharedLink)
 import Handlers.Buttons.StateFileHandlers (setStateFileHandlers)
 import Handlers.Buttons.ClipboardOutputModalCopyClipboardButtonHandler (setClipboardOutputModalCopyClipboardButtonHandler)
-import Handlers.InputVideo.CutButtonsHandlers (defaultCutEnd)
+import Handlers.InputVideo.CutButtonsHandlers (defaultCutEnd, markEndExplicit, replaceDefaultEnd)
+import Model.State.StateToHtml (loadCurrentState)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Web.File.FileList as FileList
 import Web.HTML.HTMLButtonElement as HB
@@ -61,7 +65,7 @@ import Web.DOM.HTMLCollection as HC
 import Web.DOM.NonElementParentNode (getElementById)
 import Web.DOM.ParentNode (children)
 import Handlers.Inputs.TextInputValidationHandler (artistChangeListener, outputFilenameChangeListener, titleChangeListener)
-import Handlers.ResultMedia.CutButtonsHandlers (setResultCutStartButtonEvL)
+import Handlers.ResultMedia.CutButtonsHandlers (setResultCutEndButtonEvL, setResultCutStartButtonEvL)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Model.RenderedResult (recordRenderedResult)
 import Model.State.State (DurationRange(..), State(..))
@@ -71,11 +75,14 @@ import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
 import Web.DOM.Element (getAttribute, setAttribute, toParentNode)
 import Web.Event.Internal.Types (Event)
+import Web.HTML.HTMLMediaElement (HTMLMediaElement)
 import Web.HTML.HTMLInputElement as HI
 import Web.HTML.HTMLSelectElement as HS
 import Web.DOM.DOMTokenList as DOMTokenList
 import Web.DOM.Element as Element
 
+foreign import setMediaDuration :: HTMLMediaElement -> Number -> Effect Unit
+foreign import setMediaCurrentTime :: HTMLMediaElement -> Number -> Effect Unit
 foreign import makeEvent :: String -> Effect Event
 foreign import makeKeydown :: String -> Effect Event
 foreign import subtitleRowCount :: String -> Effect Int
@@ -386,6 +393,140 @@ spec = do
       HI.value (view _cutStart c) >>= (_ `shouldEqual` "10000")
       uploadFlag >>= (_ `shouldEqual` true)
 
+    -- obligation: rule-success.TrimEndFromResult
+    it "rule-success.TrimEndFromResult: a trimmed End equal to the tracked automatic length is kept by a later URL" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      State r <- fst <$> getValidatedState "test"
+      recordRenderedResult (State r { cutVideo = DurationRange { start: Milliseconds 0.0, end: Milliseconds 20000.0 }, loopbackSpeed = 1.0 })
+      HI.setValue "0" (view _cutStart c)
+      HI.setValue "30000" (view _cutEnd c)
+      media <- getMediaElement c
+      -- the result is 10 s long and at position 0, so the trim lands on 20000 - 10000
+      setMediaDuration media 10.0
+      -- the tracked automatic length happens to equal the End the trim lands on
+      setAttribute autoEndAttribute "10000" (HI.toElement (view _cutEnd c))
+      makeEvent "click" >>= setResultCutEndButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
+      trimmed <- HI.value (view _cutEnd c)
+      trimmed `shouldEqual` "10000"
+      replaceDefaultEnd 9000.0 (view _cutEnd c)
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` trimmed)
+      getAttribute autoEndAttribute (HI.toElement (view _cutEnd c)) >>= (_ `shouldEqual` Nothing)
+
+    -- obligation: rule-success.ImportState
+    it "rule-success.ImportState: an imported End equal to the page default is kept by a later URL" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      State r <- fst <$> getValidatedState "test"
+      setAttribute autoEndAttribute defaultCutEnd (HI.toElement (view _cutEnd c))
+      loadCurrentState (State r { cutVideo = DurationRange { start: Milliseconds 0.0, end: Milliseconds 100000.0 } })
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` defaultCutEnd)
+      replaceDefaultEnd 9000.0 (view _cutEnd c)
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` defaultCutEnd)
+      getAttribute autoEndAttribute (HI.toElement (view _cutEnd c)) >>= (_ `shouldEqual` Nothing)
+
+    -- obligation: rule-success.ImportState
+    it "rule-success.ImportState: an imported End equal to the tracked automatic length is kept by a later URL" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      State r <- fst <$> getValidatedState "test"
+      setAttribute autoEndAttribute "5000" (HI.toElement (view _cutEnd c))
+      loadCurrentState (State r { cutVideo = DurationRange { start: Milliseconds 0.0, end: Milliseconds 5000.0 } })
+      replaceDefaultEnd 9000.0 (view _cutEnd c)
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` "5000")
+
+    -- obligation: rule-success.ImportState
+    it "rule-success.ImportState: the imported state switches the source, reveals the results (subtitles panel only without reverse loop) and the trim helpers map through the imported cut and speed" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      c <- loadComponents
+      State r <- fst <$> getValidatedState "test"
+      let HtmlVisualElements { videoRow, subtitlesRow, playbackPositionResultRow } = c.htmlVisualElements
+      -- the form is in local-file mode with no results shown before the import
+      HS.setValue localFileInputSourceValue (view _inputSource c)
+      HI.setValue "" (view _youtubeUrl c)
+      for_ [ videoRow, subtitlesRow, playbackPositionResultRow ] (addClass "d-none")
+      loadCurrentState (State r { cutVideo = DurationRange { start: Milliseconds 10000.0, end: Milliseconds 20000.0 }, loopbackSpeed = 2.0, reverseLoop = false })
+      HS.value (view _inputSource c) >>= (_ `shouldEqual` youtubeUrlInputSourceValue)
+      HI.value (view _youtubeUrl c) >>= (_ `shouldEqual` "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+      HI.value (view _localFile c) >>= (_ `shouldEqual` "")
+      hasClass "d-none" videoRow >>= (_ `shouldEqual` false)
+      hasClass "d-none" playbackPositionResultRow >>= (_ `shouldEqual` false)
+      hasClass "d-none" subtitlesRow >>= (_ `shouldEqual` false)
+      getAttribute autoEndAttribute (HI.toElement (view _cutEnd c)) >>= (_ `shouldEqual` Nothing)
+      -- result_cut and result_playback_speed follow the import: the result at position 0 maps to the imported Start
+      HI.setValue "0" (view _cutStart c)
+      HI.setValue "30000" (view _cutEnd c)
+      media <- getMediaElement c
+      makeEvent "click" >>= setResultCutStartButtonEvL media (view _cutStart c) (view _cutEnd c) (view _uploadLocalFile c)
+      HI.value (view _cutStart c) >>= (_ `shouldEqual` "10000")
+      -- with reverse loop the results are revealed without the subtitles panel
+      for_ [ videoRow, subtitlesRow, playbackPositionResultRow ] (addClass "d-none")
+      loadCurrentState (State r { reverseLoop = true })
+      hasClass "d-none" videoRow >>= (_ `shouldEqual` false)
+      hasClass "d-none" subtitlesRow >>= (_ `shouldEqual` true)
+
+  describe "an End set by the user is never automatic" do
+    -- obligation: rule-success.CutRangeEdited
+    it "rule-success.CutRangeEdited: an End typed by hand as 100000 is kept by a later URL, a fresh page End is replaced" $ liftEffect do
+      freshPage
+      c <- loadComponents
+      let cutEnd = view _cutEnd c
+      HI.value cutEnd >>= (_ `shouldEqual` defaultCutEnd)
+      replaceDefaultEnd 9000.0 cutEnd
+      HI.value cutEnd >>= (_ `shouldEqual` "9000")
+      freshPage
+      c2 <- loadComponents
+      let cutEnd2 = view _cutEnd c2
+      HI.setValue defaultCutEnd cutEnd2
+      makeEvent "input" >>= rangeToNumberListenerEnd (view _cutStart c2) cutEnd2 (view _uploadLocalFile c2)
+      getAttribute explicitEndAttribute (HI.toElement cutEnd2) >>= (_ `shouldEqual` Just "true")
+      replaceDefaultEnd 9000.0 cutEnd2
+      HI.value cutEnd2 >>= (_ `shouldEqual` defaultCutEnd)
+
+    -- obligation: rule-success.CutPointTakenFromPreview
+    it "rule-success.CutPointTakenFromPreview: marking an End explicit keeps it, even equal to the default or the tracked length" $ liftEffect do
+      freshPage
+      c <- loadComponents
+      let cutEnd = view _cutEnd c
+      setAttribute autoEndAttribute defaultCutEnd (HI.toElement cutEnd)
+      markEndExplicit cutEnd
+      getAttribute autoEndAttribute (HI.toElement cutEnd) >>= (_ `shouldEqual` Nothing)
+      replaceDefaultEnd 9000.0 cutEnd
+      HI.value cutEnd >>= (_ `shouldEqual` defaultCutEnd)
+
+    -- obligation: rule-success.DraftRestored
+    it "rule-success.DraftRestored: a draft round-trip keeps a user-set 100000 End but replaces an untouched one" $ liftEffect do
+      freshPage
+      c <- loadComponents
+      let
+        cutEnd = view _cutEnd c
+        endEl = HI.toElement cutEnd
+      -- user-set 100000
+      HI.setValue defaultCutEnd cutEnd
+      markEndExplicit cutEnd
+      saveDraft
+      Element.removeAttribute explicitEndAttribute endEl
+      restoreDraft
+      getAttribute explicitEndAttribute endEl >>= (_ `shouldEqual` Just "true")
+      replaceDefaultEnd 9000.0 cutEnd
+      HI.value cutEnd >>= (_ `shouldEqual` defaultCutEnd)
+      -- untouched fresh-page End
+      freshPage
+      c2 <- loadComponents
+      let
+        cutEnd2 = view _cutEnd c2
+        endEl2 = HI.toElement cutEnd2
+      saveDraft
+      restoreDraft
+      getAttribute explicitEndAttribute endEl2 >>= (_ `shouldEqual` Nothing)
+      getAttribute autoEndAttribute endEl2 >>= (_ `shouldEqual` Just defaultCutEnd)
+      replaceDefaultEnd 9000.0 cutEnd2
+      HI.value cutEnd2 >>= (_ `shouldEqual` "9000")
+
   describe "undo of a subtitle row removal" do
     -- obligation: rule-success.UndoSubtitleRowRemoval
     it "rule-success.UndoSubtitleRowRemoval: undo puts the removed row back where it was" $ liftEffect do
@@ -692,6 +833,66 @@ spec = do
       rowValues "Start" >>= (_ `shouldEqual` [ Just 700.0, Just 0.0 ])
       rowValues "End" >>= (_ `shouldEqual` [ Just 0.0, Just 900.0 ])
 
+    -- obligation: rule-success.SetSubtitleRowTime
+    it "rule-success.SetSubtitleRowTime: a result position of 1000.6 ms is written as 1000 into the row's cells" $ liftEffect do
+      freshPage
+      setSubtitleRowEnhancementHandlers
+      press "="
+      c <- loadComponents
+      media <- getMediaElement c
+      setMediaCurrentTime media 1.0006
+      clickButtonOfRow subtitleTableId "setSubtitleRowStartButton" 0
+      clickButtonOfRow subtitleTableId "setSubtitleRowEndButton" 0
+      rowValues "Start" >>= (_ `shouldEqual` [ Just 1000.0 ])
+      rowValues "End" >>= (_ `shouldEqual` [ Just 1000.0 ])
+
+    -- obligation: rule-success.SetTopSubtitleTime
+    it "rule-success.SetTopSubtitleTime: a result position of 1000.6 ms is written as 1000 by '/' and '\\'" $ liftEffect do
+      freshPage
+      press "="
+      c <- loadComponents
+      media <- getMediaElement c
+      setMediaCurrentTime media 1.0006
+      press "/"
+      press "\\"
+      topRowValue "Start" >>= (_ `shouldEqual` Just 1000.0)
+      topRowValue "End" >>= (_ `shouldEqual` Just 1000.0)
+
+    -- obligation: rule-success.AddSubtitleRow
+    it "rule-success.AddSubtitleRow: at a result position of 1000.6 ms the closed row ends at 1000 and the new row spans whole milliseconds" $ liftEffect do
+      freshPage
+      press "="
+      c <- loadComponents
+      media <- getMediaElement c
+      setMediaCurrentTime media 1.0006
+      press "="
+      topRowValue "Start" >>= (_ `shouldEqual` Just 1100.0)
+      topRowValue "End" >>= (_ `shouldEqual` Just 1201.0)
+      closedEnds <- rowValues "End"
+      (Just 1000.0 `elem` closedEnds) `shouldEqual` true
+
+    -- obligation: rule-success.SetSubtitleRowTime
+    it "rule-success.SetSubtitleRowTime: live validation and the request read the same whole-millisecond times" $ liftEffect do
+      freshPage
+      fillValidForm "pino_Clip"
+      press "="
+      c <- loadComponents
+      rs <- getRows (view _subtitleTable c)
+      for_ rs \row -> do
+        -- typed fractions: 100.3 ms apart unfloored, exactly 100 ms once floored (needs more than 100)
+        setTableCellValue "Start" "1000.6" row
+        setTableCellValue "End" "1100.9" row
+      row <- getFirstRow (view _subtitleTable c)
+      -- live validation reads whole milliseconds, exactly what the request carries
+      start <- getStartInput row >>= flooredValueAsNumber "test"
+      end <- getEndInput row >>= flooredValueAsNumber "test"
+      Tuple start end `shouldEqual` Tuple 1000.0 1100.0
+      isValidRange start end `shouldEqual` false
+      -- and live validation runs over those values without reading anything unfloored
+      validateAllRows (view _subtitleTable c)
+      result <- try (getValidatedState "applyButton")
+      (either (const "rejected") (const "accepted") result) `shouldEqual` "rejected"
+
     -- obligation: rule-success.DownloadTextDialogContent
     it "rule-success.DownloadTextDialogContent: the text dialog's download button saves its content under the dialog's file name" $ liftEffect do
       freshPage
@@ -735,6 +936,13 @@ spec = do
       HI.setValue "" youtubeUrl
       applyEnabled >>= (_ `shouldEqual` false)
 
+    -- obligation: config-default.default_cut_end_ms
+    it "config-default.default_cut_end_ms: End on a fresh page is 100000 ms, the value the handlers treat as the default" $ liftEffect do
+      defaultCutEnd `shouldEqual` "100000"
+      freshPage
+      c <- loadComponents
+      HI.value (view _cutEnd c) >>= (_ `shouldEqual` defaultCutEnd)
+
     -- obligation: rule-success.PageOpenedWithSharedLink
     it "rule-success.PageOpenedWithSharedLink: the shared link replaces the draft's URL and cut, End goes back to automatic and the URL is entered" $ liftEffect do
       freshPage
@@ -745,6 +953,8 @@ spec = do
       HS.setValue localFileInputSourceValue (view _inputSource c)
       HI.setValue "https://youtu.be/saved" urlInput
       HI.setValue "4500" (view _cutEnd c)
+      -- the draft's End was set by the user (not automatic)
+      setAttribute explicitEndAttribute "4500" (HI.toElement (view _cutEnd c))
       for_ cutInputs \input -> setAttribute draftRestoredAttribute "https://youtu.be/saved" (HI.toElement input)
       entered <- Ref.new 0
       onChange <- eventListener (\_ -> Ref.modify_ (_ + 1) entered)
@@ -757,6 +967,7 @@ spec = do
       HI.value urlInput >>= (_ `shouldEqual` "https://youtu.be/abc123")
       HI.value (view _cutEnd c) >>= (_ `shouldEqual` defaultCutEnd)
       getAttribute autoEndAttribute (HI.toElement (view _cutEnd c)) >>= (_ `shouldEqual` Just defaultCutEnd)
+      getAttribute explicitEndAttribute (HI.toElement (view _cutEnd c)) >>= (_ `shouldEqual` Nothing)
       for_ cutInputs \input -> getAttribute draftRestoredAttribute (HI.toElement input) >>= (_ `shouldEqual` Nothing)
       -- entered like a typed URL (VideoUrlEntered), once the player API is ready
       Ref.read entered >>= (_ `shouldEqual` 1)

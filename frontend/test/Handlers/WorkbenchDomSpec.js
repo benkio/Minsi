@@ -196,3 +196,20 @@ export const removeClipboardSpy = function () {
 export const clipboardWrites = function () {
   return (globalThis.__minsiClipboardWrites || []).slice();
 };
+
+// jsdom does not load media: give the element a known duration (seconds).
+export const setMediaDuration = function (media) {
+  return function (seconds) {
+    return function () {
+      Object.defineProperty(media, "duration", { value: seconds, configurable: true });
+    };
+  };
+};
+
+export const setMediaCurrentTime = function (media) {
+  return function (seconds) {
+    return function () {
+      Object.defineProperty(media, "currentTime", { value: seconds, configurable: true, writable: true });
+    };
+  };
+};

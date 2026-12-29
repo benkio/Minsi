@@ -18,7 +18,7 @@ import Web.Event.Internal.Types (Event)
 import Web.HTML.Event.EventTypes as E
 import Web.HTML.HTMLButtonElement as HB
 import Web.HTML.HTMLInputElement (setValue)
-import Web.HTML.HTMLMediaElement (currentTime)
+import Dom.HTMLMediaElement (currentPositionMs)
 import Web.HTML.HTMLTableElement as HT
 
 setSubtitleTimeButtonsHandlers :: Effect Unit
@@ -39,8 +39,8 @@ setSubtitleStartButtonEventListener subtitleTable _ = genericErrorsHandler $ do
   log "Set subtitle start button clicked"
   components <- loadComponents
   media <- getMediaElement components
-  currentTimeValue <- currentTime media
-  let currentTimeValueString = show (currentTimeValue * 1000.0)
+  currentTimeValue <- currentPositionMs media
+  let currentTimeValueString = show currentTimeValue
   log $ "media current time: " <> show currentTimeValueString
   getFirstRowMaybe subtitleTable >>= case _ of
     Nothing -> log "No subtitle row: nothing to set"
@@ -54,8 +54,8 @@ setSubtitleEndButtonEventListener subtitleTable _ = genericErrorsHandler $ do
   log "Set subtitle end button clicked"
   components <- loadComponents
   media <- getMediaElement components
-  currentTimeValue <- currentTime media
-  let currentTimeValueString = show (currentTimeValue * 1000.0)
+  currentTimeValue <- currentPositionMs media
+  let currentTimeValueString = show currentTimeValue
   log $ "media current time: " <> show currentTimeValueString
   getFirstRowMaybe subtitleTable >>= case _ of
     Nothing -> log "No subtitle row: nothing to set"

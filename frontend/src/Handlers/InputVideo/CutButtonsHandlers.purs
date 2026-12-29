@@ -4,12 +4,12 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _uploadLocalFile, _youtubeUrl)
-import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute, explicitEndAttribute)
 import Data.Lens (view)
 import Control.Monad.Loops (whileM_)
 import Data.Int (floor, toNumber)
 import Data.Time.Duration (Milliseconds(..))
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), isNothing)
 import Effect (Effect)
 import Effect.Aff (delay, launchAff_)
 import Effect.Class (liftEffect)
@@ -38,8 +38,8 @@ setCutEndInputButtonEvL _ = genericErrorsHandler $ do
   currentTimeSeconds <- getPlayerCurrentTime
   let currentTimeMs = currentTimeSeconds * 1000.0
   HI.setValue (show (floor currentTimeMs)) cutEnd
-  -- an explicitly selected End is no longer automatic, even if it equals the tracked value
-  removeAttribute autoEndAttribute (HI.toElement cutEnd)
+  -- an explicitly selected End is never automatic, even if it equals the default or the tracked value
+  markEndExplicit cutEnd
   HI.setChecked true (view _uploadLocalFile components)
   refreshCutRangeSummary
 
@@ -75,7 +75,8 @@ replaceDefaultEnd :: Number -> HI.HTMLInputElement -> Effect Unit
 replaceDefaultEnd durationMs cutEnd = do
   currentEnd <- HI.value cutEnd
   autoEnd <- getAttribute autoEndAttribute endElement
-  when (currentEnd == defaultCutEnd || Just currentEnd == autoEnd) do
+  explicitEnd <- getAttribute explicitEndAttribute endElement
+  when (isNothing explicitEnd && (currentEnd == defaultCutEnd || Just currentEnd == autoEnd)) do
     HI.setValue newEnd cutEnd
     setAttribute autoEndAttribute newEnd endElement
   where
@@ -84,3 +85,10 @@ replaceDefaultEnd durationMs cutEnd = do
 
 defaultCutEnd :: String
 defaultCutEnd = "100000"
+
+-- | An End the user set (typed, dragged, taken from a preview or a result) is never automatic,
+-- | whatever its value.
+markEndExplicit :: HI.HTMLInputElement -> Effect Unit
+markEndExplicit cutEnd = do
+  removeAttribute autoEndAttribute (HI.toElement cutEnd)
+  setAttribute explicitEndAttribute "true" (HI.toElement cutEnd)

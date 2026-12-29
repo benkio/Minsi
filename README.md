@@ -46,7 +46,7 @@ allium analyse specs/minsi.allium specs/minsi-ui.allium
 
 ### Tests derived from the specs
 
-Tests live in `backend/test`, `shared/test` and `frontend/test`. A test description starts with the obligation id it covers, for example `rule-failure.ClipPipelineFails.1`. Obligations without a test (92 at the time of writing) are recorded with a reason in [`specs/witness/minsi-alignment.ledger.json`](./specs/witness/minsi-alignment.ledger.json). The independent attestation of the alignment is in [`specs/witness/minsi-alignment.witness.json`](./specs/witness/minsi-alignment.witness.json). [`specs/ALIGNMENT-MILESTONE.md`](./specs/ALIGNMENT-MILESTONE.md) tracks the alignment work.
+Tests live in `backend/test`, `shared/test` and `frontend/test`. A test description starts with the obligation id it covers, for example `rule-failure.ClipPipelineFails.1`. Obligations without a test (91 at the time of writing) are recorded with a reason in [`specs/witness/minsi-alignment.ledger.json`](./specs/witness/minsi-alignment.ledger.json). The independent attestation of the alignment is in [`specs/witness/minsi-alignment.witness.json`](./specs/witness/minsi-alignment.witness.json). [`specs/ALIGNMENT-MILESTONE.md`](./specs/ALIGNMENT-MILESTONE.md) tracks the alignment work.
 
 Run the builds and tests of all three projects with:
 

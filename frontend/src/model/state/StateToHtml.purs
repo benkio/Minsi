@@ -8,6 +8,7 @@ import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
 import Components.HTMLTableElement (setRows)
 import Dom.HTMLTableRowElement (setTableCellValue)
 import Dom.HTMLTemplateElement (getRow)
+import Components.HtmlIdAndClasses (autoEndAttribute, explicitEndAttribute)
 import Components.HtmlComponents (HtmlInputs(..), loadComponents, localFileInputSourceValue, setInputSource, youtubeUrlInputSourceValue)
 import Data.Int (floor)
 import Data.Maybe (maybe)
@@ -21,7 +22,7 @@ import MinsiErrors (MinsiError(..), throwMinsiError)
 import Model.RenderedResult (recordRenderedResult)
 import Model.State.State (State(..), DurationRange(..), Subtitle(..), Source(..), WURL(..))
 import Parse.Font (formatFontAndColor, formatPosition)
-import Web.DOM.Element (fromNode)
+import Web.DOM.Element (fromNode, removeAttribute, setAttribute)
 import Web.DOM.Node (deepClone)
 import Web.HTML.HTMLInputElement as HI
 import Web.HTML.HTMLTableRowElement as HTR
@@ -57,6 +58,9 @@ applyCutVideoToHtml :: DurationRange -> HtmlInputs -> Effect Unit
 applyCutVideoToHtml (DurationRange { start: startMs, end: endMs }) (HtmlInputs { cutStart, cutEnd }) = do
   HI.setValue (millisecondsInputString startMs) cutStart
   HI.setValue (millisecondsInputString endMs) cutEnd
+  -- an imported End is not the automatic video length, even when it equals it
+  removeAttribute autoEndAttribute (HI.toElement cutEnd)
+  setAttribute explicitEndAttribute "true" (HI.toElement cutEnd)
   refreshCutRangeSummary
 
 applySourceToHtml :: Source -> HtmlInputs -> Effect Unit

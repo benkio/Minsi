@@ -9,11 +9,11 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents, localFileInputSourceValue, setInputSource, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_artist, _cutEnd, _cutStart, _filename, _inputSource, _loopbackSpeed, _reverseLoop, _shiftVideoSync, _title, _youtubeUrl)
-import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute, explicitEndAttribute)
 import Components.Toast (showSuccessToast)
 import Data.Foldable (for_)
 import Data.Lens (view)
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, isNothing)
 import Dom.Events (dispatchBubbling)
 import Effect (Effect)
 import Effect.Aff (Aff, Milliseconds(..), delay, launchAff_)
@@ -22,6 +22,7 @@ import Effect.Exception (try)
 import Effect.Ref as Ref
 import Effect.Timer (clearTimeout, setTimeout)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
+import Handlers.InputVideo.CutButtonsHandlers (defaultCutEnd, markEndExplicit)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Persistence.LocalStore (readItem, writeItem)
@@ -95,9 +96,12 @@ saveDraft = void $ try do
   shiftVideoSync <- HI.value (view _shiftVideoSync components)
   reverseLoop <- HI.checked (view _reverseLoop components)
   autoEnd <- getAttribute autoEndAttribute (HI.toElement (view _cutEnd components))
+  explicitEnd <- getAttribute explicitEndAttribute (HI.toElement (view _cutEnd components))
   let
     source = Just mode
-    cutEndAutomatic = Just (autoEnd == Just cutEnd)
+    -- an untouched fresh-page End (the default, never set by the user) is automatic too
+    untouchedDefault = isNothing explicitEnd && cutEnd == defaultCutEnd
+    cutEndAutomatic = Just (autoEnd == Just cutEnd || untouchedDefault)
   writeItem draftKey
     ( writeJSON
         ( { source, cutEndAutomatic, url, filename, artist, title, cutStart, cutEnd, loopbackSpeed, shiftVideoSync, reverseLoop } :: Draft
@@ -118,9 +122,11 @@ restoreDraft = do
     HI.setValue draft.title (view _title components)
     HI.setValue draft.cutStart cutStartInput
     HI.setValue draft.cutEnd (view _cutEnd components)
-    -- an automatic End keeps being replaced by the length of the next video loaded
-    when (fromMaybe false draft.cutEndAutomatic) $
+    -- an automatic End keeps being replaced by the length of the next video loaded; any other is the user's
+    if fromMaybe false draft.cutEndAutomatic then do
+      removeAttribute explicitEndAttribute (HI.toElement (view _cutEnd components))
       setAttribute autoEndAttribute draft.cutEnd (HI.toElement (view _cutEnd components))
+    else markEndExplicit (view _cutEnd components)
     HI.setValue draft.loopbackSpeed (view _loopbackSpeed components)
     HI.setValue draft.shiftVideoSync (view _shiftVideoSync components)
     HI.setChecked draft.reverseLoop (view _reverseLoop components)

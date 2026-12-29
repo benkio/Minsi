@@ -7,7 +7,7 @@ import Prelude
 
 import Components.HtmlComponents (loadComponents, setInputSource, youtubeUrlInputSourceValue)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _youtubeUrl)
-import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute)
+import Components.HtmlIdAndClasses (autoEndAttribute, draftRestoredAttribute, explicitEndAttribute)
 import Data.Array.NonEmpty (head) as NEA
 import Data.Array (findMap)
 import Data.Foldable (for_)
@@ -58,6 +58,7 @@ applySharedLink = do
     let cutEndInput = view _cutEnd components
     HI.setValue defaultCutEnd cutEndInput
     setAttribute autoEndAttribute defaultCutEnd (HI.toElement cutEndInput)
+    removeAttribute explicitEndAttribute (HI.toElement cutEndInput)
     refreshCutRangeSummary
     refreshApplyAvailability
     clearQuery

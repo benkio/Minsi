@@ -5,6 +5,7 @@ import Prelude
 import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _setResultCutEndButton, _setResultCutStartButton, _uploadLocalFile)
 import Components.HtmlIdAndClasses (cutEndId, cutStartId)
+import Handlers.InputVideo.CutButtonsHandlers (markEndExplicit)
 import Data.Lens (view)
 import Data.Int (round)
 import Data.Maybe (fromMaybe)
@@ -67,5 +68,5 @@ setResultCutEndButtonEvL media cutStart cutEnd uploadLocalFile _ = genericErrors
   let newEnd = trimEndFromResult (fromMaybe { cutStartMs: start, cutEndMs: end, playbackSpeed: 1.0 } rendered) (duration * 1000.0) (currentTime * 1000.0)
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
-    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (round newEnd)) cutEnd *> refreshCutRangeSummary)
+    (\_ -> log "[ResultMedia] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile *> HI.setValue (show (round newEnd)) cutEnd *> markEndExplicit cutEnd *> refreshCutRangeSummary)
     (durationRangeValidation cutEndId start newEnd)

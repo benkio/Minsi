@@ -68,7 +68,7 @@ entity ClipForm {
     video_url: String
     local_file_chosen: Boolean
     cut: core/MediaRange
-    cut_end_is_automatic: Boolean   -- End was filled from the video length, not by the user
+    cut_end_is_automatic: Boolean   -- End holds config.default_cut_end_ms or the auto-filled video length, not a value the user set
     reverse_loop: Boolean
     playback_speed: Decimal
     audio_shift_ms: Integer
@@ -186,6 +186,7 @@ config {
     new_row_start_offset_ms: Integer = 100
     new_row_end_offset_ms: Integer = 201
     seek_step_ms: Integer = 500
+    default_cut_end_ms: Integer = 100000             -- End on a fresh page, before any video length is known
 }
 
 ------------------------------------------------------------
@@ -290,6 +291,8 @@ rule PageOpenedWithSharedLink {
     requires: first_link_in(shared_fields) != null
     ensures:
         form.source_kind = web_url
+        form.video_url = first_link_in(shared_fields)
+        form.cut.end_ms = config.default_cut_end_ms
         form.cut_end_is_automatic = true
     ensures: VideoUrlEntered(user: user, url: first_link_in(shared_fields))
 
@@ -307,9 +310,11 @@ rule PageOpenedWithSharedLink {
         -- 15 seconds); if the API never becomes ready the URL sits in the
         -- field without having been entered.
         -- The switch to web-URL mode happens at once, before waiting for the
-        -- API: the source becomes web_url, End goes back to automatic and
-        -- the cut summary and Apply state refresh. So the source is web_url
-        -- even if VideoUrlEntered never happens.
+        -- API: the URL is written to the field, the source becomes web_url,
+        -- End is reset to config.default_cut_end_ms and marked automatic,
+        -- and the cut summary and Apply state refresh. So the source is
+        -- web_url with the default End even if VideoUrlEntered never
+        -- happens; when it does, End is replaced by the video length.
         -- Sharing needs a secure context (HTTPS or localhost); over plain
         -- HTTP on a LAN address the browser never offers Minsi as a target.
 }
@@ -346,9 +351,10 @@ rule VideoUrlEntered {
 
     @guidance
         -- The preview embeds the video starting at the URL's t= offset.
-        -- End is replaced by the real video length only while it still holds
-        -- the page default or a previously auto-filled length; a value the
-        -- user picked is kept.
+        -- End is replaced by the real video length only while it is
+        -- automatic, i.e. it still holds config.default_cut_end_ms or a
+        -- previously auto-filled length; a value the user picked, a trimmed
+        -- End or an imported End is kept.
 }
 
 rule InvalidVideoUrlEntered {
@@ -784,18 +790,25 @@ rule SetSubtitleRowTime {
         -- Each row card has Set Start and Set End buttons that take the
         -- result preview position, like SetTopSubtitleTime does for the top
         -- row.
-        -- Known divergence: the spec models result_position_ms, and so the
-        -- row times set from it here, in SetTopSubtitleTime and in
-        -- AddSubtitleRow, as whole milliseconds. The code writes the
-        -- unrounded playback position (currentTime * 1000) into the table
-        -- cells, so a cell can hold fractional milliseconds. They never
-        -- reach the request: the request (and so Export and Download All)
-        -- reads each cell as a whole number of milliseconds rounded down
-        -- (floor, not round_to_ms as the result trims use).
-        -- Live row validation checks the unfloored cell values, while Apply
-        -- validates the floored ones, so the two can disagree: a row with
-        -- start 1000.6 and end 1100.9 passes live validation (span 100.3)
-        -- but Apply rejects it as invalid_input (1000 to 1100, span 100).
+        -- result_position_ms is the result preview playback position in
+        -- whole milliseconds, rounded down (floor). Every row time taken
+        -- from it (here, in SetTopSubtitleTime through the header Set Start
+        -- and Set End buttons and the "/" and "\" shortcuts, and in
+        -- AddSubtitleRow) is therefore a whole number of milliseconds, and
+        -- so is the copied position. The result trims are the exception:
+        -- in their formulas below, result_position_ms stands for the exact
+        -- (unfloored) playback position, which is mapped through the cut
+        -- and speed and then rounded once with round_to_ms. The result can
+        -- therefore differ from mapping the floored position by a few
+        -- milliseconds at high playback speeds.
+        -- Live row validation, sorting and the request (and so Apply, Export
+        -- and Download All) read each row time the same way, as a whole
+        -- number of milliseconds rounded down, so they always agree. A
+        -- fractional value typed into a time cell is rounded down by all of
+        -- them: start 1000.6 and end 1100.9 are read as 1000 and 1100. The
+        -- subtitle overlay and ShiftSubtitles read the cell text as typed
+        -- (they only drive a preview and a bulk edit; a whole shift amount
+        -- keeps whole times whole).
 }
 
 -- Result preview helpers -----------------------------------------------------------
@@ -806,7 +819,9 @@ rule SetSubtitleRowTime {
 -- repeating a trim at the same frame gives the same value. Audio shift and
 -- reverse loop offsets are not part of the mapping. The mapped position is
 -- rounded to the nearest whole millisecond (round_to_ms) before it is
--- validated and assigned, because cut endpoints are integers.
+-- validated and assigned, because cut endpoints are integers. In these
+-- formulas result_position_ms is the exact playback position, not the
+-- floored one used for subtitle row times and the copied position.
 rule TrimStartFromResult {
     when: TrimStartFromResult(user)
     let new_start = round_to_ms(form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed)
@@ -830,10 +845,10 @@ rule TrimEndFromResult {
             RaisedError.created(kind: invalid_input, message: "start >= end - 100")
 
     @guidance
-        -- A trimmed End is no longer automatic, like CutPointTakenFromPreview:
-        -- End counts as automatic only while its value equals the tracked
-        -- auto-filled length or the page default, so a later URL change
-        -- keeps the trimmed value.
+        -- A trimmed End is never automatic, like CutPointTakenFromPreview,
+        -- even when its value happens to equal the tracked auto-filled
+        -- length or config.default_cut_end_ms, so a later URL change keeps
+        -- the trimmed value.
 }
 
 rule CopyPlaybackPosition {
@@ -961,9 +976,10 @@ rule ImportState {
     ensures: form.cut_end_is_automatic = false
 
     @guidance
-        -- The imported End is not automatic: End counts as automatic only
-        -- while its value equals the tracked auto-filled length or the page
-        -- default, so a later URL change keeps the imported End.
+        -- The imported End is never automatic, even when its value happens
+        -- to equal the tracked auto-filled length or
+        -- config.default_cut_end_ms, so a later URL change keeps the
+        -- imported End.
         -- The result panels are revealed even when no outputs exist for the
         -- imported output name; by design the user sees them empty and runs
         -- Apply. The revealed results are assumed to have been rendered
