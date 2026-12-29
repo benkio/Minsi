@@ -10,13 +10,16 @@
 -- Scope: the processing service (backend) domain.
 -- Includes: clip requests and their validation, processing jobs and their
 --   status, the incremental processing pipeline, uploaded local videos,
---   output files and their retention, transcript retrieval, streaming of the
---   full source video, dependency check, update check, reset.
+--   output files and their retention, transcript retrieval, automatic draft
+--   subtitles (provider setting, off state, draft generation and failure
+--   handling), streaming of the full source video, dependency check, update
+--   check, reset.
 -- Excludes:
 --   - Browser user interface behaviour (see minsi-ui.allium)
 --   - HTTP transport, routing, logging, security headers, static file serving
 --   - ffmpeg / yt-dlp / node-id3 command construction (codecs, flags, paths)
 --   - The punctuation restoration service internals (treated as external)
+--   - Automatic subtitle provider APIs and model files (treated as external)
 --   - Docker packaging, CI, cookie export helper script
 --   - Dead code: a progress-reporting variant of the video download that no
 --     caller uses
@@ -34,6 +37,10 @@ entity ApiClient {}
 -- The engine that runs pipeline stages (ffmpeg, yt-dlp, ID3 writer) and
 -- reports their progress and outcome back to the job.
 entity ProcessingEngine {}
+
+-- The external provider that turns a clip's audio (or captions) into timed
+-- words for an automatic subtitle draft.
+entity AutoSubEngine {}
 
 ------------------------------------------------------------
 -- Value Types
@@ -73,6 +80,24 @@ value Subtitle {
 value VideoSource {
     kind: SourceKind
     url: String?                    -- present when kind = web_url
+}
+
+-- One timed word returned by an automatic subtitle provider, on the clip's
+-- own timeline, in whole milliseconds rounded down from the provider's times.
+-- Confidence is present only when the provider reports it: whisper.cpp gives
+-- one, Gemini and ytdlp do not.
+value TimedWord {
+    text: String
+    start_ms: Integer
+    end_ms: Integer
+    confidence: Decimal?
+}
+
+-- One draft row: a subtitle in the existing Subtitle shape together with the
+-- lowest confidence among the words that made up the row, when reported.
+value DraftRow {
+    subtitle: Subtitle
+    confidence: Decimal?
 }
 
 -- Everything the user asks for in one processing run. The same shape is
@@ -132,6 +157,34 @@ contract PunctuationRestoration {
         -- malformed reply) is kept unchanged; restoration never fails a run.
 }
 
+-- The single provider interface for automatic draft subtitles. Every
+-- implementation returns timed words on the clip's own timeline; grouping into
+-- rows is shared.
+contract AutoSubProvider {
+    transcribe: (provider: AutoSubProviderKind, clip: ClipRequest) -> List<TimedWord>
+    group_rows: (words: List<TimedWord>) -> List<DraftRow>
+
+    @invariant FreeProvidersOnly
+        -- Only free providers are offered: gemini (free tier, key without
+        -- billing), local (whisper.cpp, opt-in model) and ytdlp (captions from
+        -- a known source video). OpenRouter is not offered because audio
+        -- requests need a paid balance (HTTP 402) even for its free model.
+
+    @invariant SharedRowGrouping
+        -- All providers' words go through one grouping step: 2 to 6 words per
+        -- row, split on punctuation and on pauses over autosub_pause_split_ms,
+        -- with a small end pad (autosub_end_pad_ms). Each row uses the default
+        -- subtitle style and inherits the lowest word confidence, so the UI
+        -- can flag weak rows. A row whose words carry no confidence carries
+        -- none and is never flagged.
+
+    @invariant ProviderUnavailableIsContained
+        -- A provider with no key, model, known source URL or captions, or one
+        -- that errors, returns no words or times out, fails only the draft
+        -- request with a clear error; it never fails a clip pipeline or
+        -- changes existing subtitle rows.
+}
+
 ------------------------------------------------------------
 -- Enumerations
 ------------------------------------------------------------
@@ -159,6 +212,8 @@ enum PipelineStage {
 }
 
 enum Dependency { ffmpeg | yt_dlp | fc_list | impact_font | arial_black_font }
+
+enum AutoSubProviderKind { off | ytdlp | gemini | local }
 
 ------------------------------------------------------------
 -- Entities and Variants
@@ -266,6 +321,26 @@ config {
     unknown_version: String = "unknown"
     -- The running Minsi release; supplied by the build, no default.
     current_version: String
+    -- Automatic draft subtitles: off by default. When enabled, gemini is the
+    -- default (free, remote, no image growth); local (whisper.cpp
+    -- large-v3-turbo, about 1.6 GB model) is opt-in. MINSI_AUTOSUB_PROVIDER
+    -- selects the provider; MINSI_GEMINI_API_KEY is needed for gemini.
+    autosub_provider: AutoSubProviderKind = off
+    -- Longest clip a draft is generated for, in seconds (#185).
+    autosub_max_seconds: Integer = 25
+    -- Default style of generated draft rows, matching the UI's default row.
+    autosub_default_font: Font = impact
+    autosub_default_color: SubtitleColor = white
+    autosub_default_font_size: Integer = 36
+    autosub_default_screen_position: ScreenPosition = bottom
+    -- Shared row grouping: 2 to 6 words per row, split on punctuation and
+    -- pauses over autosub_pause_split_ms, small end pad, and the confidence
+    -- below which a UI row is flagged for review.
+    autosub_min_words_per_row: Integer = 2
+    autosub_max_words_per_row: Integer = 6
+    autosub_pause_split_ms: Integer = 300
+    autosub_end_pad_ms: Integer = 100
+    autosub_low_confidence: Decimal = 0.5
 }
 
 ------------------------------------------------------------
@@ -568,6 +643,69 @@ rule FetchTranscript {
     ensures: TranscriptReturned(client: client, markdown: content_of(transcript))
 }
 
+-- Automatic draft subtitles -----------------------------------------------------
+
+rule AutoSubDraftOff {
+    when: GenerateAutoSubDraft(client, request)
+    requires: config.autosub_provider = off
+    ensures: AutoSubDraftRejected(client: client, reason: disabled)
+
+    @guidance
+        -- Off is the default. The route answers "disabled" without calling a
+        -- provider, creating a job or returning rows. The error is mapped to
+        -- MinsiError.
+}
+
+rule AutoSubDraftTooLong {
+    when: GenerateAutoSubDraft(client, request)
+    requires: config.autosub_provider != off
+    requires: request.cut.length_ms > config.autosub_max_seconds * 1000
+    ensures: AutoSubDraftRejected(client: client, reason: clip_too_long)
+
+    @guidance
+        -- The error names the cap (autosub_max_seconds) and the clip's
+        -- length. Longer clips give worse drafts (#184, #185), so a draft is
+        -- refused even when the provider could transcribe them.
+}
+
+rule AutoSubDraftGenerated {
+    when: GenerateAutoSubDraft(client, request)
+    requires: config.autosub_provider != off
+    requires: request.cut.length_ms <= config.autosub_max_seconds * 1000
+    requires: autosub_words_available(config.autosub_provider, request)
+    let rows = group_autosub_words(transcribe_autosub_words(config.autosub_provider, request))
+    ensures: AutoSubDraftReturned(client: client, rows: rows)
+
+    @guidance
+        -- The service takes the source and cut from request, gets the audio
+        -- for that clip section (or its captions for ytdlp, which only works
+        -- for clips with a known source URL), and asks the selected provider
+        -- for timed words on the clip's own timeline. One shared grouping step
+        -- turns those words into rows of 2 to 6 words, splitting on
+        -- punctuation and on pauses over autosub_pause_split_ms and adding
+        -- autosub_end_pad_ms at the end. Each DraftRow carries a Subtitle in
+        -- the existing shape with the default font, colour, size and screen
+        -- position, and the lowest confidence among its words (null when the
+        -- provider reports none). The draft is for review only: it creates no
+        -- job, writes no output file and never overwrites the client's
+        -- existing subtitle rows.
+}
+
+rule AutoSubDraftFailed {
+    when: GenerateAutoSubDraft(client, request)
+    requires: config.autosub_provider != off
+    requires: request.cut.length_ms <= config.autosub_max_seconds * 1000
+    requires: not autosub_words_available(config.autosub_provider, request)
+    ensures: AutoSubDraftRejected(client: client, reason: provider_failed)
+
+    @guidance
+        -- Missing key (MINSI_GEMINI_API_KEY for gemini), missing whisper.cpp
+        -- model or binary for local, no known source URL or no captions for
+        -- ytdlp, a provider error, an empty word list or a timeout all end
+        -- the request with a clear error mapped to MinsiError. No partial
+        -- draft is returned and no existing subtitle rows are changed.
+}
+
 -- Output download --------------------------------------------------------------
 
 rule DownloadOutput {
@@ -775,6 +913,7 @@ surface ProcessingApi {
         SubmitClipRequest(client, request)
         QueryJobStatus(client, output_name)
         FetchTranscript(client, output_name)
+        GenerateAutoSubDraft(client, request)
         DownloadOutput(client, output_name, kind)
         StreamFullVideo(client, video_id)
         CheckDependencies(client)
@@ -792,6 +931,12 @@ surface ProcessingApi {
         -- Outputs are published as <name>.mp4, <name>.mp3, <name>Gif.mp4 and
         -- <name>.md and are downloadable until they expire; requesting one
         -- that does not exist is answered with an error.
+
+    @guarantee AutoSubDraftIsOptionalAndReviewOnly
+        -- Automatic draft subtitles are off unless configured; when enabled,
+        -- a draft is returned for review without creating a job, changing an
+        -- output file or overwriting existing subtitle rows. Clips longer
+        -- than autosub_max_seconds are refused.
 }
 
 surface PipelineExecution {
@@ -808,6 +953,17 @@ surface PipelineExecution {
     @guarantee NoPartialStageOutput
         -- A stage that fails leaves no partial output for its own file, so
         -- an output file that exists is always a completed stage result.
+}
+
+surface AutoSubExecution {
+    facing engine: AutoSubEngine
+
+    contracts:
+        demands AutoSubProvider
+
+    @guarantee ProviderErrorsAreContained
+        -- A provider that is unavailable or fails rejects only the draft
+        -- request with a clear error; it never fails a clip pipeline.
 }
 
 surface JobStatusView {
