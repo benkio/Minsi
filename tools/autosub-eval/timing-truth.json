@@ -52,7 +52,7 @@
           "lower_bound": null
         },
         {
-          "start": 2.933,
+          "start": 2.533,
           "lower_bound": null
         },
         {
@@ -108,7 +108,7 @@
           "lower_bound": null
         },
         {
-          "start": 17.0,
+          "start": 16.6,
           "lower_bound": 16.0
         }
       ]
@@ -524,6 +524,10 @@
           "lower_bound": null
         },
         {
+          "start": 11.067,
+          "lower_bound": null
+        },
+        {
           "start": 13.3,
           "lower_bound": null
         },
@@ -576,6 +580,10 @@
         {
           "start": 13.3,
           "lower_bound": null
+        },
+        {
+          "start": 15.1,
+          "lower_bound": null
         }
       ]
     },
@@ -588,7 +596,15 @@
           "lower_bound": null
         },
         {
+          "start": 0.9,
+          "lower_bound": null
+        },
+        {
           "start": 1.8,
+          "lower_bound": null
+        },
+        {
+          "start": 3.2,
           "lower_bound": null
         },
         {

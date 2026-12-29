@@ -65,11 +65,14 @@ def main(argv=None):
     ap.add_argument("--size", type=int, default=15)
     ap.add_argument("--seed", type=int, default=2)
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--force", action="store_true", help="overwrite timing-truth.json (it holds hand corrections)")
     args = ap.parse_args(argv)
     out = HERE / "out" / "timing"
     out.mkdir(parents=True, exist_ok=True)
 
     if args.write:
+        if (HERE / "timing-truth.json").exists() and not args.force:
+            sys.exit("timing-truth.json exists and holds hand corrections; pass --force to regenerate it")
         eval_set = json.loads((HERE / "out" / "eval-set.json").read_text())
         reviewed = json.loads((HERE / "out" / "reviewed.json").read_text())
         clips = build_truth(choose(eval_set, args.size, args.seed), reviewed, out)
