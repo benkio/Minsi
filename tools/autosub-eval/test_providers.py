@@ -10,52 +10,6 @@ import providers
 from providers import Word
 
 
-class OpenRouterTest(unittest.TestCase):
-    def setUp(self):
-        self.mp3 = Path(tempfile.mkdtemp()) / "a.mp3"
-        self.mp3.write_bytes(b"audio")
-
-    def test_request_and_words(self):
-        seen = {}
-
-        def post(url, body, headers):
-            seen.update(url=url, body=body, key=headers["Authorization"])
-            return {"words": [{"word": " Ciao", "start": 0.1, "end": 0.4}, {"word": " ", "start": 0.4, "end": 0.5},
-                              {"word": "mondo", "start": 0.5, "end": 0.9}]}
-
-        words = providers.openrouter(self.mp3, prompt="Pino", api_key="k", post=post)
-        self.assertEqual(words, [Word("Ciao", 0.1, 0.4), Word("mondo", 0.5, 0.9)])
-        self.assertEqual(seen["key"], "Bearer k")
-        self.assertEqual(seen["body"]["timestamp_granularities"], ["word"])
-        self.assertEqual(seen["body"]["language"], "it")
-        self.assertEqual(seen["body"]["prompt"], "Pino")
-        self.assertEqual(seen["body"]["input_audio"]["format"], "mp3")
-
-    def test_no_prompt_key_when_absent(self):
-        body = {}
-        providers.openrouter(self.mp3, api_key="k", post=lambda u, b, h: body.update(b) or {"words": [{"word": "a", "start": 0, "end": 1}]})
-        self.assertNotIn("prompt", body)
-
-    def test_missing_key_is_unavailable(self):
-        with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(providers.Unavailable):
-            providers.openrouter(self.mp3)
-
-    def test_paid_models_are_refused_without_a_request(self):
-        def post(*a):
-            raise AssertionError("must not call the network")
-        with self.assertRaises(providers.Unavailable):
-            providers.openrouter(self.mp3, model="openai/whisper-large-v3", api_key="k", post=post)
-
-    def test_default_model_is_free(self):
-        seen = {}
-        providers.openrouter(self.mp3, api_key="k", post=lambda u, b, h: seen.update(b) or {"words": [{"word": "a", "start": 0, "end": 1}]})
-        self.assertTrue(seen["model"].endswith(":free"))
-
-    def test_response_without_words_is_an_error(self):
-        with self.assertRaises(RuntimeError):
-            providers.parse_openrouter({"text": "ciao"})
-
-
 class GeminiTest(unittest.TestCase):
     RESPONSE = {"steps": [{"type": "model_output", "content": [{"type": "text", "text": "Ciao mondo", "annotations": [
         {"type": "word_info", "text": "Ciao", "start_offset": "0.100s", "end_offset": "0.400s"},

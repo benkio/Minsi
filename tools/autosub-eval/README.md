@@ -37,14 +37,13 @@ python3 -I tools/autosub-eval/label_timing.py --write    # out/reviewed.json -> 
 `providers.py`: every adapter returns `list[Word(text, start, end)]` on the clip's own timeline (the interface the feature will reuse). Offline unit tests: `python3 -I -m unittest`.
 
 ```
-OPENROUTER_API_KEY=... python3 -I providers.py openrouter clip.mp3 [--model X:free] [--prompt "names"]
 GEMINI_API_KEY=...     python3 -I providers.py gemini clip.mp3
 WHISPER_MODEL=ggml-large-v3.bin python3 -I providers.py local clip.mp3
 python3 -I providers.py ytdlp NAME --sources sources.json   # {NAME: {"url", "start", "duration"}}
 ```
 
-- `openrouter`: **free models only.** The default is `fish-audio/transcribe-2-pro:free` (the only free STT model there); any model id without `:free` is refused before a request is made, so this adapter cannot cost money. Whether it returns word timestamps is unverified (the adapter errors if it does not).
-- `gemini`: Gemini Transcribe 1, verbatim mode with word timestamps, free tier only: use a key without billing enabled so it cannot charge (Google may use free-tier content to improve its products). Custom vocabulary cannot be combined with word timestamps, so no prompt. The inline-audio field names (`data`, `mime_type`) are not on the public page and are unverified until the first live call.
-- `local`: whisper.cpp (`whisper-cli`), one word per segment. Needs a ggml model; nothing is installed here.
+- OpenRouter is not used: audio requests need a paid balance (HTTP 402, at least $0.50), even for its free model.
+- `gemini`: **verified live.** Gemini Transcribe 1, verbatim mode with word timestamps, free tier only: use a key without billing enabled so it cannot charge (Google may use free-tier content to improve its products). Custom vocabulary cannot be combined with word timestamps, so no prompt.
+- `local`: whisper.cpp (`whisper-cli`), one word per segment. **Verified live** with `nix-shell -p whisper-cpp ffmpeg` and `ggml-small.bin` (`WHISPER_MODEL=...`).
 - `ytdlp`: YouTube captions, only for clips with a known source video. The corpus tags carry no source URL, so the owner supplies `sources.json`; without an entry the adapter reports `unavailable`.
 - A provider that cannot handle a clip raises `Unavailable` (no key, no source, tool missing), which the evaluation (#184) records as "not run" rather than a failure.
