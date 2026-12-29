@@ -12,6 +12,7 @@ import Components.HtmlIdAndClasses (autoEndAttribute, explicitEndAttribute)
 import Components.HtmlComponents (HtmlInputs(..), loadComponents, localFileInputSourceValue, setInputSource, youtubeUrlInputSourceValue)
 import Data.Int (floor)
 import Data.Maybe (maybe)
+import Data.Number as Number
 import Data.Time.Duration (Milliseconds(..))
 import Data.Traversable (traverse, traverse_)
 import Data.URL (toString)
@@ -28,7 +29,9 @@ import Web.HTML.HTMLInputElement as HI
 import Web.HTML.HTMLTableRowElement as HTR
 
 loadCurrentState :: State -> Effect Unit
-loadCurrentState (State s) = do
+loadCurrentState (State imported) = do
+  -- fractional cut values are floored everywhere they are read: the inputs, the recorded result_cut and the ceilings
+  let s = imported { cutVideo = floorDurationRange imported.cutVideo }
   components <- loadComponents
   let inputs = components.htmlInputs
   applyShiftVideoSyncToHtml s.shiftVideoSync inputs
@@ -45,6 +48,10 @@ loadCurrentState (State s) = do
   applySubtitlesToHtml s.subtitles inputs
   recordRenderedResult (State s)
   revealComputedResultPanels components $ State s
+
+floorDurationRange :: DurationRange -> DurationRange
+floorDurationRange (DurationRange { start: Milliseconds startMs, end: Milliseconds endMs }) =
+  DurationRange { start: Milliseconds (Number.floor startMs), end: Milliseconds (Number.floor endMs) }
 
 applyShiftVideoSyncToHtml :: Milliseconds -> HtmlInputs -> Effect Unit
 applyShiftVideoSyncToHtml (Milliseconds value) (HtmlInputs { shiftVideoSync }) =

@@ -71,14 +71,15 @@ entity ClipForm {
     cut_end_is_automatic: Boolean   -- End holds config.default_cut_end_ms or the auto-filled video length, not a value the user set
     reverse_loop: Boolean
     playback_speed: Decimal
-    audio_shift_ms: Integer
+    audio_shift_ms: Decimal         -- may be negative or fractional
     artist: String
     title: String
     needs_upload: Boolean           -- "upload local file" flag sent with the request
     results_visible: Boolean
     subtitles_panel_visible: Boolean
-    result_position_ms: Integer     -- playback position of the result preview
-    result_duration_ms: Integer
+    result_position_ms: Integer     -- playback position of the result preview, whole ms rounded down (floor)
+    result_position_exact_ms: Decimal -- the same playback position, exact (fractional) ms as read from the player
+    result_duration_ms: Decimal     -- media duration of the result preview, exact (fractional) ms as read from the player
     preview_position_ms: Integer    -- playback position of the source preview
     result_cut: core/MediaRange     -- the cut the displayed result was rendered from
     result_playback_speed: Decimal  -- the speed the displayed result was rendered with
@@ -389,11 +390,10 @@ rule LocalFileChosen {
 -- Field edits ------------------------------------------------------------------
 
 rule CutRangeEdited {
-    when: CutRangeEdited(user, range)
-    let previous_end_ms = form.cut.end_ms
+    when: CutRangeEdited(user, range, end_edited)
     ensures: form.cut = range
     ensures:
-        if range.end_ms != previous_end_ms:
+        if end_edited:
             form.cut_end_is_automatic = false
     ensures:
         if core/is_valid_range(range.start_ms, range.end_ms):
@@ -404,6 +404,17 @@ rule CutRangeEdited {
     @guidance
         -- The summary under the inputs (clip length, or an inline
         -- "End must be more than 100 ms after Start" warning) refreshes on every change.
+        -- Cut endpoints are whole milliseconds. A fractional Start or End
+        -- typed by hand is rounded down (floor) wherever the cut is read:
+        -- validation, the request, the cut recorded with the displayed
+        -- result (result_cut) and the ShiftSubtitles upper bound all see
+        -- start 1000.6 and end 5000.9 as 1000 and 5000, so they always agree.
+        -- end_edited is true when the user edited the End input by hand.
+        -- Any hand edit of End makes it non-automatic, like
+        -- CutPointTakenFromPreview and TrimEndFromResult, even when the
+        -- typed value equals the previous End or floors to it (a
+        -- fraction-only change): an End the user touched is never replaced
+        -- by a later video length or the page default.
 }
 
 rule CutPointTakenFromPreview {
@@ -477,6 +488,15 @@ rule AudioShiftEdited {
     ensures:
         form.audio_shift_ms = shift_ms
         form.needs_upload = true
+
+    @guidance
+        -- audio_shift_ms is a Decimal: a whole number of milliseconds in the
+        -- usual case, but a fractional shift typed into the field is kept as
+        -- typed (not rounded) in the request, unlike the cut endpoints, which
+        -- are rounded down (see CutRangeEdited). In the media processing the
+        -- audio offset uses the exact value, but the matching seek is rounded
+        -- down to whole milliseconds (250.7 gives an offset of 0.2507 s and
+        -- a seek of 0.250 s).
 }
 
 rule ReverseLoopToggled {
@@ -754,10 +774,12 @@ rule ShiftSubtitles {
         -- amount reverses it unless a row was held at a wall). The subtitle
         -- overlay is notified of each changed time like a manual edit.
         -- The upper bound is the current form cut length (form.cut.length_ms),
-        -- not the cut of the last result. When the cut inputs are empty or
-        -- non-numeric there is no upper bound: rows are not capped on the
-        -- right. A row whose own start or end is unreadable (empty or
-        -- non-numeric) is skipped and left unchanged. A shift re-validates
+        -- not the cut of the last result. It is computed from the floored
+        -- cut endpoints (see CutRangeEdited), so it is a whole number of
+        -- milliseconds and a whole shift amount keeps whole row times whole.
+        -- When the cut inputs are empty or non-numeric there is no upper
+        -- bound: rows are not capped on the right. A row whose own start or
+        -- end is unreadable (empty or non-numeric) is skipped and left unchanged. A shift re-validates
         -- the rows' timing once for the whole table, not once per row.
 }
 
@@ -796,7 +818,7 @@ rule SetSubtitleRowTime {
         -- and Set End buttons and the "/" and "\" shortcuts, and in
         -- AddSubtitleRow) is therefore a whole number of milliseconds, and
         -- so is the copied position. The result trims are the exception:
-        -- in their formulas below, result_position_ms stands for the exact
+        -- their formulas below use result_position_exact_ms, the exact
         -- (unfloored) playback position, which is mapped through the cut
         -- and speed and then rounded once with round_to_ms. The result can
         -- therefore differ from mapping the floored position by a few
@@ -819,12 +841,17 @@ rule SetSubtitleRowTime {
 -- repeating a trim at the same frame gives the same value. Audio shift and
 -- reverse loop offsets are not part of the mapping. The mapped position is
 -- rounded to the nearest whole millisecond (round_to_ms) before it is
--- validated and assigned, because cut endpoints are integers. In these
--- formulas result_position_ms is the exact playback position, not the
--- floored one used for subtitle row times and the copied position.
+-- validated and assigned, because cut endpoints are integers. These
+-- formulas use result_position_exact_ms, the exact playback position, not
+-- the floored result_position_ms used for subtitle row times and the copied
+-- position, and result_duration_ms (TrimEndFromResult), the exact
+-- (fractional) media duration of the result as read from the player, not a
+-- whole number of milliseconds. Both are mapped through the cut and speed
+-- and rounded only once, by round_to_ms, at the end. result_cut holds the floored cut
+-- endpoints (see CutRangeEdited), so it is whole.
 rule TrimStartFromResult {
     when: TrimStartFromResult(user)
-    let new_start = round_to_ms(form.result_cut.start_ms + form.result_position_ms * form.result_playback_speed)
+    let new_start = round_to_ms(form.result_cut.start_ms + form.result_position_exact_ms * form.result_playback_speed)
     ensures:
         if core/is_valid_range(new_start, form.cut.end_ms):
             form.cut.start_ms = new_start
@@ -835,7 +862,7 @@ rule TrimStartFromResult {
 
 rule TrimEndFromResult {
     when: TrimEndFromResult(user)
-    let new_end = round_to_ms(form.result_cut.end_ms - (form.result_duration_ms - form.result_position_ms) * form.result_playback_speed)
+    let new_end = round_to_ms(form.result_cut.end_ms - (form.result_duration_ms - form.result_position_exact_ms) * form.result_playback_speed)
     ensures:
         if core/is_valid_range(form.cut.start_ms, new_end):
             form.cut.end_ms = new_end
@@ -1092,7 +1119,7 @@ surface Workbench {
         SourceKindSelected(user, kind)
         VideoUrlEntered(user, url)
         LocalFileChosen(user)
-        CutRangeEdited(user, range)
+        CutRangeEdited(user, range, end_edited)
         CutPointTakenFromPreview(user, which)
         OutputNameEdited(user, name)
         ArtistEdited(user, artist)

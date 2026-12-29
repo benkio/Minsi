@@ -40,6 +40,16 @@ entity ProcessingEngine {}
 ------------------------------------------------------------
 
 -- A span on the media timeline, in milliseconds.
+-- Whole milliseconds: the Integer type is the contract for well-behaved
+-- clients. The web UI always sends whole milliseconds (it floors the cut and
+-- the subtitle row times). The service does not enforce whole numbers: it
+-- checks only the range rules (SharedClipValidation), so fractional values
+-- from another client are accepted, and the incremental plan compares them
+-- exactly (a change in the fraction alone re-runs the extraction). When the
+-- media is built, every stage rounds them down to whole milliseconds: the
+-- download section, the local cut start and its duration
+-- (floor(end - start)) and the GIF subtitle timestamps; the transcript uses
+-- the positions only to order its lines. This is an intentional abstraction.
 value MediaRange {
     start_ms: Integer
     end_ms: Integer
@@ -73,7 +83,7 @@ value ClipRequest {
     cut: MediaRange
     reverse_loop: Boolean
     playback_speed: Decimal
-    audio_shift_ms: Integer         -- may be negative
+    audio_shift_ms: Decimal         -- may be negative or fractional; the audio offset uses the exact value, its matching seek is rounded down to whole ms
     artist: String
     title: String
     subtitles: List<Subtitle>
@@ -377,7 +387,10 @@ rule SubmitClipRequest {
         -- status, 500, rather than a conflict). Invalid requests are rejected
         -- as a bad request.
         -- Range, output name and playback speed checks are the
-        -- SharedClipValidation predicates.
+        -- SharedClipValidation predicates. Whole milliseconds in the cut
+        -- and subtitle positions are not checked: fractional values are
+        -- accepted, then rounded down to whole milliseconds when the media
+        -- is built (see MediaRange).
 }
 
 -- Incremental planning: the plan combines the request diff with output file

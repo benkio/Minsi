@@ -34,7 +34,7 @@
     "frontend/test/Model/UiErrorReportingSpec.purs": "sha256:a7de929357313e2a9c1d501754c570ababe8a29c6a798aae02b3ea3a074c1256",
     "frontend/test/Model/FormValidityRulesSpec.purs": "sha256:a441961d8eb9f445d515acc9a38cec1e22b456c2009b67203b0df6e982e89a9c",
     "frontend/test/Endpoints/ApplyTimeoutsSpec.purs": "sha256:fbb07c2424fa32a817696afba0b6c5805f726a624428ae22a40e7c1bda9b1500",
-    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+    "frontend/test/Handlers/WorkbenchDomSpec.purs": "sha256:44a3e9c8994dc75407fa250a1a332ea0fc0380912dc8749e3ad0df9d9e163b0f",
     "frontend/test/Handlers/WorkbenchDomSpec.js": "sha256:970b93b614e516125f78589253acafd7b7f341452054739c0a7a217de477ac4c",
     "frontend/test/Handlers/ShareTargetSpec.purs": "sha256:35e364bddf4cdcf4c6846cbe2ecc0f9413d548ad6befeba95acf9032aa54ab67"
   },
@@ -43,13 +43,10 @@
     "weed": {
       "phase": "weed",
       "mode": "check",
-      "verdict": "dirty",
-      "scope": "full: specs/minsi.allium + specs/minsi-ui.allium vs backend/, shared/, frontend/ (working tree on feat/176-specs-tests-docs-aligned), both directions",
-      "divergences": [
-        "result_duration_ms is declared Integer, but TrimEndFromResult uses the exact fractional media duration (ResultMedia/CutButtonsHandlers.purs:66-68); the trim result can differ by a few ms at high speed",
-        "'cut endpoints are integers' and 'a whole shift amount keeps whole times whole' do not hold for a hand-typed fractional cut value, which is read unfloored into the request, the result cut and the shift bound"
-      ],
-      "summary": "History in #176: full passes found 15, 6, 4, 2, 1 divergences, then a pass with 0 divergences, then (after the whole-ms row-time change) 1, 1 and 1 wording divergences about rounding, all fixed. The last full pass left 2 rounding-abstraction items, both low impact and both waiting for an owner decision: floor the cut inputs and use whole-ms durations in code, or accept the spec's whole-number abstraction for typed fractional cuts and the exact media duration. Everything else (explicit/automatic End on every setter, source_kind, has_source, drafts, undo, shift, whole-ms row times) matches."
+      "verdict": "clean",
+      "scope": "full: specs/minsi.allium + specs/minsi-ui.allium vs backend/, shared/, frontend/ (working tree on fix/176-finish-alignment), both directions",
+      "divergences": [],
+      "summary": "Full pass: 0 divergences. The cut is rounded down to whole ms wherever the UI reads it, and so are row times and the current playback position; the result trims use the exact position and duration with one rounding at the end; any hand edit of End is never automatic; the audio shift is a Decimal, exact in the request and in -itsoffset, with the seek rounded down. One documented intentional abstraction: MediaRange is whole ms by contract, but the service does not enforce it. A fractional cut or subtitle time from a client other than the UI is accepted, compared exactly by the plan, and rounded down to whole ms when the media is built."
     },
     "propagate": {
       "phase": "propagate",
@@ -172,6 +169,30 @@
       "reconciliation": "266 obligations, 175 covered, 91 uncovered",
       "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
       "reason": "recount against allium plan of both specs (110 + 156 ids, same id set as before; the minsi-ui.allium edit removing the known-divergence note added or removed no obligation). rule-success.SetSubtitleRowTime, rule-success.SetTopSubtitleTime and rule-success.AddSubtitleRow were already covered and gain the whole-ms tests (two for SetSubtitleRowTime, one each for the others). No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 188); allium check and analyse on both specs: 0 diagnostics, 0 findings. grep -rni 'known divergence' specs/*.allium: no match. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:b8397ab6be71bd852b42f0a5ccd8f1792ee0c6685dbaf7ecf8da1634650898f3",
+      "new_hash": "sha256:f96915007ac009ed0c78ce3d26192ca594636153d6f93fa99425fd9fef2de9dd",
+      "reason": "issue #176 owner decision 'use the floor' (typed fractional cut endpoints are floored wherever the cut is read; CutRangeEdited and ShiftSubtitles guidance and the TrimStartFromResult/TrimEndFromResult note in minsi-ui.allium updated; result_duration_ms stays exact per 'keep the code as it is'). Pure addition of two tests, no existing test changed: rule-success.CutRangeEdited (Start 100.9 and End 1000.5 are floored to 100 and 1000 in the validated request cut, and the recorded result cut maps result position 0 to Start 100) and rule-success.ShiftSubtitles (the shift upper bound comes from the floored cut: Start 100.9, End 1000.5, shift 5000 caps the row End at 900)."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids, same id set as HEAD; the minsi-ui.allium guidance edits for the floored cut added or removed no obligation). rule-success.CutRangeEdited and rule-success.ShiftSubtitles were already covered and gain one floored-cut test each. No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 190); allium check and analyse on both specs: 0 diagnostics, 0 findings. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
+      "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
+    },
+    {
+      "file": "frontend/test/Handlers/WorkbenchDomSpec.purs",
+      "old_hash": "sha256:f96915007ac009ed0c78ce3d26192ca594636153d6f93fa99425fd9fef2de9dd",
+      "new_hash": "sha256:44a3e9c8994dc75407fa250a1a332ea0fc0380912dc8749e3ad0df9d9e163b0f",
+      "reason": "issue #176 owner decision 'use the floor', continued: the floored cut is also applied on ImportState and in the Apply summary; minsi-ui.allium adds ClipForm.result_position_exact_ms (Decimal), makes result_duration_ms Decimal and writes the TrimStartFromResult/TrimEndFromResult formulas with the exact position (guidance otherwise). Pure addition of two tests, no existing test changed: rule-success.ImportState (an imported fractional cut is floored in the inputs and in the recorded result cut) and rule-success.CutRangeEdited (the Apply summary reads the floored cut, so a range valid only through its fractions is not shown)."
+    },
+    {
+      "reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "previous_reconciliation": "266 obligations, 175 covered, 91 uncovered",
+      "reason": "recount against allium plan of both specs (110 + 156 ids, same id sets as HEAD; allium diff of minsi-ui.allium against HEAD reports only M entity-fields.ClipForm, which stays uncovered with its unmappable-construct reason, the form having no data type in the code). rule-success.ImportState and rule-success.CutRangeEdited were already covered and gain one floored-cut test each. No obligation changes status. ./ValidateAll.sh passes (backend 244, shared 174, frontend 192); allium check and analyse on both specs: 0 diagnostics, 0 findings. Per spec: minsi.allium 110/91/19, minsi-ui.allium 156/84/72.",
       "uncovered_unchanged_reasons": "the 91 uncovered obligations keep the reasons recorded in .allium-loop/minsi-alignment.coverage.json"
     }
   ]

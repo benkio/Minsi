@@ -14,7 +14,7 @@ import Model.ValidationErrors (toMap)
 import Prelude
 import Handlers.Inputs.CutRangeSummary (refreshCutRangeSummary)
 import Validations.DurationRangeValidation (durationRangeValidation)
-import Validations.Number (valueAsNumber)
+import Validations.Number (flooredValueAsNumber)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
@@ -41,8 +41,8 @@ setCutRangeHandlers = genericErrorsHandler $ do
 rangeToNumberListenerStart :: HI.HTMLInputElement -> HI.HTMLInputElement -> HI.HTMLInputElement -> Event -> Effect Unit
 rangeToNumberListenerStart cutStart cutEnd uploadLocalFile _ = genericErrorsHandler $ do
   refreshCutRangeSummary
-  start <- valueAsNumber cutStartId cutStart
-  end <- valueAsNumber cutEndId cutEnd
+  start <- flooredValueAsNumber cutStartId cutStart
+  end <- flooredValueAsNumber cutEndId cutEnd
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
     (\_ -> log "[CutRangeHandler] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile)
@@ -54,8 +54,8 @@ rangeToNumberListenerEnd cutStart cutEnd uploadLocalFile _ = genericErrorsHandle
   -- an End typed by hand is never automatic, so a later URL keeps it
   markEndExplicit cutEnd
   refreshCutRangeSummary
-  start <- valueAsNumber cutStartId cutStart
-  end <- valueAsNumber cutEndId cutEnd
+  start <- flooredValueAsNumber cutStartId cutStart
+  end <- flooredValueAsNumber cutEndId cutEnd
   validation
     (\errs -> throwMinsiError (InvalidInputs (toMap errs)))
     (\_ -> log "[CutRangeHandler] set the uploadLocalFile to true" *> HI.setChecked true uploadLocalFile)

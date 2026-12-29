@@ -9,6 +9,7 @@ import Data.Int (floor)
 import Data.Maybe (Maybe)
 import Data.Tuple (Tuple(..))
 import Data.Number (isNaN)
+import Data.Number as Number
 import Dom.Window (getDocument)
 import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Effect (Effect)
@@ -29,8 +30,8 @@ refreshCutRangeSummary = do
 
 renderInputs :: NonElementParentNode -> Tuple HI.HTMLInputElement HI.HTMLInputElement -> Effect Unit
 renderInputs doc (Tuple startInput endInput) = do
-  start <- HI.valueAsNumber startInput
-  end <- HI.valueAsNumber endInput
+  start <- Number.floor <$> HI.valueAsNumber startInput
+  end <- Number.floor <$> HI.valueAsNumber endInput
   renderClocks doc start end
   renderSummary doc start end
 

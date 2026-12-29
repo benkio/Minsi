@@ -12,6 +12,7 @@ import Components.HtmlIdAndClasses (applyId, applySummaryId, cutEndId, cutStartI
 import Data.Foldable (for_, traverse_)
 import Data.Int (floor)
 import Data.Number (isNaN)
+import Data.Number as Number
 import Data.Maybe (Maybe(..), isJust, maybe)
 import Data.String (toUpper, trim)
 import Data.Tuple (Tuple(..))
@@ -110,8 +111,8 @@ summaryText doc = do
   mFormat <- (_ >>= HS.fromElement) <$> getElementById videoSourceId doc
   case mStart, mEnd, mFormat of
     Just startInput, Just endInput, Just formatSelect -> do
-      start <- HI.valueAsNumber startInput
-      end <- HI.valueAsNumber endInput
+      start <- Number.floor <$> HI.valueAsNumber startInput
+      end <- Number.floor <$> HI.valueAsNumber endInput
       format <- HS.value formatSelect
       pure
         if isNaN start || isNaN end || not (isValidRange start end) then ""

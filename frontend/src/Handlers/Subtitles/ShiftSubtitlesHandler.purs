@@ -12,7 +12,7 @@ import Components.HtmlComponents.Lenses (_cutEnd, _cutStart, _subtitleTable)
 import Conversion.SubtitleShift (shiftRange)
 import Data.Foldable (for_)
 import Data.Lens (view)
-import Data.Number (infinity, isNaN)
+import Data.Number (floor, infinity, isNaN)
 import Dom.Events (dispatchBubbling)
 import Dom.HTMLTableRowElement (getEndInput, getStartInput)
 import Dom.Window (getDocument)
@@ -51,8 +51,8 @@ shiftSubtitlesListener _ = genericErrorsHandler do
       log $ "[ShiftSubtitles] Shifting all rows by " <> show delta <> " ms"
       components <- loadComponents
       let table = view _subtitleTable components
-      cutStart <- HI.valueAsNumber (view _cutStart components)
-      cutEnd <- HI.valueAsNumber (view _cutEnd components)
+      cutStart <- floor <$> HI.valueAsNumber (view _cutStart components)
+      cutEnd <- floor <$> HI.valueAsNumber (view _cutEnd components)
       -- the current cut length bounds the rows; an unreadable cut leaves them unbounded
       let maxMs = if isNaN cutStart || isNaN cutEnd then infinity else cutEnd - cutStart
       rows <- getRows table
