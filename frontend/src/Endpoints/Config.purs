@@ -7,7 +7,8 @@ import Prelude
 
 import Config (backendUrl)
 import Contracts.Api (ConfigResponse)
-import Data.Either (Either(..), either)
+import Data.Bifunctor (lmap)
+import Data.Either (Either, either)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
@@ -31,6 +32,4 @@ callConfig = do
     liftEffect $ throwMinsiError (ErrorResponse response.status body)
 
 parseConfigResponse :: String -> Either String ConfigResponse
-parseConfigResponse body = case readJSON body of
-  Left err -> Left (show err)
-  Right r -> Right r
+parseConfigResponse body = lmap show (readJSON body)

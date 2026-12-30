@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlComponents (loadAutoSubProviderSelect)
 import Config (getAutoSubClientConfig, setAutoSubClientConfig)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Effect (Effect)
 import Effect.Aff (launchAff_, try)
 import Effect.Class (liftEffect)
@@ -31,9 +31,11 @@ setAutoSubProviderHandler = genericErrorsHandler do
     chosen <- HS.value select
     launchAff_ do
       result <- try (callSelectAutoSubProvider chosen)
-      case result of
-        Right config -> liftEffect $ setAutoSubClientConfig config
-        Left err -> do
-          genericErrorsHandlerEither (Left err :: Either _ Unit)
-          liftEffect syncAutoSubProviderSelect
+      either
+        ( \err -> do
+            genericErrorsHandlerEither (Left err :: Either _ Unit)
+            liftEffect syncAutoSubProviderSelect
+        )
+        (liftEffect <<< setAutoSubClientConfig)
+        result
   addEventListener E.change listener false (toEventTarget (HS.toElement select))

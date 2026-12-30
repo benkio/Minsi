@@ -96,20 +96,17 @@ restoreRow rowNode parent next = do
   alreadyBack <- isJust <$> parentNode rowNode
   unless (locked || alreadyBack) do
     anchorStillThere <- maybe (pure false) (Node.contains parent) next
-    case next of
-      Just anchor | anchorStillThere -> insertBefore rowNode anchor parent
-      _ -> appendChild rowNode parent
+    let anchor = if anchorStillThere then next else Nothing
+    maybe (appendChild rowNode parent) (\a -> insertBefore rowNode a parent) anchor
     notifyRowsChanged parent
 
 -- | Tells the table's delegated listeners (counter, overlay) and the draft autosave that rows changed.
 notifyRowsChanged :: Node -> Effect Unit
-notifyRowsChanged parent = case fromNode parent of
-  Just el -> dispatchBubbling "change" (toEventTarget el)
-  Nothing -> pure unit
+notifyRowsChanged parent = traverse_ (dispatchBubbling "change" <<< toEventTarget) (fromNode parent)
 
 -- | Remove the first (top) row of the subtitle table. Reuses removeRowFromDom.
 -- | No-op if the table has no rows.
 removeFirstSubtitleRow :: HT.HTMLTableElement -> Effect Unit
 removeFirstSubtitleRow subtitleTable = do
   rows <- getRows subtitleTable
-  maybe (pure unit) (\row -> runMaybeT (removeRowFromDom row) *> pure unit) (head rows)
+  traverse_ (void <<< runMaybeT <<< removeRowFromDom) (head rows)

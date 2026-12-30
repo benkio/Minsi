@@ -3,7 +3,7 @@ module Dom.HTMLTitle where
 import Prelude
 
 import Data.Array (findIndex, length, (!!))
-import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, maybe)
 import Data.String (stripPrefix)
 import Data.String.Pattern (Pattern(..))
 import Effect (Effect)
@@ -39,7 +39,6 @@ calculateNextElement :: String -> String
 calculateNextElement currentTitle =
   fromMaybe "" $ wipTitlePrefix !! nextIndex
   where
-  nextIndex = case findIndex (\prefix -> isPrefix prefix currentTitle) wipTitlePrefix of
-    Nothing -> 0
-    Just currentIndex -> (currentIndex + 1) `mod` length wipTitlePrefix
+  nextIndex = maybe 0 (\currentIndex -> (currentIndex + 1) `mod` length wipTitlePrefix)
+    (findIndex (\prefix -> isPrefix prefix currentTitle) wipTitlePrefix)
   isPrefix prefix = isJust <<< stripPrefix (Pattern prefix)

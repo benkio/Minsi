@@ -13,7 +13,7 @@ import Data.Foldable (for_, traverse_)
 import Data.Int (floor)
 import Data.Number (isNaN)
 import Data.Number as Number
-import Data.Maybe (Maybe(..), isJust, maybe)
+import Data.Maybe (fromMaybe, isJust, maybe)
 import Data.String (toUpper, trim)
 import Data.Tuple (Tuple(..))
 import Dom.Window (getDocument)
@@ -84,40 +84,33 @@ sourceAvailable doc = do
 isLocalFileMode :: NonElementParentNode -> Effect Boolean
 isLocalFileMode doc = do
   mSelect <- (_ >>= HS.fromElement) <$> getElementById inputSourceId doc
-  case mSelect of
-    Nothing -> pure false
-    Just select -> (_ == localFileInputSourceValue) <$> HS.value select
+  maybe (pure false) (\select -> (_ == localFileInputSourceValue) <$> HS.value select) mSelect
 
 urlEntered :: NonElementParentNode -> Effect Boolean
 urlEntered doc = do
   mInput <- (_ >>= HI.fromElement) <$> getElementById youtubeUrlId doc
-  case mInput of
-    Nothing -> pure false
-    Just input -> (_ /= "") <<< trim <$> HI.value input
+  maybe (pure false) (\input -> (_ /= "") <<< trim <$> HI.value input) mInput
 
 localFileChosen :: NonElementParentNode -> Effect Boolean
 localFileChosen doc = do
   mInput <- (_ >>= HI.fromElement) <$> getElementById localFileId doc
-  case mInput of
-    Nothing -> pure false
-    Just input -> do
-      files <- HI.files input
-      pure (maybe false (\list -> isJust (item 0 list)) files)
+  maybe (pure false) (\input -> maybe false (isJust <<< item 0) <$> HI.files input) mInput
 
 summaryText :: NonElementParentNode -> Effect String
 summaryText doc = do
   mStart <- (_ >>= HI.fromElement) <$> getElementById cutStartId doc
   mEnd <- (_ >>= HI.fromElement) <$> getElementById cutEndId doc
   mFormat <- (_ >>= HS.fromElement) <$> getElementById videoSourceId doc
-  case mStart, mEnd, mFormat of
-    Just startInput, Just endInput, Just formatSelect -> do
-      start <- Number.floor <$> HI.valueAsNumber startInput
-      end <- Number.floor <$> HI.valueAsNumber endInput
-      format <- HS.value formatSelect
-      pure
-        if isNaN start || isNaN end || not (isValidRange start end) then ""
-        else "Clip " <> shortClock start <> " → " <> shortClock end <> " · " <> toUpper format
-    _, _, _ -> pure ""
+  fromMaybe (pure "") (clipSummary <$> mStart <*> mEnd <*> mFormat)
+
+clipSummary :: HI.HTMLInputElement -> HI.HTMLInputElement -> HS.HTMLSelectElement -> Effect String
+clipSummary startInput endInput formatSelect = do
+  start <- Number.floor <$> HI.valueAsNumber startInput
+  end <- Number.floor <$> HI.valueAsNumber endInput
+  format <- HS.value formatSelect
+  pure
+    if isNaN start || isNaN end || not (isValidRange start end) then ""
+    else "Clip " <> shortClock start <> " → " <> shortClock end <> " · " <> toUpper format
 
 -- | `m:ss` (the form's millisecond inputs have the exact value).
 shortClock :: Number -> String

@@ -9,7 +9,7 @@ import Prelude
 import Control.Parallel (parOneOf)
 import Control.Monad.Error.Class (throwError)
 import Data.Either (either)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.Time.Duration (Milliseconds(..))
 import Effect.Aff (Aff, delay, try)
 import Effect.Class (liftEffect)
@@ -31,6 +31,4 @@ withTimeout budget err action = do
   -- success and ignores a failing branch. The action is wrapped in `try` so
   -- its own failure wins the race immediately and is rethrown unchanged.
   result <- parOneOf [ Just <$> try action, Nothing <$ delay budget ]
-  case result of
-    Nothing -> liftEffect (throwMinsiError err)
-    Just outcome -> either throwError pure outcome
+  maybe (liftEffect (throwMinsiError err)) (either throwError pure) result
