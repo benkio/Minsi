@@ -39,5 +39,5 @@ export const _collectStdout = (process) => (onSuccess) => (onError) => () => {
   stdout.once("end", () => onSuccess(text)());
 };
 
-export const _result = (process) => (onSuccess) => () =>
-  _onYtdlpResult(process)(onSuccess)();
+export const _result = (process) => (onSuccess) => (onFailure) => () =>
+  _onYtdlpResult(process)(onSuccess)(onFailure)();

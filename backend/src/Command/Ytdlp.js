@@ -93,10 +93,11 @@ export const _spawnStreamingYtdlp = (url) => (flags) => () => {
   }
 };
 
-export const _onYtdlpResult = (subprocess) => (onSuccess) => () => {
+// Both callbacks get the raw settled value; PureScript shapes it into a result.
+export const _onYtdlpResult = (subprocess) => (onSuccess) => (onFailure) => () => {
   subprocess.then(
-    (result) => onSuccess(rawResult(result, false))(),
-    (error) => onSuccess(rawResult(error, true))()
+    (result) => onSuccess(result)(),
+    (error) => onFailure(error)()
   );
 };
 
