@@ -8,7 +8,7 @@ import Config (currentVersion)
 import Constants (mp3)
 import Conversion.Cover (coverPathForArtist)
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.Nullable (Nullable, null, toNullable)
 import Effect (Effect)
 import Effect.Aff (Aff, makeAff, nonCanceler)
@@ -73,9 +73,10 @@ addId3Tags :: FilePath -> String -> String -> Aff Unit
 addId3Tags filename artist title = do
   filepathMp3 <- liftEffect $ mp3 filename
   maybeCoverPath <- liftEffect $ coverPathForArtist artist
-  tags <- liftEffect case maybeCoverPath of
-    Nothing -> pure $ id3Tags artist title
-    Just coverPath -> id3TagsWithCover artist title <$> readFile coverPath
+  tags <- liftEffect $ maybe
+    (pure $ id3Tags artist title)
+    (\coverPath -> id3TagsWithCover artist title <$> readFile coverPath)
+    maybeCoverPath
   discardOnThrow filepathMp3 (writeId3Tags tags filepathMp3)
 
 writeId3Tags :: Id3Tags -> FilePath -> Aff Unit

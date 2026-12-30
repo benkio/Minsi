@@ -8,7 +8,7 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_loadingModalExtraContent)
 import Data.Array (length, (!!))
 import Data.Lens (view)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.String (split)
 import Data.String.Pattern (Pattern(..))
 import Effect.Aff (Aff)
@@ -53,26 +53,29 @@ loadingModalExtraContentRotation pendingStatus idx = do
     maybeExtraContent = loadingModalExtraContentValues !! (idx `mod` length loadingModalExtraContentValues)
     spanNode = HSP.toNode span
   liftEffect do
-    case maybeExtraContent of
-      Nothing -> Node.setTextContent pendingStatus spanNode
-      Just extraContent -> appendExtraContentLink pendingStatus doc spanNode extraContent
+    maybe
+      (Node.setTextContent pendingStatus spanNode)
+      (appendExtraContentLink pendingStatus doc spanNode)
+      maybeExtraContent
 
 appendExtraContentLink :: String -> Document -> Node.Node -> LoadingModalExtraContentValue -> Effect Unit
 appendExtraContentLink pendingStatus doc spanNode extraContent = do
   anchorRaw <- createElement "a" doc
   brRaw <- createElement "br" doc
-  case HA.fromElement anchorRaw of
-    Nothing -> Node.setTextContent (pendingStatus <> "\n" <> extraContent.label) spanNode
-    Just anchor -> do
-      let anchorNode = HA.toNode anchor
-      let brNode = Element.toNode brRaw
-      setHref extraContent.url (HA.toHTMLHyperlinkElementUtils anchor)
-      HA.setTarget "_blank" anchor
-      HA.setRel "noopener noreferrer" anchor
-      Node.setTextContent extraContent.label anchorNode
-      Node.setTextContent pendingStatus spanNode
-      void $ Node.appendChild brNode spanNode
-      void $ Node.appendChild anchorNode spanNode
+  maybe
+    (Node.setTextContent (pendingStatus <> "\n" <> extraContent.label) spanNode)
+    (appendAnchor (Element.toNode brRaw))
+    (HA.fromElement anchorRaw)
+  where
+  appendAnchor brNode anchor = do
+    let anchorNode = HA.toNode anchor
+    setHref extraContent.url (HA.toHTMLHyperlinkElementUtils anchor)
+    HA.setTarget "_blank" anchor
+    HA.setRel "noopener noreferrer" anchor
+    Node.setTextContent extraContent.label anchorNode
+    Node.setTextContent pendingStatus spanNode
+    void $ Node.appendChild brNode spanNode
+    void $ Node.appendChild anchorNode spanNode
 
 loadingModalExtraContentValues :: Array LoadingModalExtraContentValue
 loadingModalExtraContentValues =

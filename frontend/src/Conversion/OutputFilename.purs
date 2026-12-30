@@ -17,9 +17,10 @@ normalizeOutputFilename s =
     (findMatchingPrefix s)
 
 normalizeUnknownPrefix :: String -> String
-normalizeUnknownPrefix s = case indexOf (Pattern "_") s of
-  Nothing -> capitalizeFirst s
-  Just i ->
+normalizeUnknownPrefix s =
+  maybe (capitalizeFirst s) capitalizeAfter (indexOf (Pattern "_") s)
+  where
+  capitalizeAfter i =
     let
       { before, after } = splitAt (i + 1) s
     in

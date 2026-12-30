@@ -12,7 +12,7 @@ import Control.Monad.Except (runExcept)
 import Controller.ConfigController (configResponse)
 import Contracts.Api (AutoSubProviderRequest)
 import Data.Either (either)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (maybe)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
 import Node.Express.Handler (Handler)
@@ -27,12 +27,14 @@ autoSubProviderController settings = do
     (runExcept bodyResult)
 
 selectProvider :: AutoSubSettings -> String -> Handler
-selectProvider settings raw = case parseAutoSubProviderInput raw of
-  Nothing ->
-    badRequest ("Unknown automatic subtitle provider: " <> show raw)
-  Just provider -> do
-    liftEffect $ setAutoSubProvider settings provider
-    respondJsonPost "/autosubProvider" 200 (configResponse provider settings.maxSeconds)
+selectProvider settings raw =
+  maybe
+    (badRequest ("Unknown automatic subtitle provider: " <> show raw))
+    ( \provider -> do
+        liftEffect $ setAutoSubProvider settings provider
+        respondJsonPost "/autosubProvider" 200 (configResponse provider settings.maxSeconds)
+    )
+    (parseAutoSubProviderInput raw)
 
 badRequest :: String -> Handler
 badRequest details = do

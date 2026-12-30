@@ -16,7 +16,7 @@ import Prelude
 import Data.DateTime.Instant (unInstant)
 import Data.Foldable (for_)
 import Data.Int (round, toNumber)
-import Data.Maybe (Maybe(..), isJust)
+import Data.Maybe (isJust, maybe)
 import Data.Newtype (unwrap)
 import Data.Ord (abs)
 import Effect (Effect)
@@ -64,21 +64,23 @@ setTouchFocusHandler = genericErrorsHandler do
 pointerDownListener :: Ref Hold -> Event -> Effect Unit
 pointerDownListener holdRef ev = genericErrorsHandler do
   when (pointerType ev == "touch") do
-    inPlayer <- case target ev >>= fromEventTarget of
-      Nothing -> pure false
-      Just el -> isJust <$> closest (QuerySelector "#videoRowId") el
-    when inPlayer do
-      w <- window
-      doc <- document w
-      mActive <- activeElement doc
-      for_ mActive \active -> do
-        isField <- matches (QuerySelector "input, textarea, select") (HE.toElement active)
-        when isField do
-          y <- scrollY w
-          t <- nowMs
-          Ref.modify_ (_ { y = round y, until = t + holdMs }) holdRef
-          HE.blur active
-          startHold w holdRef
+    inPlayer <- maybe (pure false) (map isJust <<< closest (QuerySelector "#videoRowId")) (target ev >>= fromEventTarget)
+    when inPlayer (releaseFocusedField holdRef)
+
+-- | Blurs the focused form field and holds the scroll position while the player takes the tap.
+releaseFocusedField :: Ref Hold -> Effect Unit
+releaseFocusedField holdRef = do
+  w <- window
+  doc <- document w
+  mActive <- activeElement doc
+  for_ mActive \active -> do
+    isField <- matches (QuerySelector "input, textarea, select") (HE.toElement active)
+    when isField do
+      y <- scrollY w
+      t <- nowMs
+      Ref.modify_ (_ { y = round y, until = t + holdMs }) holdRef
+      HE.blur active
+      startHold w holdRef
 
 startHold :: Window -> Ref Hold -> Effect Unit
 startHold w holdRef = do

@@ -12,7 +12,7 @@ import Data.Array (cons, filter, take)
 import Data.Array as Array
 import Data.Foldable (for_, traverse_)
 import Data.Lens (view)
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (fromMaybe, maybe)
 import Data.Traversable (traverse)
 import Data.String (toLower, trim)
 import Dom.Window (getDocument)
@@ -90,9 +90,10 @@ refreshRecentOptions = do
       option <- createElement "option" (HD.toDocument d)
       setAttribute "value" artist option
       setAttribute "class" recentClass option
-      case first of
-        Just anchor -> insertBefore (toNode option) anchor listNode
-        Nothing -> appendChild (toNode option) listNode
+      maybe
+        (appendChild (toNode option) listNode)
+        (\anchor -> insertBefore (toNode option) anchor listNode)
+        first
   where
   optionValues parent = do
     nodes <- querySelectorAll (QuerySelector "option") parent >>= NodeList.toArray

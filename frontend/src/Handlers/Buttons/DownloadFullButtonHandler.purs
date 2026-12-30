@@ -4,7 +4,7 @@ import Prelude
 
 import Components.HtmlIdAndClasses (downloadFullButtonId, loadingModalId)
 import Components.Modal (hideModal)
-import Data.Either (Either(..))
+import Data.Either (isLeft)
 import Data.Tuple (fst)
 import Effect (Effect)
 import Effect.Aff (runAff_)
@@ -35,9 +35,7 @@ downloadFullButtonEventListener _ = genericErrorsHandler $ do
   let source = view _source (fst stateTuple)
   runAff_
     ( \result -> do
-        case result of
-          Left _ -> liftEffect $ hideModal loadingModalId
-          Right _ -> pure unit
+        when (isLeft result) $ liftEffect $ hideModal loadingModalId
         genericErrorsHandlerEither result
     )
     (callDownload source)

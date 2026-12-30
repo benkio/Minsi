@@ -5,7 +5,7 @@ import Prelude
 import Conversion.String (capitalizeFirst)
 import Data.Array (group, null, sort, uncons)
 import Data.Array.NonEmpty (NonEmptyArray, toArray)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Data.Maybe (maybe, Maybe)
 import Data.Newtype (class Newtype)
 import Data.String (joinWith, length)
@@ -294,6 +294,4 @@ validateNonEmptyPrintableField fieldName value =
 
 hasOnlyPrintableAsciiLatin :: String -> Boolean
 hasOnlyPrintableAsciiLatin value =
-  case regex """^[\x20-\x7E\u00C0-\u00FF ]+$""" noFlags of
-    Left _ -> false
-    Right r -> test r value
+  either (const false) (\r -> test r value) (regex """^[\x20-\x7E\u00C0-\u00FF ]+$""" noFlags)

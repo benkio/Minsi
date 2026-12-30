@@ -1,9 +1,7 @@
 module CheckDependencies.FontCheck where
 
-import Node.ChildProcess (execSync)
-import Node.Encoding (Encoding(..))
-import Node.Buffer (toString)
-import Effect.Console (error, log)
+import Command.FcList (fcListOutput)
+import Effect.Console (error)
 import Control.Monad.Error.Class (catchError)
 import Control.Monad.Loops (anyM)
 import Data.Array (catMaybes, partition)
@@ -65,10 +63,9 @@ searchFont font = do
   pure (fcListResult || searchDirResult)
 
 fcListSearch :: String -> Effect Boolean
-fcListSearch font = catchException (\e -> error (message e) *> pure false) $ do
-  log ("Execute Command: fc-list")
-  stringResult <- execSync "fc-list" >>= toString UTF8
-  pure $ any (includes font) <<< lines $ stringResult
+fcListSearch font =
+  catchException (\e -> error (message e) *> pure false)
+    (any (includes font) <<< lines <$> fcListOutput)
 
 searchFontInDirs :: String -> Effect Boolean
 searchFontInDirs font = do

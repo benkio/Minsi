@@ -13,7 +13,7 @@ module Validations.ClipValidation
 
 import Prelude
 
-import Data.Either (Either(..))
+import Data.Either (either)
 import Data.String (length)
 import Data.String.Regex (test, regex)
 import Data.String.Regex.Flags (noFlags)
@@ -41,9 +41,7 @@ outputNamePattern = """^(?!.*Gif$)[a-z]{1,5}_[0-9]*[A-Z][a-zA-Z0-9]*$"""
 isValidOutputName :: String -> Boolean
 isValidOutputName name =
   length name <= maxOutputNameLength
-    && case regex outputNamePattern noFlags of
-      Left _ -> false
-      Right r -> test r name
+    && either (const false) (\r -> test r name) (regex outputNamePattern noFlags)
 
 isValidPlaybackSpeed :: Number -> Boolean
 isValidPlaybackSpeed speed = minPlaybackSpeed <= speed && speed <= maxPlaybackSpeed
