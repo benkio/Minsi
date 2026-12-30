@@ -2,7 +2,7 @@ module Endpoints.Download where
 
 import Constants (fromType, suggestedDownloadName)
 import Conversion.VideoUrlExtraction (extractVideoId)
-import Data.Maybe (Maybe(..), maybe)
+import Data.Maybe (maybe)
 import Effect (Effect)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
@@ -26,10 +26,10 @@ downloadEndpoint = backendUrl <> "download"
 
 callDownload :: Source -> Aff Unit
 callDownload (WebURL (WURL u)) = do
-  let maybeVideoId = extractVideoId u
-  case maybeVideoId of
-    Just videoId -> liftEffect $ triggerDownloadFromUrl (downloadEndpoint <> "/" <> videoId) (videoId <> ".mp4")
-    Nothing -> liftEffect $ throwMinsiError (InvalidInput "downloadFull" "Could not extract a YouTube video id from the input URL.")
+  liftEffect $ maybe
+    (throwMinsiError (InvalidInput "downloadFull" "Could not extract a YouTube video id from the input URL."))
+    (\videoId -> triggerDownloadFromUrl (downloadEndpoint <> "/" <> videoId) (videoId <> ".mp4"))
+    (extractVideoId u)
 callDownload (LocalFile _) = do
   liftEffect $ throwMinsiError (InvalidInput "downloadFull" "Download Full supports URL sources only. Use Download All for local file results.")
 

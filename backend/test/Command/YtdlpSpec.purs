@@ -2,6 +2,7 @@ module Test.Command.YtdlpSpec where
 
 import Prelude
 
+import Command.Ytdlp (toYtdlpResult)
 import Command.Ytdlp.Flags (buildFlags, inputUrlString)
 import Command.Ytdlp.Progress (parsePercent)
 import Command.Ytdlp.Types (YtdlpCookieSource(..), YtdlpInput(..))
@@ -17,6 +18,7 @@ import Effect.Aff (Aff, finally, makeAff, nonCanceler)
 import Effect.Class (liftEffect)
 import Effect.Exception (Error)
 import Foreign (Foreign)
+import Unsafe.Coerce (unsafeCoerce)
 import Partial.Unsafe (unsafePartial)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -37,7 +39,7 @@ foreign import _streamingArgs :: String -> Foreign -> Effect (Array String)
 foreign import _spawnStreaming :: String -> Foreign -> Effect TestProcess
 foreign import _stdoutDataListeners :: TestProcess -> Effect Int
 foreign import _collectStdout :: TestProcess -> (String -> Effect Unit) -> (Error -> Effect Unit) -> Effect Unit
-foreign import _result :: TestProcess -> (TestYtdlpResult -> Effect Unit) -> Effect Unit
+foreign import _result :: TestProcess -> (Foreign -> Effect Unit) -> (Foreign -> Effect Unit) -> Effect Unit
 
 mkInput :: Boolean -> String -> YtdlpInput
 mkInput streaming url = YtdlpInput
@@ -55,7 +57,7 @@ collectStdout process = makeAff \done -> do
 
 waitResult :: TestProcess -> Aff TestYtdlpResult
 waitResult process = makeAff \done -> do
-  _result process (done <<< Right)
+  _result process (done <<< Right <<< toYtdlpResult false) (done <<< Right <<< toYtdlpResult true)
   pure nonCanceler
 
 withBinary :: String -> Aff Unit -> Aff Unit
@@ -99,6 +101,14 @@ spec = do
         result.stdout `shouldEqual` ""
         result.exitCode `shouldEqual` 0
         result.failed `shouldEqual` false
+
+    it "shapes settled subprocess values into results" do
+      toYtdlpResult false ((unsafeCoerce :: _ -> Foreign) { stdout: "out", stderr: "", exitCode: 0, command: "yt-dlp x" })
+        `shouldEqual` { stdout: "out", stderr: "", exitCode: 0, failed: false, command: "yt-dlp x" }
+      toYtdlpResult true ((unsafeCoerce :: _ -> Foreign) { message: "boom", exitCode: 0 })
+        `shouldEqual` { stdout: "", stderr: "boom", exitCode: 1, failed: true, command: "" }
+      toYtdlpResult true ((unsafeCoerce :: _ -> Foreign) { stderr: "bad", message: "ignored", exitCode: 2 })
+        `shouldEqual` { stdout: "", stderr: "bad", exitCode: 2, failed: true, command: "" }
 
     it "normalizes failed spawns into a result with bounded stderr" do
       let

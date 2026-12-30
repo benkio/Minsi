@@ -76,9 +76,10 @@ isTargetEditableElement ke =
 -- shortcuts (= - / and backslash) stay reserved there so subtitles can be edited mouseless.
 isTargetInSubtitleTable :: KeyboardEvent -> Effect Boolean
 isTargetInSubtitleTable ke =
-  case target (toEvent ke) >>= fromEventTarget of
-    Nothing -> pure false
-    Just el -> isJust <$> closest (QuerySelector ("#" <> subtitleTableId)) el
+  maybe
+    (pure false)
+    (\el -> isJust <$> closest (QuerySelector ("#" <> subtitleTableId)) el)
+    (target (toEvent ke) >>= fromEventTarget)
 
 handleKeyboardEvent :: KeyboardEvent -> Effect Unit
 handleKeyboardEvent keyboardEvent = genericErrorsHandler $ do

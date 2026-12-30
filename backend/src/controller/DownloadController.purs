@@ -6,7 +6,7 @@ import Api.HttpLog (respondJsonPost)
 import Command.Ytdlp (YtdlpDownloadResult(..), YtdlpInput(..), YtdlpProcess, ytdlpDownload)
 import Command.Ytdlp.Types (processGetResult, processStdout)
 import Data.Maybe (Maybe(..), maybe)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Data.Nullable (toMaybe)
 import Data.URL (fromString)
 import Data.Validation.Semigroup (isValid)
@@ -42,12 +42,13 @@ handleDownload videoId =
     let
       runResponse :: Handler -> Aff Unit
       runResponse handler = runHandlerM' handler req resp
-    case runResult of
-      Left err -> do
-        liftEffect $ log $ "[Download Controller] Download failed: " <> err
-        runResponse $ respondJsonPost "/download" 500 { error: "Download failed: " <> err }
-      Right process ->
-        streamDownloadResult runResponse (videoId <> ".mp4") resp process
+    flip (either (downloadFailed runResponse)) runResult
+      (streamDownloadResult runResponse (videoId <> ".mp4") resp)
+
+downloadFailed :: (Handler -> Aff Unit) -> String -> Aff Unit
+downloadFailed runResponse err = do
+  liftEffect $ log $ "[Download Controller] Download failed: " <> err
+  runResponse $ respondJsonPost "/download" 500 { error: "Download failed: " <> err }
 
 streamDownloadResult :: (Handler -> Aff Unit) -> String -> Response -> YtdlpProcess -> Aff Unit
 streamDownloadResult runResponse outputName resp process =
@@ -76,10 +77,7 @@ runHandlerM' :: Handler -> Request -> Response -> Aff Unit
 runHandlerM' handler req resp =
   makeAff \done ->
     let
-      nextFn = mkEffectFn1 \error ->
-        case toMaybe error of
-          Just err -> done (Left err)
-          Nothing -> done (Right unit)
+      nextFn = mkEffectFn1 \error -> done (maybe (Right unit) Left (toMaybe error))
     in
       do
         runEffectFn3 (runHandlerM handler) req resp nextFn
@@ -90,8 +88,9 @@ runDownloadJob id =
   catchError
     ( do
         let videoUrlString = "https://www.youtube.com/watch?v=" <> id
-        if not (isValid (videoUrlValidation "videoId" videoUrlString)) then liftEffect $ throwMinsiError (InvalidInputError "Bad Request: source must be a valid supported video URL")
-        else pure unit
+        unless (isValid (videoUrlValidation "videoId" videoUrlString))
+          $ liftEffect
+          $ throwMinsiError (InvalidInputError "Bad Request: source must be a valid supported video URL")
         url <- maybe
           (liftEffect $ throwMinsiError (InvalidInputError ("[Download Controller] Can't build youtube url from id: " <> id)))
           pure

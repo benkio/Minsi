@@ -4,6 +4,7 @@ module Command.Ytdlp
   , ytdlpDownload
   , ytdlpDownloadWithProgress
   , ytdlpBinaryPath
+  , toYtdlpResult
   ) where
 
 import Prelude
@@ -21,10 +22,11 @@ import Command.Ytdlp.Types
 import Constants (mp4)
 import Control.Monad.Error.Class (catchError)
 import Data.Array (catMaybes, uncons)
-import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), maybe)
+import Data.Either (Either(..), either, note)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Time.Duration (Milliseconds(..))
+import Data.Foldable (sequence_, traverse_)
 import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Aff (Aff, apathize, delay, effectCanceler, makeAff)
@@ -36,6 +38,7 @@ import MinsiErrors (MinsiError(..), throwMinsiError)
 import Node.FS.Aff (rm)
 import Node.Process (lookupEnv)
 import Node.Stream as Stream
+import Yoga.JSON (read_)
 
 data YtdlpDownloadResult
   = YtdlpDownloadResult YtdlpResult
@@ -45,7 +48,7 @@ foreign import data YtdlpSubprocess :: Type
 
 foreign import _execYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
 foreign import _spawnStreamingYtdlp :: String -> Foreign -> Effect YtdlpSubprocess
-foreign import _onYtdlpResult :: YtdlpSubprocess -> (YtdlpResult -> Effect Unit) -> Effect Unit
+foreign import _onYtdlpResult :: YtdlpSubprocess -> (Foreign -> Effect Unit) -> (Foreign -> Effect Unit) -> Effect Unit
 foreign import _killYtdlp :: String -> YtdlpSubprocess -> Effect Boolean
 foreign import _subprocessStdout :: YtdlpSubprocess -> Nullable (Stream.Readable ())
 foreign import _subprocessStderr :: YtdlpSubprocess -> Nullable (Stream.Readable ())
@@ -151,23 +154,24 @@ streamingDownload :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput ->
 streamingDownload onProgress cookie input = do
   subprocess <- liftEffect $ startYtdlp onProgress cookie input
   spawned <- waitSpawned subprocess
-  case spawned of
-    Left err -> liftEffect $ throwMinsiError (YtdlpError ("[Yt-dlp] 🚫 Stream spawned with Error: " <> show err))
-    Right _ -> liftEffect $ log "[Yt-dlp] ✅ Stream spawned successfully"
+  liftEffect $ either
+    (\err -> throwMinsiError (YtdlpError ("[Yt-dlp] 🚫 Stream spawned with Error: " <> show err)))
+    (\_ -> log "[Yt-dlp] ✅ Stream spawned successfully")
+    spawned
   liftEffect $ log "[Yt-dlp] ⏳ Wait 1s to check stream health"
   delay (Milliseconds 1000.0)
-  stderrStream <- liftEffect $ pure $ toMaybe (_subprocessStderr subprocess)
-  case stderrStream of
-    Nothing -> pure unit
-    Just stream -> do
-      isErrored <- liftEffect $ Stream.errored stream
-      if isErrored then liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Error Standard Output: errored")
-      else liftEffect $ log "[Yt-dlp] ✅ Error Standard output not errored"
-  stdoutStream <- liftEffect $ pure $ toMaybe (_subprocessStdout subprocess)
-  case stdoutStream of
-    Nothing -> liftEffect $ throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Missing stardard output stream for process")
-    Just _ -> liftEffect $ log "[Yt-dlp] ✅ Process has a standard ouput stream"
+  liftEffect $ traverse_ checkStderrNotErrored (toMaybe (_subprocessStderr subprocess))
+  liftEffect $ maybe
+    (throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Missing stardard output stream for process"))
+    (\_ -> log "[Yt-dlp] ✅ Process has a standard ouput stream")
+    (toMaybe (_subprocessStdout subprocess))
   pure $ YtdlpDownloadProcess (mkProcess subprocess)
+
+checkStderrNotErrored :: Stream.Readable () -> Effect Unit
+checkStderrNotErrored stream = do
+  isErrored <- Stream.errored stream
+  if isErrored then throwMinsiError (YtdlpError "[Yt-dlp] 🚫 Error Standard Output: errored")
+  else log "[Yt-dlp] ✅ Error Standard output not errored"
 
 startYtdlp :: Maybe ProgressHandler -> YtdlpCookieSource -> YtdlpInput -> Effect YtdlpSubprocess
 startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
@@ -180,23 +184,47 @@ startYtdlp maybeOnProgress cookie input@(YtdlpInput { streaming }) = do
     else _execYtdlp url flags
   -- Only attach stderr listeners when a caller wants progress: the default
   -- path must not buffer lines that nobody consumes.
-  case maybeOnProgress of
-    Nothing -> pure unit
-    Just onProgress ->
-      maybe (pure unit) (attachProgress onProgress) (toMaybe (_subprocessStderr subprocess))
+  sequence_ (attachProgress <$> maybeOnProgress <*> toMaybe (_subprocessStderr subprocess))
   pure subprocess
 
 waitFor :: YtdlpSubprocess -> Aff YtdlpResult
 waitFor subprocess = makeAff \done -> do
-  _onYtdlpResult subprocess (done <<< Right)
+  _onYtdlpResult subprocess (done <<< Right <<< toYtdlpResult false) (done <<< Right <<< toYtdlpResult true)
   pure $ effectCanceler $ void $ _killYtdlp "SIGTERM" subprocess
 
+type RawProcessReply =
+  { stdout :: Maybe String
+  , stderr :: Maybe String
+  , message :: Maybe String
+  , exitCode :: Maybe Int
+  , command :: Maybe String
+  }
+
+-- | Shapes a settled subprocess value (a result, or the error it was rejected
+-- | with) into a result. A failed process always has a non-zero exit code and
+-- | falls back to the error message when it has no stderr.
+toYtdlpResult :: Boolean -> Foreign -> YtdlpResult
+toYtdlpResult failed raw =
+  { stdout: text _.stdout
+  , stderr: if stderr == "" && failed then text _.message else stderr
+  , exitCode: if failed && exitCode == 0 then 1 else exitCode
+  , failed
+  , command: text _.command
+  }
+  where
+  reply = readImpl raw
+  text field = fromMaybe "" (reply >>= field)
+  stderr = text _.stderr
+  exitCode = fromMaybe 0 (reply >>= _.exitCode)
+
+  readImpl :: Foreign -> Maybe RawProcessReply
+  readImpl = read_
+
 waitSpawned :: YtdlpSubprocess -> Aff (Either Error Int)
-waitSpawned subprocess = do
-  let maybePid = toMaybe (_subprocessPid subprocess)
-  pure $ case maybePid of
-    Just pid | pid > 0 -> Right pid
-    _ -> Left (error "[Ytdlp] 🚫 Failed to spawn yt-dlp")
+waitSpawned subprocess =
+  pure $ note (error "[Ytdlp] 🚫 Failed to spawn yt-dlp") (toMaybe (_subprocessPid subprocess) >>= validPid)
+  where
+  validPid pid = if pid > 0 then Just pid else Nothing
 
 mkProcess :: YtdlpSubprocess -> YtdlpProcess
 mkProcess subprocess = YtdlpProcess

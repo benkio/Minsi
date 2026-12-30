@@ -10,7 +10,7 @@ import Components.HtmlComponents.Lenses (_clipboardOutputModalContent, _importSt
 import Components.HtmlIdAndClasses (clipboardOutputModalDownloadButtonId, downloadFilenameAttribute, importStateModalFileId)
 import Data.Foldable (traverse_)
 import Data.Lens (view)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Dom.Window (getDocument)
 import Effect (Effect)
 import Effect.Aff (runAff_)
@@ -61,18 +61,16 @@ setStateFileHandlers = genericErrorsHandler $ do
     components <- loadComponents
     doc <- getDocument
     let textarea = view _importStateModalTextarea components
-    getElementById importStateModalFileId doc >>= traverse_ \el ->
-      traverse_
-        ( \input -> do
-            files <- HI.files input
-            traverse_
-              ( \file -> runAff_ genericErrorsHandlerEither do
-                  text <- readFileText file
-                  -- a slow read must not overwrite a newer choice or edit, or refill the box after a reset
-                  liftEffect do
-                    current <- Ref.read generation
-                    when (current == mine) (HTA.setValue text textarea)
-              )
-              (files >>= item 0)
-        )
-        (HI.fromElement el)
+    chosenFile doc >>= traverse_ (fillTextareaFrom generation mine textarea)
+
+  chosenFile doc = do
+    mInput <- (_ >>= HI.fromElement) <$> getElementById importStateModalFileId doc
+    files <- maybe (pure Nothing) HI.files mInput
+    pure (files >>= item 0)
+
+  fillTextareaFrom generation mine textarea file = runAff_ genericErrorsHandlerEither do
+    text <- readFileText file
+    -- a slow read must not overwrite a newer choice or edit, or refill the box after a reset
+    liftEffect do
+      current <- Ref.read generation
+      when (current == mine) (HTA.setValue text textarea)

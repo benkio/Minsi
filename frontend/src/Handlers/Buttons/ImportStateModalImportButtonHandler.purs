@@ -6,7 +6,7 @@ import Components.HtmlComponents (loadComponents)
 import Components.HtmlComponents.Lenses (_importStateModalImportButton, _importStateModalTextarea)
 import Components.HtmlIdAndClasses (importStateModalId)
 import Components.Modal (hideModal)
-import Data.Either (Either(..))
+import Data.Either (Either, either)
 import Data.Lens (view)
 import Dom.Window (confirmAction)
 import Effect (Effect)
@@ -35,11 +35,11 @@ importStateModalImportClick :: HTA.HTMLTextAreaElement -> Event -> Effect Unit
 importStateModalImportClick textarea _ =
   genericErrorsHandler do
     jsonText <- HTA.value textarea
-    case readJSON jsonText :: Either _ State of
-      Left errs ->
-        throwMinsiError (JSONParsingError (show errs))
-      Right state -> do
-        confirmed <- confirmAction "Importing replaces the current form values. Continue?"
-        when confirmed do
-          loadCurrentState state
-          hideModal importStateModalId
+    either (throwMinsiError <<< JSONParsingError <<< show) importState (readJSON jsonText :: Either _ State)
+
+importState :: State -> Effect Unit
+importState state = do
+  confirmed <- confirmAction "Importing replaces the current form values. Continue?"
+  when confirmed do
+    loadCurrentState state
+    hideModal importStateModalId

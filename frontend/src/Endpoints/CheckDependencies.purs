@@ -7,7 +7,8 @@ import Prelude
 
 import Config (backendUrl)
 import Contracts.Api (CheckDependenciesResponse)
-import Data.Either (Either(..), either)
+import Data.Bifunctor (lmap)
+import Data.Either (Either, either)
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Fetch (Method(..), fetch)
@@ -32,6 +33,4 @@ callCheckDependencies = do
       (parseMissingDependencies body)
 
 parseMissingDependencies :: String -> Either String CheckDependenciesResponse
-parseMissingDependencies body = case readJSON body of
-  Left err -> Left (show err)
-  Right r -> Right r
+parseMissingDependencies body = lmap show (readJSON body)
