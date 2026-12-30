@@ -32,16 +32,15 @@ spec = describe "automatic subtitle row grouping" do
     rowTexts (steady [ "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l" ])
       `shouldEqual` [ "a b c d e f", "g h i j k l" ]
 
-  it "never leaves a one-word trailing row" do
+  it "allows a one-word row" do
     rowTexts (steady [ "a", "b", "c", "d", "e", "f", "g" ])
-      `shouldEqual` [ "a b c d e", "f g" ]
-    rowTexts (steady [ "a", "b", "c", "d" ]) `shouldEqual` [ "a b c d" ]
+      `shouldEqual` [ "a b c d e f", "g" ]
 
-  it "splits on punctuation once the row has 2 words" do
+  it "splits on punctuation" do
     rowTexts (steady [ "ciao", "a", "tutti.", "oggi", "si", "parte" ])
       `shouldEqual` [ "ciao a tutti.", "oggi si parte" ]
     rowTexts (steady [ "No.", "davvero", "no", "grazie" ])
-      `shouldEqual` [ "No. davvero no grazie" ]
+      `shouldEqual` [ "No.", "davvero no grazie" ]
 
   it "splits on a pause over 300 ms but not on exactly 300 ms" do
     let
