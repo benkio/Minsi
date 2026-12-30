@@ -30,13 +30,17 @@ shape = map \r -> case r.subtitle of
   Subtitle { value, videoPosition: DurationRange { start: Milliseconds start, end: Milliseconds end } } -> { text: value, start, end }
 
 -- | "con Hitler si può fare amicizia, tanto siamo anticomunisti tutti. Chi è
--- | più anticomunista di Hitler? Noi": rows close on punctuation or at 6
--- | words, end where the next row starts, and the last gets the 100 ms pad.
+-- | più anticomunista di Hitler? Noi": rows close on punctuation, at 6 words
+-- | or before a word that would pass the 30-character subtitle limit, end
+-- | where the next row starts, and the last gets the 100 ms pad.
 expectedRows :: Array { text :: String, start :: Number, end :: Number }
 expectedRows =
-  [ { text: "con Hitler si può fare amicizia,", start: 120.0, end: 1600.0 }
-  , { text: "tanto siamo anticomunisti tutti.", start: 1600.0, end: 3480.0 }
-  , { text: "Chi è più anticomunista di Hitler?", start: 3480.0, end: 4920.0 }
+  [ { text: "con Hitler si può fare", start: 120.0, end: 920.0 }
+  , { text: "amicizia,", start: 920.0, end: 1600.0 }
+  , { text: "tanto siamo anticomunisti", start: 1600.0, end: 2840.0 }
+  , { text: "tutti.", start: 2840.0, end: 3480.0 }
+  , { text: "Chi è più anticomunista di", start: 3480.0, end: 4560.0 }
+  , { text: "Hitler?", start: 4560.0, end: 4920.0 }
   , { text: "Noi", start: 4920.0, end: 5140.0 }
   ]
 
@@ -50,7 +54,7 @@ spec = describe "provider fixtures (no network)" do
         words `shouldEqualLength` 17
         let rows = groupRows words
         shape rows `shouldEqual` expectedRows
-        map _.confidence rows `shouldEqual` [ Nothing, Nothing, Nothing, Nothing ]
+        map _.confidence rows `shouldEqual` [ Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, Nothing ]
 
   it "ytdlp: automatic captions of a clip 12 s into the video give the same rows, dropping events outside the clip" do
     raw <- fixture "ytdlp-captions.json3"
@@ -59,7 +63,7 @@ spec = describe "provider fixtures (no network)" do
       Right words -> do
         words `shouldEqualLength` 17
         shape (groupRows words) `shouldEqual` expectedRows
-        map _.confidence (groupRows words) `shouldEqual` [ Nothing, Nothing, Nothing, Nothing ]
+        map _.confidence (groupRows words) `shouldEqual` [ Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, Nothing ]
 
   it "local: whisper.cpp words give the same rows, each with its lowest word probability" do
     raw <- fixture "whispercpp-words.json"
@@ -69,7 +73,7 @@ spec = describe "provider fixtures (no network)" do
         words `shouldEqualLength` 17
         let rows = groupRows words
         shape rows `shouldEqual` expectedRows
-        -- row 1 holds "Hitler" (0.35), row 3 "anticomunista" (0.42)
-        map _.confidence rows `shouldEqual` [ Just 0.35, Just 0.9, Just 0.42, Just 0.9 ]
+        -- row 1 holds "Hitler" (0.35), row 5 "anticomunista" (0.42)
+        map _.confidence rows `shouldEqual` [ Just 0.35, Just 0.9, Just 0.9, Just 0.9, Just 0.42, Just 0.9, Just 0.9 ]
   where
   shouldEqualLength xs n = (Array.length xs) `shouldEqual` n
