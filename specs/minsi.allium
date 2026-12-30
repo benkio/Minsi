@@ -710,7 +710,7 @@ rule AutoSubDraftGenerated {
         -- punctuation and on pauses over autosub_pause_split_ms and adding
         -- autosub_end_pad_ms at the end. Each DraftRow carries a Subtitle in
         -- the existing shape with the default font, colour, size and screen
-        -- position, and the lowest confidence among its words (null when the
+        -- position, and the lowest confidence among its words (omitted from the JSON when the
         -- provider reports none). The draft is for review only: it creates no
         -- job, writes no output file and never overwrites the client's
         -- existing subtitle rows.

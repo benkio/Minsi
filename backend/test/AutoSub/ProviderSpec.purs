@@ -34,5 +34,5 @@ spec = describe "automatic subtitle providers" do
     r `shouldEqual` Left (ProviderUnavailable "no known source URL for this clip")
 
   it "reports a provider that returns no words as failed" do
-    r <- transcribeRows { transcribe: \_ -> pure [] } clip
+    r <- transcribeRows { precheck: \_ -> pure unit, transcribe: \_ -> pure [] } clip
     r `shouldEqual` Left (ProviderFailed "no words were returned")

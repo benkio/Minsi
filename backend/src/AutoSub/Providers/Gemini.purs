@@ -44,8 +44,9 @@ geminiRequestBody language audioBase64 = writeJSON
 
 geminiProvider :: Maybe String -> AutoSubProviderImpl
 geminiProvider maybeKey =
-  { transcribe: \clip -> do
-      key <- require "MINSI_GEMINI_API_KEY is not set" maybeKey
+  { precheck: \_ -> void requireKey
+  , transcribe: \clip -> do
+      key <- requireKey
       audio <- require "no audio for this clip" clip.audioPath
       encoded <- fromAff $ readFile audio >>= liftEffect <<< toString Base64
       reply <- fromAff $ withTimeout geminiTimeout (post key (geminiRequestBody clip.language encoded))
@@ -53,6 +54,8 @@ geminiProvider maybeKey =
         throwError (ProviderFailed ("gemini HTTP " <> show reply.status <> ": " <> take 300 reply.body))
       liftParse (parseGemini reply.body)
   }
+  where
+  requireKey = require "MINSI_GEMINI_API_KEY is not set" maybeKey
 
 post :: String -> String -> Aff { status :: Int, body :: String }
 post key body = do

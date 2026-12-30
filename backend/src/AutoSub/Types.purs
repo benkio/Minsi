@@ -51,5 +51,8 @@ instance Show ProviderError where
 -- | The single provider interface: a clip in, timed words out. Failures are
 -- | values ('ProviderError'), never exceptions.
 type AutoSubProviderImpl =
-  { transcribe :: ClipInput -> ExceptT ProviderError Aff (Array TimedWord)
+  { precheck :: ClipInput -> ExceptT ProviderError Aff Unit
+  -- ^ Fails with 'ProviderUnavailable' when the configuration or the source
+  -- cannot work, before any audio is prepared. Gets no audio path.
+  , transcribe :: ClipInput -> ExceptT ProviderError Aff (Array TimedWord)
   }

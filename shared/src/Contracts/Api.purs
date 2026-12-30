@@ -1,6 +1,7 @@
 module Contracts.Api where
 
-import Model.State.State (Source)
+import Data.Maybe (Maybe)
+import Model.State.State (Source, Subtitle)
 
 type DownloadRequest = { source :: Source }
 
@@ -15,6 +16,12 @@ type ConfigResponse =
   }
 
 type AutoSubProviderRequest = { autosubProvider :: String }
+
+-- | One draft row: a subtitle in the existing shape and the lowest word
+-- | confidence, absent when the provider reports none.
+type AutoSubDraftRow = { subtitle :: Subtitle, confidence :: Maybe Number }
+
+type AutoSubDraftResponse = { rows :: Array AutoSubDraftRow }
 
 type TranscriptResponse = { markdown :: String }
 

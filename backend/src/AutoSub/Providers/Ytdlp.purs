@@ -17,8 +17,9 @@ import Node.Path as Path
 
 ytdlpProvider :: AutoSubProviderImpl
 ytdlpProvider =
-  { transcribe: \clip -> do
-      url <- require "no known source URL for this clip" clip.sourceUrl
+  { precheck: \clip -> void (requireUrl clip)
+  , transcribe: \clip -> do
+      url <- requireUrl clip
       json <- withTempDir \dir -> do
         runStep "yt-dlp" (ytdlpDownloadCaptions url clip.language (Path.concat [ dir, "s" ]))
         files <- fromAff $ readdir dir
@@ -27,4 +28,5 @@ ytdlpProvider =
       liftParse (parseJson3 clip.startMs (clip.endMs - clip.startMs) json)
   }
   where
+  requireUrl clip = require "no known source URL for this clip" clip.sourceUrl
   isCaptionFile = isJust <<< stripSuffix (Pattern ".json3")
