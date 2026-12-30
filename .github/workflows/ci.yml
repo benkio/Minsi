@@ -93,6 +93,8 @@ jobs:
         run: spago test
   docker:
     name: Docker
+    # Only after formatting, build and tests pass in every module.
+    needs: [shared, backend, frontend]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
