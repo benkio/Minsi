@@ -19,6 +19,7 @@ import Data.Tuple (Tuple(..))
 import Dom.Window (getDocument)
 import Effect (Effect)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
+import Handlers.Inputs.DraftAvailability (refreshDraftControl)
 import Validations.ClipValidation (isValidRange)
 import Web.DOM.Element (removeAttribute, setAttribute, toEventTarget, toNode)
 import Web.DOM.Node (setTextContent)
@@ -51,10 +52,11 @@ disabledReason localMode =
 -- | While a run is in progress the button belongs to `setApplyBusy`, so this leaves it alone.
 refreshApplyAvailability :: Effect Unit
 refreshApplyAvailability = do
+  doc <- getDocument
+  hasSource <- sourceAvailable doc
+  refreshDraftControl hasSource
   locked <- isFormLocked
   unless locked do
-    doc <- getDocument
-    hasSource <- sourceAvailable doc
     mButton <- (_ >>= HB.fromElement) <$> getElementById applyId doc
     for_ mButton \button -> do
       HB.setDisabled (not hasSource) button
@@ -74,6 +76,7 @@ setApplyBusy busy = do
     HB.setDisabled busy button
     setTextContent (if busy then processingLabel else applyLabel) (toNode element)
     if busy then setAttribute "aria-busy" "true" element else removeAttribute "aria-busy" element
+  sourceAvailable doc >>= refreshDraftControl
   unless busy refreshApplyAvailability
 
 sourceAvailable :: NonElementParentNode -> Effect Boolean

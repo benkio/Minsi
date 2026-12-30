@@ -206,6 +206,8 @@ Automatic draft subtitles are **off by default**. Set `MINSI_AUTOSUB_PROVIDER` t
 
 `POST /autosub` takes the same JSON as `POST /compute` and returns `{ "rows": [ { "subtitle": <Subtitle>, "confidence": <number, omitted when the provider reports none> } ] }`: review-only draft rows in the default style, with no job and no output file (the clip's audio is a scratch file removed afterwards). Errors: `400` when off, invalid, or the clip is over the cap; `422` when the provider cannot handle the clip (no key, model, source URL or captions); `502` when the provider fails or times out.
 
+In the UI, **Generate draft subtitles** (under Apply) appears only while a provider is enabled. It is disabled, with the reason shown, without a source, with an invalid cut, or for a cut over the cap. It never replaces existing rows without confirmation, fills the table latest start first, highlights rows whose confidence is below 0.5 (gemini and ytdlp report none, so their rows are never flagged), and leaves the table unchanged when the draft fails.
+
 ### Updating the image
 
 When a newer `benkio/minsi:latest` is published, the app will show a blocking dialog at the top linking here.
