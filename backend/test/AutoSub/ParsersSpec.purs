@@ -13,7 +13,8 @@ spec :: Spec Unit
 spec = describe "automatic subtitle provider parsers" do
   describe "gemini" do
     it "reads word_info annotations, rounding times down to whole ms, with no confidence" do
-      parseGemini """{"steps":[{"content":[{"annotations":[
+      parseGemini
+        """{"steps":[{"content":[{"annotations":[
         {"type":"word_info","text":" Ciao ","start_offset":"0.100s","end_offset":"0.4509s"},
         {"type":"other","text":"x"},
         {"type":"word_info","text":"a","start_offset":"0.5s","end_offset":"0.6s"}]}]}]}"""
@@ -27,7 +28,8 @@ spec = describe "automatic subtitle provider parsers" do
 
   describe "whisper.cpp" do
     it "reads one word per entry with the mean probability of non-special tokens" do
-      parseWhisperCpp """{"transcription":[
+      parseWhisperCpp
+        """{"transcription":[
         {"text":" ciao","offsets":{"from":120,"to":480},"tokens":[{"text":"[_BEG_]","p":0.99},{"text":" ci","p":0.8},{"text":"ao","p":0.6}]},
         {"text":"  ","offsets":{"from":480,"to":500},"tokens":[]},
         {"text":" tutti","offsets":{"from":500,"to":900}}]}"""
@@ -38,7 +40,8 @@ spec = describe "automatic subtitle provider parsers" do
 
   describe "ytdlp (json3 captions)" do
     it "uses per-word offsets of automatic captions, relative to the clip start" do
-      parseJson3 10000 5000 """{"events":[{"tStartMs":10000,"dDurationMs":1000,"segs":[
+      parseJson3 10000 5000
+        """{"events":[{"tStartMs":10000,"dDurationMs":1000,"segs":[
         {"utf8":"ciao"},{"utf8":" a","tOffsetMs":400},{"utf8":" tutti","tOffsetMs":700}]}]}"""
         `shouldEqual` Right
           [ { text: "ciao", startMs: 0, endMs: 400, confidence: Nothing }
@@ -46,7 +49,8 @@ spec = describe "automatic subtitle provider parsers" do
           , { text: "tutti", startMs: 700, endMs: 1000, confidence: Nothing }
           ]
     it "drops words outside the clip" do
-      parseJson3 10000 1000 """{"events":[
+      parseJson3 10000 1000
+        """{"events":[
         {"tStartMs":5000,"dDurationMs":1000,"segs":[{"utf8":"prima"}]},
         {"tStartMs":10500,"dDurationMs":400,"segs":[{"utf8":"dentro"}]},
         {"tStartMs":12000,"dDurationMs":400,"segs":[{"utf8":"dopo"}]},

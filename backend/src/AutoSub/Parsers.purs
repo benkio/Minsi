@@ -51,11 +51,12 @@ parseGemini raw = do
   seconds s = (\n -> floor (n * 1000.0)) <$> (Number.fromString (fromMaybe s (String.stripSuffix (Pattern "s") s)))
 
 type WhisperResponse =
-  { transcription :: Array
-      { text :: String
-      , offsets :: { from :: Number, to :: Number }
-      , tokens :: Maybe (Array { text :: String, p :: Maybe Number })
-      }
+  { transcription ::
+      Array
+        { text :: String
+        , offsets :: { from :: Number, to :: Number }
+        , tokens :: Maybe (Array { text :: String, p :: Maybe Number })
+        }
   }
 
 -- | whisper.cpp `-ojf -ml 1` output: one word per entry, offsets in ms. A
@@ -76,11 +77,14 @@ parseWhisperCpp raw = do
   isSpecial t = stripPrefix (Pattern "[") (String.trim t) /= Nothing
 
 type Json3 =
-  { events :: Maybe (Array
-      { tStartMs :: Maybe Number
-      , dDurationMs :: Maybe Number
-      , segs :: Maybe (Array { utf8 :: Maybe String, tOffsetMs :: Maybe Number })
-      })
+  { events ::
+      Maybe
+        ( Array
+            { tStartMs :: Maybe Number
+            , dDurationMs :: Maybe Number
+            , segs :: Maybe (Array { utf8 :: Maybe String, tOffsetMs :: Maybe Number })
+            }
+        )
   }
 
 -- | YouTube json3 captions for a clip cut from a video. `offsetMs` is where
