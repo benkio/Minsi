@@ -4,7 +4,7 @@ import Prelude
 
 import Api.HttpLog (respondJsonPost)
 import Constants (outputPath)
-import Data.Either (Either(..), either)
+import Data.Either (either)
 import Data.Traversable (traverse_)
 import Effect (Effect)
 import Effect.Class (liftEffect)
@@ -26,9 +26,10 @@ clearOutputFolder :: Effect Unit
 clearOutputFolder = do
   folder <- outputPath
   readdirResult <- try (readdir folder)
-  case readdirResult of
-    Left err -> log $ "[Reset Controller] Output folder missing or unreadable: " <> message err
-    Right files -> traverse_ (\f -> if f /= ".gitignore" then deleteOutputFile folder f else pure unit) files
+  either
+    (\err -> log $ "[Reset Controller] Output folder missing or unreadable: " <> message err)
+    (traverse_ (\f -> when (f /= ".gitignore") $ deleteOutputFile folder f))
+    readdirResult
 
 deleteOutputFile :: FilePath -> String -> Effect Unit
 deleteOutputFile folder filename = do

@@ -1,7 +1,7 @@
 module Config where
 
 import Data.Int (fromString)
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.String (toLower, trim)
 import Effect (Effect)
 import Effect.Console (log)
@@ -20,9 +20,9 @@ defaultPort = 8876
 
 -- | Parses a port value; falls back to 'defaultPort' when absent, malformed or out of range.
 parsePort :: Maybe String -> Int
-parsePort raw = case raw >>= fromString of
-  Just p | p >= 1 && p <= 65535 -> p
-  _ -> defaultPort
+parsePort raw = fromMaybe defaultPort (raw >>= fromString >>= validPort)
+  where
+  validPort p = if p >= 1 && p <= 65535 then Just p else Nothing
 
 -- | HTTP port, overridable with the MINSI_PORT environment variable.
 serverPort :: Effect Int
@@ -68,21 +68,17 @@ parseAutoSubProviderInput raw = case toLower <<< trim $ raw of
 -- | MINSI_AUTOSUB_PROVIDER: off (default), ytdlp, gemini or local.
 -- | Absent or unrecognised values leave auto subtitles off.
 parseAutoSubProvider :: Maybe String -> AutoSubProvider
-parseAutoSubProvider raw = case raw >>= parseAutoSubProviderInput of
-  Just provider -> provider
-  Nothing -> AutoSubOff
+parseAutoSubProvider raw = fromMaybe AutoSubOff (raw >>= parseAutoSubProviderInput)
 
 -- | MINSI_AUTOSUB_MAX_SECONDS: positive integer, default 25.
 parseAutoSubMaxSeconds :: Maybe String -> Int
-parseAutoSubMaxSeconds raw = case raw >>= fromString of
-  Just s | s > 0 -> s
-  _ -> defaultAutoSubMaxSeconds
+parseAutoSubMaxSeconds raw = fromMaybe defaultAutoSubMaxSeconds (raw >>= fromString >>= positive)
+  where
+  positive s = if s > 0 then Just s else Nothing
 
 -- | MINSI_GEMINI_API_KEY: absent or blank means no key.
 parseGeminiApiKey :: Maybe String -> Maybe String
-parseGeminiApiKey raw = case trim <$> raw of
-  Just key | key /= "" -> Just key
-  _ -> Nothing
+parseGeminiApiKey raw = trim <$> raw >>= \key -> if key /= "" then Just key else Nothing
 
 -- | Runtime automatic subtitle settings, read from the environment.
 autoSubConfig :: Effect AutoSubConfig
@@ -91,10 +87,9 @@ autoSubConfig = do
   let
     provider = parseAutoSubProvider rawProvider
     normalized = toLower <<< trim <$> rawProvider
-  case rawProvider of
-    Just _ | provider == AutoSubOff && normalized /= Just "off" ->
-      log $ "[Config] Unknown MINSI_AUTOSUB_PROVIDER=" <> show rawProvider <> "; auto subtitles are off"
-    _ -> pure unit
+  when (isJust rawProvider && provider == AutoSubOff && normalized /= Just "off")
+    $ log
+    $ "[Config] Unknown MINSI_AUTOSUB_PROVIDER=" <> show rawProvider <> "; auto subtitles are off"
   apiKey <- parseGeminiApiKey <$> lookupEnv "MINSI_GEMINI_API_KEY"
   maxSeconds <- parseAutoSubMaxSeconds <$> lookupEnv "MINSI_AUTOSUB_MAX_SECONDS"
   pure

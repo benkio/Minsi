@@ -21,10 +21,11 @@ coverFilenameForArtist artist =
 -- | when the expected image file is not present.
 coverPathForArtist :: String -> Effect (Maybe FilePath)
 coverPathForArtist artist =
-  case coverFilenameForArtist artist of
-    Nothing -> pure Nothing
-    Just filename -> do
-      dir <- coversPath
-      path <- resolve [ dir ] filename
-      fileExists <- exists path
-      pure $ if fileExists then Just path else Nothing
+  maybe (pure Nothing) existingCoverPath (coverFilenameForArtist artist)
+
+existingCoverPath :: String -> Effect (Maybe FilePath)
+existingCoverPath filename = do
+  dir <- coversPath
+  path <- resolve [ dir ] filename
+  fileExists <- exists path
+  pure $ if fileExists then Just path else Nothing
