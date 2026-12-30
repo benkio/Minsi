@@ -7,6 +7,7 @@ module AutoSub.Run
   , require
   , liftParse
   , runStep
+  , withCleanup
   , withTempDir
   ) where
 
@@ -53,12 +54,19 @@ runStep label step = do
     Normally 127 -> throwError (ProviderUnavailable (label <> " not found"))
     _ -> throwError (ProviderFailed (label <> " failed: " <> trim result.stderr))
 
+-- | Runs the action, then the cleanup, whether the action succeeds or fails.
+withCleanup :: forall a. Aff Unit -> AutoSubM a -> AutoSubM a
+withCleanup cleanup action = do
+  outcome <- lift $ runExceptT action
+  lift cleanup
+  except outcome
+
 -- | Runs the action in a fresh temporary directory, removed afterwards
 -- | whether the action succeeds or fails.
 withTempDir :: forall a. (FilePath -> AutoSubM a) -> AutoSubM a
 withTempDir action = do
   base <- liftEffect $ fromMaybe "/tmp" <$> lookupEnv "TMPDIR"
   dir <- fromAff $ mkdtemp (Path.concat [ base, "minsi-autosub-" ])
-  outcome <- lift $ runExceptT (action dir)
-  fromAff $ apathize (rm' dir { force: true, recursive: true, maxRetries: 0, retryDelay: 100 })
-  except outcome
+  withCleanup (removeDir dir) (action dir)
+  where
+  removeDir dir = apathize (rm' dir { force: true, recursive: true, maxRetries: 0, retryDelay: 100 })

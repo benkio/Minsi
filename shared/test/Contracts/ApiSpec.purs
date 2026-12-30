@@ -1,7 +1,10 @@
 module Test.Contracts.ApiSpec where
 
-import Contracts.Api (CheckDependenciesResponse, ConfigResponse, StatusResponse, TranscriptResponse, UpdateCheckResponse)
+import Contracts.Api (AutoSubDraftResponse, CheckDependenciesResponse, ConfigResponse, StatusResponse, TranscriptResponse, UpdateCheckResponse)
 import Data.Either (Either(..))
+import Data.Maybe (Maybe(..))
+import Data.Time.Duration (Milliseconds(..))
+import Model.State.State (Color(..), DurationRange(..), Font(..), Position(..), Subtitle(..))
 import Prelude
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
@@ -36,6 +39,14 @@ spec = do
               } :: UpdateCheckResponse
             )
       json `shouldEqual` """{"updateAvailable":true,"latestVersion":"1.1.0","currentVersion":"1.0.0"}"""
+
+    it "encodes AutoSubDraftResponse with the existing Subtitle shape and a confidence" do
+      let json = writeJSON ({ rows: [ { subtitle: Subtitle { videoPosition: DurationRange { start: Milliseconds 0.0, end: Milliseconds 520.0 }, value: "a b", font: Impact, fontSize: 36, color: White, screenPosition: Bottom }, confidence: Just 0.4 } ] } :: AutoSubDraftResponse)
+      json `shouldEqual` """{"rows":[{"subtitle":{"videoPosition":{"start":0,"end":520},"value":"a b","screenPosition":"Bottom","fontSize":36,"font":"Impact","color":"#ffffff"},"confidence":0.4}]}"""
+
+    it "omits the confidence when the provider reports none" do
+      let json = writeJSON ({ rows: [ { subtitle: Subtitle { videoPosition: DurationRange { start: Milliseconds 0.0, end: Milliseconds 520.0 }, value: "a b", font: Impact, fontSize: 36, color: White, screenPosition: Bottom }, confidence: Nothing } ] } :: AutoSubDraftResponse)
+      json `shouldEqual` """{"rows":[{"subtitle":{"videoPosition":{"start":0,"end":520},"value":"a b","screenPosition":"Bottom","fontSize":36,"font":"Impact","color":"#ffffff"}}]}"""
 
   describe "API contract JSON decoding" do
     it "decodes CheckDependenciesResponse" do

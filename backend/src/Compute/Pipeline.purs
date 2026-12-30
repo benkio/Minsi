@@ -66,16 +66,21 @@ runComputePipeline mayOldState state@(State { source, filename, cutVideo: range,
     action
 
 videoDownloadExtraction :: Source -> String -> DurationRange -> Aff Unit
-videoDownloadExtraction (WebURL (WURL url)) filename (DurationRange { start, end }) = do
-  result <- ytdlpDownload (YtdlpInput { url, filename, maybeStart: Just start, maybeEnd: Just end, streaming: false })
+videoDownloadExtraction source filename = extractClipVideo source filename filename
+
+-- | Produces `<outputName>.mp4` with the clip section of the source. A local
+-- | file is read from the upload stored under `uploadName`.
+extractClipVideo :: Source -> String -> String -> DurationRange -> Aff Unit
+extractClipVideo (WebURL (WURL url)) _ outputName (DurationRange { start, end }) = do
+  result <- ytdlpDownload (YtdlpInput { url, filename: outputName, maybeStart: Just start, maybeEnd: Just end, streaming: false })
   case result of
     YtdlpDownloadResult r
       | r.failed || r.exitCode /= 0 -> liftEffect $ throwMinsiError (YtdlpError r.stderr)
       | otherwise -> pure unit
     YtdlpDownloadProcess _ -> liftEffect $ throwMinsiError (YtdlpError "Streaming download is not implemented yet")
-videoDownloadExtraction (LocalFile _) filename (DurationRange { start, end }) = do
-  fn <- liftEffect $ uploaded filename
-  void $ cutVideo (FfmpegInput { input: fn, filename, maybeStart: Just start, maybeEnd: Just end })
+extractClipVideo (LocalFile _) uploadName outputName (DurationRange { start, end }) = do
+  fn <- liftEffect $ uploaded uploadName
+  void $ cutVideo (FfmpegInput { input: fn, filename: outputName, maybeStart: Just start, maybeEnd: Just end })
 
 -- | Which stage outputs exist on disk. Every optional stage rewrites
 -- | `<name>.mp4` in place, so they share that one file.

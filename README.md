@@ -204,6 +204,8 @@ Automatic draft subtitles are **off by default**. Set `MINSI_AUTOSUB_PROVIDER` t
 
 `MINSI_AUTOSUB_MAX_SECONDS` (default `25`) limits which clips can get a draft; longer clips are refused. Unknown or unset provider values leave the feature off. The browser reads the non-secret settings (`autosubEnabled`, `autosubMaxSeconds`) from `GET /config`.
 
+`POST /autosub` takes the same JSON as `POST /compute` and returns `{ "rows": [ { "subtitle": <Subtitle>, "confidence": <number, omitted when the provider reports none> } ] }`: review-only draft rows in the default style, with no job and no output file (the clip's audio is a scratch file removed afterwards). Errors: `400` when off, invalid, or the clip is over the cap; `422` when the provider cannot handle the clip (no key, model, source URL or captions); `502` when the provider fails or times out.
+
 ### Updating the image
 
 When a newer `benkio/minsi:latest` is published, the app will show a blocking dialog at the top linking here.
