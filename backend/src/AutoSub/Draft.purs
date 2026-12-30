@@ -7,6 +7,7 @@ module AutoSub.Draft
   , clipInputFor
   , checkClipLength
   , generateDraft
+  , scratchClipName
   ) where
 
 import Prelude
@@ -21,11 +22,15 @@ import Constants (mp3, mp4)
 import Control.Monad.Except (ExceptT(..), except, runExceptT, throwError, withExceptT)
 import Data.Either (Either(..))
 import Data.Int (floor)
+import Data.Number.Format (fixed, toStringWith)
 import Data.Maybe (Maybe(..), maybe)
 import Data.Time.Duration (Milliseconds(..))
 import Data.URL (toString)
 import Effect.Aff (Aff, apathize)
+import Effect (Effect)
 import Effect.Class (liftEffect)
+import Effect.Ref as Ref
+import Effect.Unsafe (unsafePerformEffect)
 import Effect.Now (now)
 import Data.DateTime.Instant (unInstant)
 import Model.State.State (DurationRange(..), Source(..), State(..), WURL(..))
@@ -86,8 +91,7 @@ generateDraft env state@(State { cutVideo }) = runExceptT do
 withClipAudio :: forall a. AutoSubProvider -> State -> (Maybe FilePath -> AutoSubM a) -> AutoSubM a
 withClipAudio provider (State { source, filename, cutVideo }) use =
   if needsAudio provider then do
-    Milliseconds stamp <- liftEffect (unInstant <$> now)
-    let name = "autosub_" <> show (floor stamp)
+    name <- liftEffect scratchName
     withCleanup (removeClipFiles name) do
       fromAff $ extractClipVideo source filename name cutVideo
       runStep "ffmpeg" (extractMp3 name)
@@ -108,3 +112,18 @@ removeClipFiles name = do
   audio <- liftEffect (mp3 name)
   apathize (rm video)
   apathize (rm audio)
+
+-- | Scratch name of one draft's clip files: the time in whole milliseconds
+-- | (it does not fit an Int) and a counter, so two drafts started in the same
+-- | millisecond never share files.
+scratchClipName :: Number -> Int -> String
+scratchClipName stampMs counter = "autosub_" <> toStringWith (fixed 0) stampMs <> "_" <> show counter
+
+scratchCounter :: Ref.Ref Int
+scratchCounter = unsafePerformEffect (Ref.new 0)
+
+scratchName :: Effect String
+scratchName = do
+  Milliseconds stamp <- unInstant <$> now
+  counter <- Ref.modify (_ + 1) scratchCounter
+  pure (scratchClipName stamp counter)

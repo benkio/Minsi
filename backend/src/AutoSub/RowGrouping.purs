@@ -7,12 +7,13 @@ module AutoSub.RowGrouping where
 import Prelude
 
 import AutoSub.Types (DraftRow, TimedWord)
-import Data.Array (foldl, last, length, snoc)
+import Data.Array (foldl, last, snoc)
 import Data.Array as Array
+import Model.State.SubtitleConstraints (maxSubtitleCharsPerLine)
 import Data.Foldable (minimum)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe, fromMaybe, maybe)
-import Data.String (joinWith)
+import Data.String (joinWith, length)
 import Data.String.CodeUnits (takeRight)
 import Data.Time.Duration (Milliseconds(..))
 import Model.State.State (Color(..), DurationRange(..), Font(..), Position(..), Subtitle(..))
@@ -38,7 +39,7 @@ endsPhrase text = Array.elem (takeRight 1 text) [ ".", ",", ";", ":", "!", "?", 
 -- | a word ending in punctuation, and before a word that follows a pause over
 -- | 'pauseSplitMs'. A row may hold a single word.
 chunkWords :: Array TimedWord -> Array (Array TimedWord)
-chunkWords = finish <<< foldl (\acc w -> addWord w (splitOnPause w acc)) { done: [], current: [] }
+chunkWords = finish <<< foldl (\acc w -> addWord w (splitOnLength w (splitOnPause w acc))) { done: [], current: [] }
   where
   finish acc = if Array.null acc.current then acc.done else snoc acc.done acc.current
 
@@ -56,12 +57,21 @@ splitOnPause w acc = maybe acc closeOnPause (last acc.current)
   where
   closeOnPause prev = if w.startMs - prev.endMs > pauseSplitMs then closeRow acc else acc
 
+-- | Closes the open row when the word would push its text past the subtitle
+-- | limit ('maxSubtitleCharsPerLine'); Apply refuses longer rows. A word that is
+-- | too long on its own stays alone in its row.
+splitOnLength :: TimedWord -> Chunks -> Chunks
+splitOnLength w acc = if not (Array.null acc.current) && textLength (snoc acc.current w) > maxSubtitleCharsPerLine then closeRow acc else acc
+
+textLength :: Array TimedWord -> Int
+textLength = length <<< joinWith " " <<< map _.text
+
 -- | Adds the word, closing the row when it is full or ends a phrase.
 addWord :: TimedWord -> Chunks -> Chunks
 addWord w acc = if full || endsPhrase w.text then closeRow grown else grown
   where
   grown = acc { current = snoc acc.current w }
-  full = length grown.current >= maxWordsPerRow
+  full = Array.length grown.current >= maxWordsPerRow
 
 -- | Groups words into draft rows in the default style. Each row ends
 -- | 'endPadMs' after its last word, never past the start of the next row.

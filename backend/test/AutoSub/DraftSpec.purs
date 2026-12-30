@@ -4,7 +4,7 @@ module Test.AutoSub.DraftSpec where
 
 import Prelude
 
-import AutoSub.Draft (DraftError(..), checkClipLength, clipInputFor, generateDraft)
+import AutoSub.Draft (DraftError(..), checkClipLength, clipInputFor, generateDraft, scratchClipName)
 import AutoSub.Types (ProviderError(..))
 import Config (AutoSubProvider(..))
 import Controller.AutoSubController (statusOf)
@@ -63,6 +63,11 @@ spec = describe "automatic subtitle draft" do
       r <- generateDraft (env AutoSubYtdlp) (localFileRequest "x_Clip")
       r `shouldEqual` Left (ProviderRejected (ProviderUnavailable "no known source URL for this clip"))
       r `shouldSatisfy` isLeft
+
+  describe "scratch file names" do
+    it "keep the whole timestamp (it does not fit an Int) and differ by counter" do
+      scratchClipName 1767099000123.0 1 `shouldEqual` "autosub_1767099000123_1"
+      (scratchClipName 1767099000123.0 1 == scratchClipName 1767099000123.0 2) `shouldEqual` false
 
   describe "HTTP status" do
     it "maps refusals to 400, unavailable providers to 422 and failures to 502" do

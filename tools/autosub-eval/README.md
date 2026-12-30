@@ -57,3 +57,19 @@ python3 -I tools/autosub-eval/evaluate.py report     # -> report.md
 ```
 
 Results and the gate comparison are in `report.md`. Per-clip outputs stay in `out/eval/` (git-ignored). Free providers only.
+
+## Regression check of the shipped feature (#192)
+
+`regression.py` re-runs the evaluation through the **shipped service** (provider, parser, row grouping), not the Python adapters. It is manual (not CI): it needs the private corpus (`out/eval-set.json`), ffmpeg on PATH and the provider's key.
+
+```
+# terminal 1: the service (a free port; 8876 may be the Docker container)
+cd backend && MINSI_PORT=8899 MINSI_GEMINI_API_KEY="$(cat ~/temp/geminiapi.txt)" npx spago run
+# terminal 2
+python3 -I tools/autosub-eval/regression.py --url http://localhost:8899 [--provider gemini] [--limit 3] [--clip NAME]
+```
+
+- Takes the eval clips of at most 25 s (the cap), uploads each as an audio-only mp4 (the corpus mp3s carry cover art that the video cut cannot encode), selects the provider with `POST /autosubProvider` and asks `POST /autosub` for the draft, one clip at a time with a pause for the free-tier rate limit (one retry on a 502).
+- Scores the draft text against the `.md` reference (WER, word edits). Row-start error is gated as in P0.4, against the nearest provider **word** start (taken from the cached P0.4 words: the shipped service answers with rows only), because the hand-labelled rows are shorter than the draft rows; the distance to the draft's own row starts is reported but not gated. Also checks that no draft row passes the 30-character subtitle limit.
+- Checks the gate recorded in #185 (median WER <= 12%, >= 85% of clips with <= 3 edits, row-start median <= 250 ms and p90 <= 500 ms) and compares with the cached P0.4 gemini run on the same clips (fails when the median WER is more than 2 points worse or the <= 3-edit share more than 5 points lower).
+- Writes `out/regression/<provider>/` and `out/regression/<provider>-report.md`; exits 1 when a check fails. Offline tests: `python3 -I -m unittest`.
