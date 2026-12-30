@@ -1,0 +1,100 @@
+{
+ "events": [
+  {
+   "tStartMs": 3000,
+   "dDurationMs": 900,
+   "segs": [
+    {
+     "utf8": "prima"
+    }
+   ]
+  },
+  {
+   "tStartMs": 12120,
+   "dDurationMs": 3360,
+   "segs": [
+    {
+     "utf8": "con"
+    },
+    {
+     "utf8": " Hitler",
+     "tOffsetMs": 80
+    },
+    {
+     "utf8": " si",
+     "tOffsetMs": 400
+    },
+    {
+     "utf8": " può",
+     "tOffsetMs": 480
+    },
+    {
+     "utf8": " fare",
+     "tOffsetMs": 640
+    },
+    {
+     "utf8": " amicizia,",
+     "tOffsetMs": 800
+    },
+    {
+     "utf8": " tanto",
+     "tOffsetMs": 1480
+    },
+    {
+     "utf8": " siamo",
+     "tOffsetMs": 1760
+    },
+    {
+     "utf8": " anticomunisti",
+     "tOffsetMs": 1960
+    },
+    {
+     "utf8": " tutti.",
+     "tOffsetMs": 2720
+    }
+   ]
+  },
+  {
+   "tStartMs": 15480,
+   "dDurationMs": 1560,
+   "segs": [
+    {
+     "utf8": "Chi"
+    },
+    {
+     "utf8": " è",
+     "tOffsetMs": 160
+    },
+    {
+     "utf8": " più",
+     "tOffsetMs": 240
+    },
+    {
+     "utf8": " anticomunista",
+     "tOffsetMs": 360
+    },
+    {
+     "utf8": " di",
+     "tOffsetMs": 960
+    },
+    {
+     "utf8": " Hitler?",
+     "tOffsetMs": 1080
+    },
+    {
+     "utf8": " Noi",
+     "tOffsetMs": 1440
+    }
+   ]
+  },
+  {
+   "tStartMs": 30000,
+   "dDurationMs": 900,
+   "segs": [
+    {
+     "utf8": "dopo"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,293 @@
+{
+ "transcription": [
+  {
+   "text": " con",
+   "offsets": {
+    "from": 120,
+    "to": 200
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " con",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " Hitler",
+   "offsets": {
+    "from": 200,
+    "to": 520
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " Hitler",
+     "p": 0.35
+    }
+   ]
+  },
+  {
+   "text": " si",
+   "offsets": {
+    "from": 520,
+    "to": 600
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " si",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " può",
+   "offsets": {
+    "from": 600,
+    "to": 760
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " può",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " fare",
+   "offsets": {
+    "from": 760,
+    "to": 920
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " fare",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " amicizia,",
+   "offsets": {
+    "from": 920,
+    "to": 1600
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " amicizia,",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " tanto",
+   "offsets": {
+    "from": 1600,
+    "to": 1880
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " tanto",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " siamo",
+   "offsets": {
+    "from": 1880,
+    "to": 2080
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " siamo",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " anticomunisti",
+   "offsets": {
+    "from": 2080,
+    "to": 2840
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " anticomunisti",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " tutti.",
+   "offsets": {
+    "from": 2840,
+    "to": 3480
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " tutti.",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " Chi",
+   "offsets": {
+    "from": 3480,
+    "to": 3640
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " Chi",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " è",
+   "offsets": {
+    "from": 3640,
+    "to": 3720
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " è",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " più",
+   "offsets": {
+    "from": 3720,
+    "to": 3840
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " più",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " anticomunista",
+   "offsets": {
+    "from": 3840,
+    "to": 4440
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " anticomunista",
+     "p": 0.42
+    }
+   ]
+  },
+  {
+   "text": " di",
+   "offsets": {
+    "from": 4440,
+    "to": 4560
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " di",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " Hitler?",
+   "offsets": {
+    "from": 4560,
+    "to": 4920
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " Hitler?",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "text": " Noi",
+   "offsets": {
+    "from": 4920,
+    "to": 5040
+   },
+   "tokens": [
+    {
+     "text": "[_TT_0]",
+     "p": 0.99
+    },
+    {
+     "text": " Noi",
+     "p": 0.9
+    }
+   ]
+  }
+ ]
+}

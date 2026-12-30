@@ -25,9 +25,7 @@ autoSubController :: AutoSubSettings -> Handler
 autoSubController settings = do
   provider <- liftEffect $ getAutoSubProvider settings
   case provider of
-    AutoSubOff ->
-      respondJsonPost route 400
-        { error: "Automatic subtitle drafts are disabled (provider=off)." }
+    AutoSubOff -> respondJsonPost route 400 { error: disabledMessage }
     _ -> do
       body <- getBody'
       either invalidRequest (draft provider) (validateState =<< lmap (fromFoldable <<< map show) (read body))
@@ -41,6 +39,10 @@ autoSubController settings = do
     either failure success result
   success rows = respondJsonPost route 200 (draftResponse rows)
   failure e = respondJsonPost route (statusOf e) { error: show e }
+
+-- | The answer while the provider is off (spec: AutoSubDraftOff).
+disabledMessage :: String
+disabledMessage = "Automatic subtitle drafts are disabled (provider=off)."
 
 -- | Spoken language sent to the providers (the evaluation set is Italian).
 draftLanguage :: String

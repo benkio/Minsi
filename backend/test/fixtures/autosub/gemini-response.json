@@ -1,0 +1,117 @@
+{
+ "steps": [
+  {
+   "type": "model_output",
+   "content": [
+    {
+     "type": "text",
+     "text": "con Hitler si può fare amicizia, tanto siamo anticomunisti tutti. Chi è più anticomunista di Hitler? Noi",
+     "annotations": [
+      {
+       "type": "word_info",
+       "text": "con",
+       "start_offset": "0.120s",
+       "end_offset": "0.200s"
+      },
+      {
+       "type": "word_info",
+       "text": "Hitler",
+       "start_offset": "0.200s",
+       "end_offset": "0.520s"
+      },
+      {
+       "type": "word_info",
+       "text": "si",
+       "start_offset": "0.520s",
+       "end_offset": "0.600s"
+      },
+      {
+       "type": "word_info",
+       "text": "può",
+       "start_offset": "0.600s",
+       "end_offset": "0.760s"
+      },
+      {
+       "type": "word_info",
+       "text": "fare",
+       "start_offset": "0.760s",
+       "end_offset": "0.920s"
+      },
+      {
+       "type": "word_info",
+       "text": "amicizia,",
+       "start_offset": "0.920s",
+       "end_offset": "1.600s"
+      },
+      {
+       "type": "word_info",
+       "text": "tanto",
+       "start_offset": "1.600s",
+       "end_offset": "1.880s"
+      },
+      {
+       "type": "word_info",
+       "text": "siamo",
+       "start_offset": "1.880s",
+       "end_offset": "2.080s"
+      },
+      {
+       "type": "word_info",
+       "text": "anticomunisti",
+       "start_offset": "2.080s",
+       "end_offset": "2.840s"
+      },
+      {
+       "type": "word_info",
+       "text": "tutti.",
+       "start_offset": "2.840s",
+       "end_offset": "3.480s"
+      },
+      {
+       "type": "word_info",
+       "text": "Chi",
+       "start_offset": "3.480s",
+       "end_offset": "3.640s"
+      },
+      {
+       "type": "word_info",
+       "text": "è",
+       "start_offset": "3.640s",
+       "end_offset": "3.720s"
+      },
+      {
+       "type": "word_info",
+       "text": "più",
+       "start_offset": "3.720s",
+       "end_offset": "3.840s"
+      },
+      {
+       "type": "word_info",
+       "text": "anticomunista",
+       "start_offset": "3.840s",
+       "end_offset": "4.440s"
+      },
+      {
+       "type": "word_info",
+       "text": "di",
+       "start_offset": "4.440s",
+       "end_offset": "4.560s"
+      },
+      {
+       "type": "word_info",
+       "text": "Hitler?",
+       "start_offset": "4.560s",
+       "end_offset": "4.920s"
+      },
+      {
+       "type": "word_info",
+       "text": "Noi",
+       "start_offset": "4.920s",
+       "end_offset": "5.040s"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

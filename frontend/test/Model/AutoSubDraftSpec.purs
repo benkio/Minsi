@@ -25,20 +25,20 @@ row start confidence =
 spec :: Spec Unit
 spec = describe "automatic subtitle draft control" do
   describe "draftControl" do
-    it "is hidden while the provider is off" do
+    it "derived.ClipForm.autosub_enabled: hidden while the provider is off" do
       draftControl ready { enabled = false } `shouldEqual` DraftHidden
-    it "is ready for an enabled provider, a source and a cut within the cap" do
+    it "derived.ClipForm.autosub_within_cap: ready for an enabled provider, a source and a cut within the cap" do
       draftControl ready `shouldEqual` DraftReady
       draftControl ready { cutEndMs = 26000.0 } `shouldEqual` DraftReady
-    it "is disabled over the cap, naming the cap and the cut length" do
+    it "rule-failure.AutoSubDraftRequested.2: disabled over the cap, naming the cap and the cut length" do
       case draftControl ready { cutEndMs = 33000.0 } of
         DraftDisabled why -> do
           why `shouldSatisfy` contains (Pattern "25 s")
           why `shouldSatisfy` contains (Pattern "32 s")
         other -> other `shouldEqual` DraftDisabled "an explanation"
-    it "follows the configured cap" do
+    it "derived.ClipForm.autosub_within_cap: follows the configured cap" do
       draftControl ready { maxSeconds = 5 } `shouldEqual` DraftDisabled "Drafts are limited to clips of 5 s or less (this cut is 10 s). Shorten the cut to enable."
-    it "is disabled, with a reason, without a source, with a bad cut, while locked or generating" do
+    it "rule-failure.AutoSubDraftRequested.1/3/4/5: disabled, with a reason, without a source, with a bad cut, while locked or generating" do
       draftControl ready { hasSource = false } `shouldEqual` DraftDisabled "Enter a video URL or choose a local file first"
       draftControl ready { cutEndMs = 1050.0 } `shouldEqual` DraftDisabled "End must be more than 100 ms after Start"
       draftControl ready { cutEndMs = nan } `shouldEqual` DraftDisabled "End must be more than 100 ms after Start"
@@ -46,13 +46,16 @@ spec = describe "automatic subtitle draft control" do
       draftControl ready { busy = true } `shouldEqual` DraftDisabled "Generating the draft…"
 
   describe "isLowConfidence" do
-    it "flags only a reported confidence below 0.5" do
+    it "derived.SubtitleRow.low_confidence: flags only a reported confidence below 0.5 (config-default.autosub_low_confidence)" do
       isLowConfidence (Just 0.49) `shouldEqual` true
       isLowConfidence (Just 0.5) `shouldEqual` false
       isLowConfidence (Just 0.9) `shouldEqual` false
       isLowConfidence Nothing `shouldEqual` false
 
   describe "sortedDraftRows" do
-    it "lists the latest start first and keeps each row's confidence" do
+    it "rule-success.AutoSubDraftFilled: rows are listed latest start first and keep their confidence" do
       map _.confidence (sortedDraftRows [ row 0.0 (Just 0.9), row 2000.0 Nothing, row 1000.0 (Just 0.3) ])
         `shouldEqual` [ Nothing, Just 0.3, Just 0.9 ]
+
+-- Not covered here (needs the browser): rule-failure.AutoSubDraftRequested.6 (the replace confirmation),
+-- rule-success.AutoSubProviderChosen, rule-success.AutoSubDraftFailureReported, surface-exposure.Workbench.
