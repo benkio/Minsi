@@ -20,6 +20,7 @@ package:
     - js-promise-aff
     - js-timers
     - maybe
+    - nullable
     - monad-loops
     - newtype
     - node-path
