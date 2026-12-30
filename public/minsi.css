@@ -524,3 +524,12 @@ body {
     flex-basis: 100%;
   }
 }
+
+/* Generated draft rows with low word confidence need review (#190). */
+tr[data-low-confidence="true"] > td {
+  background-color: var(--bs-warning-bg-subtle);
+}
+
+tr[data-low-confidence="true"] > td:first-child {
+  box-shadow: inset 4px 0 0 var(--bs-warning);
+}

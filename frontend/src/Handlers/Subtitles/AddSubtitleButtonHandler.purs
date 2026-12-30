@@ -16,6 +16,7 @@ import Effect.Exception (try)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler)
 import Handlers.ResultMedia.MediaSrc (getMediaElement)
 import Handlers.Subtitles.RemoveSubtitleButtonHandler (addRemoveSubtitleListenerToRow)
+import Handlers.Subtitles.SubtitleConfidence (clearRowConfidence)
 import Handlers.Subtitles.SubtitleRowEnhancements (refreshSubtitleDecorations)
 import MinsiErrors (MinsiError(..), throwMinsiError)
 import Web.DOM.Element (fromNode, toEventTarget)
@@ -73,6 +74,7 @@ cloneFirstRow firstRow subtitleTable media = do
   tbody <- getTBody subtitleTable
   clonedRowNode <- deepClone (HTR.toNode firstRow)
   clonedRow <- maybe (throwMinsiError (HTMLElementNotFound "ClonedRow")) pure (fromNode clonedRowNode >>= HTR.fromElement)
+  clearRowConfidence (HTR.toElement clonedRow)
   log "Subtitle row clone - get current media value (ms)"
   endValueMs <- currentPositionMs media
   log $ "Subtitle row clone - Set End Last row to " <> show endValueMs

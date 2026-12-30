@@ -3,6 +3,7 @@ module Handlers.Buttons.ApplyButtonHandler
   , applyButtonEventListener
   , revealComputedResultPanels
   , syncApplyResultMediaAndSubtitleCeilings
+  , localFileUploadName
   ) where
 
 import Prelude
@@ -42,7 +43,7 @@ import Model.State.ValidatedState (getValidatedState)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
 import Web.Event.Internal.Types (Event)
-import Web.File.File (name)
+import Web.File.File (File, name)
 import Web.HTML.Event.EventTypes as E
 import Web.HTML.HTMLButtonElement as HB
 import Web.HTML.HTMLInputElement as HI
@@ -110,16 +111,17 @@ computePollingHandler pageTitle description idx =
 
 uploadLocalFileLogic :: Source -> String -> HI.HTMLInputElement -> Aff Unit
 uploadLocalFileLogic (LocalFile file) filename uploadLocalFileInput = do
-  let diskFilename = name file
-  let
-    diskFileExt = fromCharArray $ dropWhile (_ /= '.') (toCharArray diskFilename)
-    fullFileName = filename <> diskFileExt
+  let fullFileName = localFileUploadName file filename
   liftEffect $ log $ "[ApplyButtonHandler] Upload Local File " <> fullFileName
   void $ callUpload file fullFileName
   liftEffect do
     log "[ApplyButtonHandler] Set uploadLocalFileInput to False"
     HI.setChecked false uploadLocalFileInput
 uploadLocalFileLogic x _ _ = liftEffect $ throwMinsiError (InvalidInput "StateSource" ("Expected LocalFile, got " <> show x))
+
+-- | The name a local file is stored under on the service: the output name plus the file's extension.
+localFileUploadName :: File -> String -> String
+localFileUploadName file filename = filename <> fromCharArray (dropWhile (_ /= '.') (toCharArray (name file)))
 
 -- | Scroll to outputs, attach result URLs, clamp subtitle timings — same fragment as Apply’s `finally` after the loading modal hides.
 syncApplyResultMediaAndSubtitleCeilings :: HtmlComponents -> State -> Effect Unit

@@ -9,6 +9,7 @@ import Effect (Effect)
 import Effect.Aff (launchAff_, try)
 import Effect.Class (liftEffect)
 import Endpoints.AutoSubProvider (callSelectAutoSubProvider)
+import Handlers.Inputs.ApplyAvailability (refreshApplyAvailability)
 import Handlers.Global.ErrorHandlers (genericErrorsHandler, genericErrorsHandlerEither)
 import Web.DOM.Element (toEventTarget)
 import Web.Event.EventTarget (addEventListener, eventListener)
@@ -36,6 +37,6 @@ setAutoSubProviderHandler = genericErrorsHandler do
             genericErrorsHandlerEither (Left err :: Either _ Unit)
             liftEffect syncAutoSubProviderSelect
         )
-        (liftEffect <<< setAutoSubClientConfig)
+        (\config -> liftEffect (setAutoSubClientConfig config *> refreshApplyAvailability))
         result
   addEventListener E.change listener false (toEventTarget (HS.toElement select))

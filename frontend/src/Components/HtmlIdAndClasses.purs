@@ -79,6 +79,12 @@ videoSourceId = "videoSource"
 autosubProviderId :: String
 autosubProviderId = "autosubProviderSelect"
 
+generateDraftButtonId :: String
+generateDraftButtonId = "generateDraftButton"
+
+generateDraftHintId :: String
+generateDraftHintId = "generateDraftHint"
+
 downloadAllButtonId :: String
 downloadAllButtonId = "downloadAllButton"
 
