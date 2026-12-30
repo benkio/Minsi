@@ -20,12 +20,18 @@ Options:
   --image <image>          Docker image to run (default: benkio/minsi:latest)
   --container <name>       Container name (default: minsi-app)
   --port <port>            Host port mapped to container 8876 (default: 8876)
+  -e, --env <VAR[=VALUE]>  Pass an environment variable to docker run, like
+                           docker's -e/--env. Can be repeated. Without VALUE,
+                           the value is taken from the current shell.
+                           Example: -e MINSI_GEMINI_API_KEY=secret
   -h, --help               Show this help
 
 Notes:
   - If no --browser is provided, this script tries:
     chrome, chromium, brave, firefox, edge, opera, vivaldi, safari
   - Cookies are exported on the host and mounted read-only when available.
+  - User-specified -e/--env variables are passed after defaults, so they
+    override defaults such as YTDLP_COOKIES_FILE if set to the same name.
 EOF
 }
 
@@ -37,6 +43,7 @@ IMAGE="benkio/minsi:latest"
 CONTAINER_NAME="minsi-app"
 HOST_PORT="8876"
 declare -a BROWSERS=()
+declare -a ENV_VARS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -51,6 +58,18 @@ while [[ $# -gt 0 ]]; do
     -u|--url)
       TEST_URL="${2:?Missing url value}"
       shift 2
+      ;;
+    -e|--env)
+      ENV_VARS+=("${2:?Missing env value}")
+      shift 2
+      ;;
+    --env=*)
+      ENV_VARS+=("${1#--env=}")
+      shift
+      ;;
+    -e?*)
+      ENV_VARS+=("${1#-e}")
+      shift
       ;;
     --no-pull)
       NO_PULL=true
@@ -154,6 +173,16 @@ if [[ -s "$OUTPUT_FILE" ]]; then
   DOCKER_ARGS+=( -e "YTDLP_COOKIES_FILE=/run/secrets/minsi-cookies.txt" )
 else
   echo "Warning: cookies file not found or empty, starting without YTDLP_COOKIES_FILE." >&2
+fi
+
+if [[ ${#ENV_VARS[@]} -gt 0 ]]; then
+  for env_var in "${ENV_VARS[@]}"; do
+    if [[ -z "$env_var" ]]; then
+      echo "Error: empty environment variable specification for -e/--env." >&2
+      exit 1
+    fi
+    DOCKER_ARGS+=( -e "$env_var" )
+  done
 fi
 
 docker run "${DOCKER_ARGS[@]}" "$IMAGE"

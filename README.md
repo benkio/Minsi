@@ -151,7 +151,10 @@ Useful options:
 ./start-minsi.sh --strict-cookies
 ./start-minsi.sh --no-pull
 ./start-minsi.sh --image benkio/minsi:latest --container minsi-app --port 8876
+./start-minsi.sh -e MINSI_GEMINI_API_KEY=your_key -e MINSI_AUTOSUB_PROVIDER=gemini
 ```
+
+Pass environment variables to `docker run` with repeatable `-e` / `--env` flags, just like `docker run -e VAR=VALUE` (or `-e VAR` to pass through the value from your current shell). User-supplied variables are applied after script defaults, so you can override values like `YTDLP_COOKIES_FILE`.
 
 Notes:
 - `cookies.txt` must be in Netscape format (the format yt-dlp expects).
