@@ -4,7 +4,9 @@ module AutoSub.Types where
 
 import Prelude
 
+import Control.Monad.Except (ExceptT)
 import Data.Maybe (Maybe)
+import Effect.Aff (Aff)
 import Model.State.State (Subtitle)
 import Node.Path (FilePath)
 
@@ -45,3 +47,9 @@ instance Show ProviderError where
   show = case _ of
     ProviderUnavailable s -> "Provider unavailable: " <> s
     ProviderFailed s -> "Provider failed: " <> s
+
+-- | The single provider interface: a clip in, timed words out. Failures are
+-- | values ('ProviderError'), never exceptions.
+type AutoSubProviderImpl =
+  { transcribe :: ClipInput -> ExceptT ProviderError Aff (Array TimedWord)
+  }

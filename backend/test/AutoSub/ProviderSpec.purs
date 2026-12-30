@@ -3,7 +3,9 @@ module Test.AutoSub.ProviderSpec where
 
 import Prelude
 
-import AutoSub.Provider (geminiProvider, providerFor, transcribeRows, ytdlpProvider)
+import AutoSub.Provider (providerFor, transcribeRows)
+import AutoSub.Providers.Gemini (geminiProvider)
+import AutoSub.Providers.Ytdlp (ytdlpProvider)
 import AutoSub.Types (ClipInput, ProviderError(..))
 import Config (AutoSubProvider(..))
 import Data.Either (Either(..))
@@ -32,5 +34,5 @@ spec = describe "automatic subtitle providers" do
     r `shouldEqual` Left (ProviderUnavailable "no known source URL for this clip")
 
   it "reports a provider that returns no words as failed" do
-    r <- transcribeRows { transcribe: \_ -> pure (Right []) } clip
+    r <- transcribeRows { transcribe: \_ -> pure [] } clip
     r `shouldEqual` Left (ProviderFailed "no words were returned")

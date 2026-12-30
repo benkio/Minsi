@@ -11,7 +11,7 @@ import Data.Array (foldl, last, length, snoc)
 import Data.Array as Array
 import Data.Foldable (minimum)
 import Data.Int (toNumber)
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe, fromMaybe, maybe)
 import Data.String (joinWith)
 import Data.String.CodeUnits (takeRight)
 import Data.Time.Duration (Milliseconds(..))
@@ -38,21 +38,30 @@ endsPhrase text = Array.elem (takeRight 1 text) [ ".", ",", ";", ":", "!", "?", 
 -- | a word ending in punctuation, and before a word that follows a pause over
 -- | 'pauseSplitMs'. A row may hold a single word.
 chunkWords :: Array TimedWord -> Array (Array TimedWord)
-chunkWords = finish <<< foldl step { done: [], current: [] }
+chunkWords = finish <<< foldl (\acc w -> addWord w (splitOnPause w acc)) { done: [], current: [] }
   where
-  step acc w =
-    let
-      afterPause = case last acc.current of
-        Just prev | w.startMs - prev.endMs > pauseSplitMs ->
-          { done: snoc acc.done acc.current, current: [] }
-        _ -> acc
-      current = snoc afterPause.current w
-    in
-      if length current >= maxWordsPerRow || endsPhrase w.text then
-        { done: snoc afterPause.done current, current: [] }
-      else
-        { done: afterPause.done, current }
   finish acc = if Array.null acc.current then acc.done else snoc acc.done acc.current
+
+type Chunks =
+  { done :: Array (Array TimedWord)
+  , current :: Array TimedWord
+  }
+
+closeRow :: Chunks -> Chunks
+closeRow acc = { done: snoc acc.done acc.current, current: [] }
+
+-- | Closes the open row when the word follows a pause over 'pauseSplitMs'.
+splitOnPause :: TimedWord -> Chunks -> Chunks
+splitOnPause w acc = maybe acc closeOnPause (last acc.current)
+  where
+  closeOnPause prev = if w.startMs - prev.endMs > pauseSplitMs then closeRow acc else acc
+
+-- | Adds the word, closing the row when it is full or ends a phrase.
+addWord :: TimedWord -> Chunks -> Chunks
+addWord w acc = if full || endsPhrase w.text then closeRow grown else grown
+  where
+  grown = acc { current = snoc acc.current w }
+  full = length grown.current >= maxWordsPerRow
 
 -- | Groups words into draft rows in the default style. Each row ends
 -- | 'endPadMs' after its last word, never past the start of the next row.
@@ -65,18 +74,25 @@ groupRows words = Array.mapWithIndex toRow chunks
       start = fromMaybe 0 (_.startMs <$> Array.head ws)
       lastEnd = fromMaybe start (_.endMs <$> last ws)
       nextStart = Array.index chunks (i + 1) >>= Array.head <#> _.startMs
-      padded = lastEnd + endPadMs
-      end = case nextStart of
-        Just ns | ns >= lastEnd -> min padded ns
-        _ -> padded
     in
-      { subtitle: Subtitle
-          { videoPosition: DurationRange { start: Milliseconds (toNumber start), end: Milliseconds (toNumber end) }
-          , value: joinWith " " (_.text <$> ws)
-          , font: Impact
-          , fontSize: 36
-          , color: White
-          , screenPosition: Bottom
-          }
+      { subtitle: defaultSubtitle start (paddedEnd lastEnd nextStart) (joinWith " " (_.text <$> ws))
       , confidence: minimum (Array.mapMaybe _.confidence ws)
       }
+
+-- | The row end plus the pad, clamped to the next row's start when that does
+-- | not precede the end.
+paddedEnd :: Int -> Maybe Int -> Int
+paddedEnd lastEnd nextStart = maybe padded clamp nextStart
+  where
+  padded = lastEnd + endPadMs
+  clamp ns = if ns >= lastEnd then min padded ns else padded
+
+defaultSubtitle :: Int -> Int -> String -> Subtitle
+defaultSubtitle start end value = Subtitle
+  { videoPosition: DurationRange { start: Milliseconds (toNumber start), end: Milliseconds (toNumber end) }
+  , value
+  , font: Impact
+  , fontSize: 36
+  , color: White
+  , screenPosition: Bottom
+  }

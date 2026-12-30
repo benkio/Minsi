@@ -14,6 +14,7 @@ data MinsiError
   | FfmpegGifError String
   | FfmpegMp3Error String
   | TranscriptionError String
+  | AutoSubError String
   | InvalidInputError String
 
 instance Show MinsiError where
@@ -22,6 +23,7 @@ instance Show MinsiError where
   show (FfmpegMp3Error s) = "🚫 Ffmpeg mp3 error: " <> s
   show (FfmpegGifError s) = "🚫 Ffmpeg gif error: " <> s
   show (TranscriptionError s) = "🚫 Transcription error: " <> s
+  show (AutoSubError s) = "🚫 Automatic subtitle error: " <> s
   show (DependencyError s) = "🚫 Error while checking dependencies: " <> s
   show (UpdateError s) = "🚫 Error while checking updates: " <> s
   show (InvalidInputError s) = "🚫 Error while checking updates: " <> s
