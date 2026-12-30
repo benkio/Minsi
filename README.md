@@ -204,7 +204,7 @@ Automatic draft subtitles are **off by default**. Set `MINSI_AUTOSUB_PROVIDER` t
 
 Draft rows hold at most 6 words and **30 characters** (the subtitle row limit), split on punctuation and pauses of more than 300 ms; a single word longer than 30 characters stays alone. The Gemini free tier may use submitted content to improve Google's products, so do not send private audio through it.
 
-**Docker image size.** The autosub feature adds no dependency to the image: `gemini` is an HTTPS call from the backend, `ytdlp` reuses the `yt-dlp` already bundled, and no whisper binary or model is baked in, so the published image stays the same size apart from the compiled backend and frontend bundles (see the measurement in the pull request for #193). Keeping `local` out of the image avoids a ~1.6 GB model plus the whisper.cpp build.
+**Docker image size.** The autosub feature adds no dependency to the image: `gemini` is an HTTPS call from the backend, `ytdlp` reuses the `yt-dlp` already bundled, and no whisper binary or model is baked in, so the image grows only by the compiled backend code: measured 2.388 GB before the feature vs 2.393 GB with it (+4.6 MB, about 0.2%). Keeping `local` out of the image avoids a ~1.6 GB model plus the whisper.cpp build.
 
 `MINSI_AUTOSUB_MAX_SECONDS` (default `25`) limits which clips can get a draft; longer clips are refused. Unknown or unset provider values leave the feature off. The browser reads the non-secret settings (`autosubEnabled`, `autosubMaxSeconds`) from `GET /config`.
 
