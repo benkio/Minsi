@@ -200,7 +200,11 @@ Automatic draft subtitles are **off by default**. Set `MINSI_AUTOSUB_PROVIDER` t
 - `off` (default): the UI shows no auto-subtitle control and `POST /autosub` answers `disabled`.
 - `gemini` (recommended default when enabling): remote transcription on the free Gemini tier; needs `MINSI_GEMINI_API_KEY` (free-tier key without billing). No image change.
 - `ytdlp`: uses existing captions from the video through the bundled `yt-dlp`; no API key or model, only available for web-URL videos with captions.
-- `local`: opt-in whisper.cpp `large-v3-turbo` (~1.6 GB model) bundled in the image; requires building a local image with the model. The published image does **not** change unless `local` is chosen.
+- `local`: whisper.cpp on the machine running Minsi. It needs a `whisper-cli` executable (`MINSI_WHISPER_BIN`) and a ggml model file (`MINSI_WHISPER_MODEL`, e.g. `large-v3-turbo`, ~1.6 GB). Neither is in the published Docker image, so `local` is meant for a native run, or for a custom image you build yourself with both added. Rows carry per-word confidence, which the UI uses to highlight doubtful rows.
+
+Draft rows hold at most 6 words and **30 characters** (the subtitle row limit), split on punctuation and pauses of more than 300 ms; a single word longer than 30 characters stays alone. The Gemini free tier may use submitted content to improve Google's products, so do not send private audio through it.
+
+**Docker image size.** The autosub feature adds no dependency to the image: `gemini` is an HTTPS call from the backend, `ytdlp` reuses the `yt-dlp` already bundled, and no whisper binary or model is baked in, so the image grows only by the compiled backend code: measured 2.388 GB before the feature vs 2.393 GB with it (+4.6 MB, about 0.2%). Keeping `local` out of the image avoids a ~1.6 GB model plus the whisper.cpp build.
 
 `MINSI_AUTOSUB_MAX_SECONDS` (default `25`) limits which clips can get a draft; longer clips are refused. Unknown or unset provider values leave the feature off. The browser reads the non-secret settings (`autosubEnabled`, `autosubMaxSeconds`) from `GET /config`.
 
