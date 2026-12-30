@@ -20,6 +20,8 @@ import Data.Foldable (foldl, minimum)
 import Data.Int (toNumber)
 import Data.Maybe (Maybe(..), isNothing)
 import Data.String (Pattern(..), split)
+import Data.String as String
+import Data.String.CodeUnits (fromCharArray)
 import Data.Time.Duration (Milliseconds(..))
 import Data.Tuple (Tuple(..))
 import Effect.Class (liftEffect)
@@ -66,7 +68,7 @@ instance Arbitrary Words where
       let
         start = acc.t + gap
         end = start + dur
-        text = "w" <> show (length acc.words) <> (if kind == 0 then "." else "")
+        text = "w" <> show (length acc.words) <> fromCharArray (Array.replicate (kind * 3) 'x') <> (if kind == 0 then "." else "")
         confidence = if kind == 1 then Nothing else Just (toNumber kind / 4.0)
       in
         { t: end, words: snoc acc.words (word text start end confidence) }
@@ -193,6 +195,14 @@ spec = describe "automatic subtitle spec obligations" do
         in
           (all (\n -> n >= 1 && n <= maxWordsPerRow) sizes && concatMap (split (Pattern " ")) rows == map _.text ws)
             <?> "rows " <> show rows
+    it "invariant.AutoSubProvider.SharedRowGrouping: a row never passes the 30-character subtitle limit, unless it is one longer word" do
+      liftEffect $ quickCheck \(Words ws) ->
+        all (\t -> String.length t <= 30 || not (String.contains (Pattern " ") t)) (rowTexts (groupRows ws)) <?> "rows " <> show (rowTexts (groupRows ws))
+    it "invariant.AutoSubProvider.SharedRowGrouping: words are split before a row would pass 30 characters" do
+      rowTexts (groupRows [ word "anticomunisti" 0 100 Nothing, word "anticomunisti" 120 220 Nothing, word "tutti" 240 340 Nothing ])
+        `shouldEqual` [ "anticomunisti anticomunisti", "tutti" ]
+      rowTexts (groupRows [ word "supercalifragilistichespiralidosissimo" 0 100 Nothing, word "ok" 120 220 Nothing ])
+        `shouldEqual` [ "supercalifragilistichespiralidosissimo", "ok" ]
     it "invariant.AutoSubProvider.SharedRowGrouping: rows are ordered, start at their first word and never overlap" do
       liftEffect $ quickCheck \(Words ws) ->
         let

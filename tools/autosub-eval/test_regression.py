@@ -63,9 +63,21 @@ class DraftRowsTest(unittest.TestCase):
 
 class ScoringTest(unittest.TestCase):
     def test_exact_draft_has_no_edits_and_row_starts_are_compared_in_seconds(self):
-        s = regression.score_clip(CLIP, [row("Ciao a", 0), row("tutti.", 700)], [{"start": 0.0}, {"start": 0.6}])
+        s = regression.score_clip(CLIP, [row("Ciao a", 0), row("tutti.", 700)], [{"start": 0.0}, {"start": 0.6}], [0.0, 0.35, 0.7])
         self.assertEqual((s["edits"], s["wer"]), (0, 0.0))
-        self.assertEqual([round(e, 3) for e in s["row_errors"]], [0.0, 0.1])  # 0.6 s label vs a 0.7 s row
+        # gated: the nearest provider word start; reported: the nearest draft row start (0.6 s label vs a 0.7 s row)
+        self.assertEqual([round(e, 3) for e in s["row_errors"]], [0.0, 0.1])
+        self.assertEqual([round(e, 3) for e in s["draft_row_errors"]], [0.0, 0.1])
+        self.assertEqual(regression.score_clip(CLIP, [row("ciao", 0)], [{"start": 0.0}], [0.0, 0.3])["row_errors"], [0.0])
+
+    def test_coarse_rows_do_not_fail_the_word_based_row_start(self):
+        s = regression.score_clip(CLIP, [row("ciao a tutti", 0)], [{"start": 0.0}, {"start": 0.35}], [0.0, 0.35])
+        self.assertEqual(s["row_errors"], [0.0, 0.0])
+        self.assertEqual([round(e, 2) for e in s["draft_row_errors"]], [0.0, 0.35])
+
+    def test_rows_over_the_subtitle_limit_are_counted_unless_one_word(self):
+        long_text = "word " * 7
+        self.assertEqual(regression.too_long([row(long_text.strip(), 0), row("x" * 40, 0), row("ok", 0)]), 1)
 
     def test_flags_low_confidence_rows(self):
         s = regression.score_clip(CLIP, [row("ciao", 0, 0.4), row("a tutti", 600, 0.9), row("x", 900)])
@@ -78,9 +90,9 @@ class ScoringTest(unittest.TestCase):
         self.assertTrue(all(ok for _, ok, _ in regression.checks(s, regression.summarize([dict(g, row_errors=[]) for g in good]))))
 
     def test_checks_fail_on_the_gate_and_on_a_regression(self):
-        bad = regression.summarize([{"wer": 0.5, "edits": 9, "row_errors": [0.9]}] * 3)
+        bad = regression.summarize([{"wer": 0.5, "edits": 9, "row_errors": [0.9], "too_long_rows": 0}] * 3)
         failed = [label for label, ok, _ in regression.checks(bad, regression.summarize([{"wer": 0.0, "edits": 0, "row_errors": []}])) if not ok]
-        self.assertEqual(len(failed), 6)
+        self.assertEqual(len(failed), 6)  # 2 gate + 2 row-start + 2 vs P0.4 (the 30-character check holds)
 
     def test_no_clips_has_no_summary(self):
         self.assertIsNone(regression.summarize([]))
