@@ -190,6 +190,8 @@ Optional env overrides (container):
 - `MINSI_AUTOSUB_PROVIDER` = `off` (default) | `gemini` | `ytdlp` | `local`
 - `MINSI_GEMINI_API_KEY` — required when `MINSI_AUTOSUB_PROVIDER=gemini`
 - `MINSI_AUTOSUB_MAX_SECONDS` (default `25`) — longest clip a draft is generated for
+- `MINSI_WHISPER_MODEL` — path to a ggml whisper.cpp model file, required when `MINSI_AUTOSUB_PROVIDER=local`
+- `MINSI_WHISPER_BIN` (default `whisper-cli`) — whisper.cpp executable used by the `local` provider
 
 #### Automatic subtitle drafts (opt-in)
 

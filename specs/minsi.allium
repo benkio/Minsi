@@ -171,7 +171,7 @@ contract AutoSubProvider {
         -- requests need a paid balance (HTTP 402) even for its free model.
 
     @invariant SharedRowGrouping
-        -- All providers' words go through one grouping step: 2 to 6 words per
+        -- All providers' words go through one grouping step: up to 6 words per
         -- row, split on punctuation and on pauses over autosub_pause_split_ms,
         -- with a small end pad (autosub_end_pad_ms). Each row uses the default
         -- subtitle style and inherits the lowest word confidence, so the UI
@@ -335,10 +335,9 @@ config {
     autosub_default_color: SubtitleColor = white
     autosub_default_font_size: Integer = 36
     autosub_default_screen_position: ScreenPosition = bottom
-    -- Shared row grouping: 2 to 6 words per row, split on punctuation and
+    -- Shared row grouping: up to 6 words per row, split on punctuation and
     -- pauses over autosub_pause_split_ms, small end pad, and the confidence
     -- below which a UI row is flagged for review.
-    autosub_min_words_per_row: Integer = 2
     autosub_max_words_per_row: Integer = 6
     autosub_pause_split_ms: Integer = 300
     autosub_end_pad_ms: Integer = 100
@@ -707,7 +706,7 @@ rule AutoSubDraftGenerated {
         -- for that clip section (or its captions for ytdlp, which only works
         -- for clips with a known source URL), and asks the selected provider
         -- for timed words on the clip's own timeline. One shared grouping step
-        -- turns those words into rows of 2 to 6 words, splitting on
+        -- turns those words into rows of up to 6 words, splitting on
         -- punctuation and on pauses over autosub_pause_split_ms and adding
         -- autosub_end_pad_ms at the end. Each DraftRow carries a Subtitle in
         -- the existing shape with the default font, colour, size and screen
