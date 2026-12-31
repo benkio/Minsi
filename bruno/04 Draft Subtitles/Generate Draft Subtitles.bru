@@ -1,0 +1,40 @@
+meta {
+  name: Generate Draft Subtitles
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/autosub
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {{stateJson}}
+}
+
+assert {
+  $res.status: 200
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && Array.isArray(res.body.rows)) {
+    bru.setVar('draftRowsJson', JSON.stringify(res.body.rows, null, 2));
+    bru.setVar('subtitlesJson', JSON.stringify(res.body.rows.map((row) => row.subtitle)));
+  }
+}
+
+docs {
+  Sends the same state as Compute Clip to POST /autosub and returns draft
+  subtitle rows in the default style, with times in milliseconds.
+  The clip must be at most autosubMaxSeconds (25 s by default); 400 if off,
+  invalid or too long, 422 if the provider cannot handle it, 502 on failure.
+  On success the raw rows are saved in draftRowsJson and their subtitles in
+  subtitlesJson for Compute Clip With Draft. Review or edit them first if
+  needed; a failed draft leaves the saved rows untouched.
+}

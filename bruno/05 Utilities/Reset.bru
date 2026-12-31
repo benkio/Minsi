@@ -1,0 +1,19 @@
+meta {
+  name: Reset
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/reset
+  body: none
+  auth: none
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Deletes all output files and job state on the server. Destructive.
+}

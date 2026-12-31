@@ -1,0 +1,29 @@
+meta {
+  name: Transcript
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/transcript
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "filename": "{{filename}}"
+  }
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Returns the transcript markdown produced by the computation.
+}

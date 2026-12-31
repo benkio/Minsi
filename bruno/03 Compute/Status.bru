@@ -1,0 +1,30 @@
+meta {
+  name: Status
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/status
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "filename": "{{filename}}"
+  }
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Run repeatedly after Compute Clip until status is Succeed or Failed.
+  Succeed means the clip, MP3, GIF and transcript are ready.
+}

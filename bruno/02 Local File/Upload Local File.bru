@@ -1,0 +1,28 @@
+meta {
+  name: Upload Local File
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/upload
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file({{uploadPath}})
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Uploads the local video as multipart/form-data with field name file.
+  The file's base name (before the first dot) must equal filename, in
+  prefix_Name form: 1-5 lowercase letters, underscore, then a capitalized
+  name, not ending in Gif. The service stores it as filename_uploaded.mp4.
+  Leave the Content-Type header unset so Bruno adds the multipart boundary.
+  Skip this request for a web source URL.
+}

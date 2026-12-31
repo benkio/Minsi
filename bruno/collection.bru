@@ -1,0 +1,42 @@
+meta {
+  type: collection
+}
+
+auth {
+  mode: none
+}
+
+script:pre-request {
+  const numberOr = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const flag = (value) => String(value || 'false').toLowerCase() === 'true';
+  const state = {
+    cutVideo: {
+      start: numberOr(bru.getVar('cutStart'), 0),
+      end: numberOr(bru.getVar('cutEnd'), 8400)
+    },
+    source: bru.getVar('source') || 'LocalFile',
+    filename: bru.getVar('filename') || '',
+    reverseLoop: flag(bru.getVar('reverseLoop')),
+    loopbackSpeed: numberOr(bru.getVar('loopbackSpeed'), 1),
+    uploadLocalFile: flag(bru.getVar('uploadLocalFile')),
+    artist: bru.getVar('artist') || '',
+    title: bru.getVar('title') || '',
+    subtitles: [],
+    shiftVideoSync: numberOr(bru.getVar('shiftVideoSync'), 0)
+  };
+  bru.setVar('stateJson', JSON.stringify(state));
+}
+
+docs {
+  Programmatic Minsi clip computation and automatic draft subtitles.
+  Select the Local environment and edit its variables before running requests.
+  Typical order: Setup requests, Upload Local File, Compute Clip, Status until
+  Succeed, Generate Draft Subtitles, review or edit subtitlesJson, then
+  Compute Clip With Draft and Status again.
+  All clip times are integer milliseconds. Draft subtitles are limited to
+  MINSI_AUTOSUB_MAX_SECONDS (25 s by default) and produce no job or output
+  file; Compute Clip With Draft burns the draft rows into the clip outputs.
+}

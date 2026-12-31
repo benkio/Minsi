@@ -1,0 +1,31 @@
+meta {
+  name: Compute Clip
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/compute
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {{stateJson}}
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Launches the computation in the background and returns immediately.
+  The request body is built from the environment variables by the collection
+  pre-request script. Poll Status until the job is Succeed (or Failed).
+  For a fresh local file keep uploadLocalFile true; for web sources or
+  incremental reruns set it to false.
+}

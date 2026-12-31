@@ -1,0 +1,39 @@
+meta {
+  name: Compute Clip With Draft
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/compute
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+script:pre-request {
+  const state = JSON.parse(bru.getVar('stateJson'));
+  state.uploadLocalFile = false;
+  state.subtitles = JSON.parse(bru.getVar('subtitlesJson') || '[]');
+  bru.setVar('stateWithDraftJson', JSON.stringify(state));
+}
+
+body:json {
+  {{stateWithDraftJson}}
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Burns the subtitle rows saved by Generate Draft Subtitles into the clip.
+  Run Compute Clip first so the base outputs exist, then Generate Draft
+  Subtitles, then this request, then Status until Succeed.
+  The incremental pipeline reuses the existing clip, audio and transcript
+  when nothing but subtitles changed. Subtitle text is limited to 30
+  characters per row; the UI normally uppercases draft rows before applying.
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Check Dependencies
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/checkDependencies
+  body: none
+  auth: none
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Verifies ffmpeg, fonts and other required software on the server.
+}

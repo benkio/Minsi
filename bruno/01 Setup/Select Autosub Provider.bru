@@ -1,0 +1,30 @@
+meta {
+  name: Select Autosub Provider
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/autosubProvider
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "autosubProvider": "{{autosubProvider}}"
+  }
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Runtime provider selection: off, ytdlp, gemini or local.
+  The provider must be enabled before Generate Draft Subtitles.
+}

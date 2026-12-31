@@ -1,0 +1,20 @@
+meta {
+  name: Check Output
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/output/{{filename}}/{{outputKind}}
+  body: none
+  auth: none
+}
+
+assert {
+  $res.status: 200
+}
+
+docs {
+  Confirms an output exists for filename and outputKind
+  (video, gif, audio or transcript).
+}
